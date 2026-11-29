@@ -413,7 +413,8 @@ div:has(> input.amountField) > label {
   line-height: var(--mp-type-body-m-line-height);
 }
 .consents label > span {
-  flex: 1;
+  min-width: 0;
+  word-break: keep-all;
 }
 .consents small {
   flex: none;
@@ -429,29 +430,44 @@ div:has(> input.amountField) > label {
   margin: 0;
   flex-shrink: 0;
 }
-@media (forced-colors: none) {
-  .addonChoice input[type='checkbox'],
-  .consents input[type='checkbox'] {
-    appearance: none;
-    border: 1.5px solid var(--mp-color-border-strong);
-    border-radius: 6px;
-    background: transparent;
-  }
-  .addonChoice input[type='checkbox']:checked,
-  .consents input[type='checkbox']:checked {
-    border-color: var(--mp-color-action-primary);
-    background: var(--mp-color-action-primary)
-      url('@manspick/design-system/assets/icons/solar/check-read-bold.svg') center / 16px 16px
-      no-repeat;
-  }
-}
-.consents a {
-  white-space: nowrap;
-  font-size: var(--mp-type-overline-size);
-}
-.consents a,
 .consents .required {
   color: var(--mp-color-text-accent);
+}
+.privacyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mp-space-8);
+}
+.privacyLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mp-space-4);
+  min-height: 32px;
+  padding-inline: var(--mp-space-8);
+  border: 1px solid var(--mp-color-border-strong);
+  border-radius: var(--mp-radius-8);
+  background: var(--mp-color-bg-elevated);
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-caption-size);
+  font-weight: var(--mp-type-caption-weight);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.privacyLink:hover,
+.privacyLink:focus-visible {
+  border-color: var(--mp-color-text-accent);
+  color: var(--mp-color-text-accent);
+}
+@media (max-width: 374px) {
+  .privacyRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .privacyLink {
+    justify-self: start;
+    margin-inline-start: 32px;
+  }
 }
 .calendar {
   padding: 16px;

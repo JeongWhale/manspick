@@ -622,21 +622,28 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                     placeholder="상담하신 카톡 이름을 적어주시면 빨라요"
                   />
                   <section className={styles.consents}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        required
-                        checked={privacy}
-                        onChange={(event) => setPrivacy(event.target.checked)}
-                      />
-                      <span>개인정보 수집·이용 동의</span>
-                      {landingOrigin && (
-                        <a href={`${landingOrigin}/legal`} target="_blank" rel="noreferrer">
-                          안내 보기
-                        </a>
-                      )}
-                      <small className={styles.required}>필수</small>
-                    </label>
+                    <div className={styles.privacyRow}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          required
+                          checked={privacy}
+                          onChange={(event) => setPrivacy(event.target.checked)}
+                        />
+                        <span>개인정보 수집·이용 동의</span>
+                        <small className={styles.required}>필수</small>
+                      </label>
+                      <a
+                        className={styles.privacyLink}
+                        href="https://www.manspick.co.kr/privacy.html"
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="개인정보처리방침 안내 보기 (새 창)"
+                      >
+                        안내 보기
+                        <Icon name="customer/chevron" size={12} />
+                      </a>
+                    </div>
                     <label>
                       <input
                         type="checkbox"
