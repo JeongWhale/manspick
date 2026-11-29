@@ -1,7 +1,7 @@
-// 디렉터 휴대폰 화면의 뒤로가기와 두 줄 제목을 원본 높이로 표시합니다.
+// 디렉터 화면의 뒤로가기 링크, 맨즈픽 로고와 업무 제목을 표시합니다.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AppBar } from '@manspick/design-system/components';
+import { AppBar, AppBarBrand } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import styles from './director.module.css';
 
@@ -27,10 +27,13 @@ export function MobileHeader({
         )
       }
       brand={
-        <div>
-          <strong>{title}</strong>
-          <span>{subtitle}</span>
-        </div>
+        <>
+          {back && <AppBarBrand />}
+          <div className={styles.headerTitle}>
+            <strong>{title}</strong>
+            <span>{subtitle}</span>
+          </div>
+        </>
       }
       actions={actions}
     />

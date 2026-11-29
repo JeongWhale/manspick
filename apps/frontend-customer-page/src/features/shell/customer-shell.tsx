@@ -42,7 +42,6 @@ export function CustomerShell({
         className={styles.appBar}
         onBack={onBack}
         backLabel={backLabel}
-        backPlacement="actions"
         brand={
           <Link
             href="/"

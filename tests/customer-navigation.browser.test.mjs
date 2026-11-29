@@ -308,6 +308,41 @@ test(
     }
 
     try {
+      await scenario('customer app bar keeps back before the logo at every width', async (page) => {
+        await page.goto(`${appUrl}/user/demo-token/payment`);
+        await signIn(page);
+        await page.getByRole('heading', { name: '결제가 확인됐어요' }).waitFor();
+        const banner = page.getByRole('banner');
+        const back = banner.getByRole('button', { name: '뒤로가기', exact: true });
+        const logo = banner.getByRole('link', { name: 'MANSPICK', exact: true });
+        const help = banner.getByRole('link', { name: '문의하기', exact: true });
+        const logout = banner.getByRole('button', { name: '안전하게 로그아웃' });
+
+        async function checkRow(controls) {
+          for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 844 });
+            const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
+            let left = 0;
+            for (const box of boxes) {
+              assert.ok(box && box.width > 0 && box.height > 0);
+              assert.ok(box.x >= left && box.x + box.width <= width);
+              assert.ok(box.y < boxes[0].y + boxes[0].height && boxes[0].y < box.y + box.height);
+              left = box.x + box.width;
+            }
+          }
+        }
+
+        await checkRow([back, logo, help]);
+        await back.focus();
+        await page.keyboard.press('Tab');
+        assert.ok(await logo.evaluate((link) => link === document.activeElement));
+        await back.click();
+        await expectPath(page, '/user/demo-token');
+        await logout.waitFor();
+        assert.equal(await back.count(), 0);
+        await checkRow([logo, logout, help]);
+      });
+
       await scenario('customer home opens orders and the shared login', async (page) => {
         await page.goto(appUrl);
         const links = page.getByRole('main').getByRole('link');

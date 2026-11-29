@@ -16,22 +16,33 @@
   border-bottom: 1px solid var(--mp-color-border-subtle);
   background: var(--mp-color-bg-surface);
 }
-.header > div {
-  gap: 14px;
+.header > div:first-child {
+  flex-wrap: wrap;
+  gap: var(--mp-space-4) var(--mp-space-8);
 }
-.header strong {
+.header > div:nth-child(2) {
+  flex: none;
+}
+.headerTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.headerTitle strong {
   display: block;
   font-size: var(--mp-type-body-m-size);
   font-weight: var(--mp-type-label-s-weight);
 }
-.header span {
+.headerTitle span {
   display: block;
   margin-top: 3px;
   font-size: var(--mp-type-overline-size);
   color: var(--mp-color-text-tertiary);
 }
 .header a {
-  display: flex;
+  display: grid;
+  place-items: center;
+  min-width: var(--mp-space-40);
+  min-height: var(--mp-space-40);
 }
 .filters {
   display: flex;
