@@ -45,6 +45,6 @@ yarn dev:server
 
 ## 통합 테스트 환경
 
-랜딩·고객·어드민 테스트 앱은 비공개 `manspick-public-api-test`와 같은 D1·R2를 사용합니다. 고객 앱에서 만든 예약을 어드민에서 확인할 수 있습니다. 프록시가 앱 종류를 지정하고 API는 관리자 역할 선택을 어드민 앱에, 신규 예약 개인 링크 반환을 고객 앱에 한정합니다. 역할 선택으로 로그인할 수 있으므로 이 환경에는 가상 데이터만 사용합니다. 시드의 [가상 고객 예약](https://manspick-customer-test.winningant8.workers.dev/s/demo-payment-access)은 전화번호 뒤 네 자리 `1001`로 확인합니다. [테스트 환경 설정](../../infra/wrangler.public-test.jsonc) · [앱별 테스트 권한](src/runtime/public-test.ts)
+공개 테스트용 랜딩과 어드민은 비공개 `manspick-public-api-test` 및 전용 D1·R2를 사용합니다. 프록시가 앱 종류를 지정하고 API는 관리자 역할 선택을 어드민 앱에 한정합니다. 역할 선택으로 로그인할 수 있으므로 이 환경에는 가상 데이터만 사용합니다. 고객 예약과 설문은 [로컬 고객 앱](../frontend-customer-page/README.md#수정할-곳과-검증)에서 검증합니다. [테스트 환경 설정](../../infra/wrangler.public-test.jsonc) · [앱별 테스트 권한](src/runtime/public-test.ts)
 
 공개 테스트 DB를 새로 만들 때는 스키마를 적용한 뒤 빈 DB에만 `infra/seed.sql`을 한 번 실행합니다. 가상 사진은 `yarn db:public-test:media`로 준비합니다. 운영에서는 데모 시드와 테스트용 Worker 진입점을 사용하지 않습니다. 배포 순서와 앱별 주소는 [루트 README](../../README.md)에 있습니다.

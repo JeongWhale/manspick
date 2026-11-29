@@ -2,26 +2,34 @@
 import { bindings, defineConfig, defineWorker } from 'cf/config';
 
 export default defineConfig({
-  worker: defineWorker(({ mode }) => ({
-    name: mode === 'test' ? 'manspick-customer-test' : 'manspick-user',
-    entrypoint: 'vinext/server/fetch-handler',
-    compatibilityDate: '2026-11-06',
-    compatibilityFlags: ['nodejs_compat'],
-    assets: {
-      htmlHandling: 'none',
-      notFoundHandling: 'none',
-      runWorkerFirst: ['/*', '!/_next/static/*', '!/*/_next/static/*'],
-    },
-    env: {
-      ASSETS: bindings.assets(),
-      MANSPICK_API: bindings.worker({
-        worker: mode === 'test' ? 'manspick-public-api-test' : 'manspick-api-local',
-      }),
-    },
-    ...(mode === 'test' && {
-      workersDev: true,
+  worker: defineWorker(({ mode, isPreview }) => {
+    const environment = process.env.CLOUDFLARE_ENV;
+    if (
+      isPreview ||
+      (mode !== 'production' && mode !== 'development') ||
+      (environment && environment !== mode)
+    ) {
+      throw new Error('고객 앱은 로컬 개발과 운영 배포만 지원합니다.');
+    }
+    const production = mode === 'production';
+    return {
+      name: production ? 'manspick-user' : 'manspick-user-local',
+      workersDev: production,
       previewUrls: false,
-      observability: { enabled: false },
-    }),
-  })),
+      entrypoint: 'vinext/server/fetch-handler',
+      compatibilityDate: '2026-11-06',
+      compatibilityFlags: ['nodejs_compat'],
+      assets: {
+        htmlHandling: 'none',
+        notFoundHandling: 'none',
+        runWorkerFirst: ['/*', '!/_next/static/*', '!/*/_next/static/*'],
+      },
+      env: {
+        ASSETS: bindings.assets(),
+        MANSPICK_API: bindings.worker({
+          worker: production ? 'manspick-api' : 'manspick-api-local',
+        }),
+      },
+    };
+  }),
 });

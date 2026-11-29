@@ -52,9 +52,11 @@ yarn dev
 
 서버의 D1·R2·이메일 설정은 [운영 설정 예시](infra/wrangler.production.example.jsonc)를 `infra/wrangler.production.jsonc`로 복사해 준비합니다. 화면 앱마다 `cloudflare.config.ts`의 `MANSPICK_API`가 운영 서버 Worker를 가리키게 합니다. 랜딩의 `NEXT_PUBLIC_CUSTOMER_APP_ORIGIN`·`NEXT_PUBLIC_ADMIN_APP_ORIGIN`과 고객의 `NEXT_PUBLIC_LANDING_APP_ORIGIN`은 빌드 환경에서 지정합니다.
 
-운영 배포 시 서버는 `yarn wrangler login`, 화면 앱은 `yarn cf:login`으로 인증합니다. 대상 DB에 스키마를 적용하고 `yarn deploy server`를 실행한 뒤 `yarn deploy landing-page`, `yarn deploy customer-page`, `yarn deploy admin-page`로 필요한 앱을 배포합니다. 공개 테스트용 Worker와 가상 고객 링크는 [서버의 통합 테스트 환경](apps/server/README.md#통합-테스트-환경)에 정리했습니다.
+운영 배포 시 서버는 `yarn wrangler login`, 화면 앱은 `yarn cf:login`으로 인증합니다. 대상 DB에 스키마를 적용하고 `yarn deploy server`를 실행한 뒤 필요한 화면 앱을 배포합니다. 랜딩은 `yarn deploy landing-page`, 어드민은 `yarn deploy admin-page`를 사용합니다. [서버의 통합 테스트 환경](apps/server/README.md#통합-테스트-환경)
 
-테스트 환경은 `yarn deploy public-server-test` 후 필요한 화면을 `yarn deploy landing-page-test`, `yarn deploy customer-page-test`, `yarn deploy admin-page-test`로 배포합니다. 앱별 테스트 주소는 [랜딩](https://manspick-landing-test.winningant8.workers.dev), [고객](https://manspick-customer-test.winningant8.workers.dev), [어드민](https://manspick-admin-test.winningant8.workers.dev), [Empty](https://manspick-empty-test.winningant8.workers.dev), [Storybook](https://manspick-storybook-test.winningant8.workers.dev)입니다.
+고객 앱은 `yarn deploy customer-page`로 [운영 고객 앱](https://manspick-user.manspick.workers.dev)에 배포합니다. 주문과 설문 테스트는 [로컬 고객 앱](apps/frontend-customer-page/README.md#수정할-곳과-검증)에서 실행합니다.
+
+공개 테스트 환경은 `yarn deploy public-server-test` 후 필요한 화면을 `yarn deploy landing-page-test`, `yarn deploy admin-page-test`로 배포합니다. 앱별 테스트 주소는 [랜딩](https://manspick-landing-test.winningant8.workers.dev), [어드민](https://manspick-admin-test.winningant8.workers.dev), [Empty](https://manspick-empty-test.winningant8.workers.dev), [Storybook](https://manspick-storybook-test.winningant8.workers.dev)입니다.
 
 ## 개발 문서
 
