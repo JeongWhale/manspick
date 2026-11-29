@@ -463,6 +463,28 @@ test(
             await checkbox.waitFor();
             assert.equal(await checkbox.evaluate((input) => input.required), required);
           }
+          const privacy = page.getByRole('checkbox', { name: /개인정보 수집·이용 동의/ });
+          const guide = page.getByRole('link', { name: /안내 보기/ });
+          const policyUrl = 'https://www.manspick.co.kr/privacy.html';
+          assert.equal(await guide.getAttribute('href'), policyUrl);
+          await page
+            .context()
+            .route(policyUrl, (route) => route.fulfill({ body: '개인정보처리방침' }));
+          const opened = page.waitForEvent('popup');
+          await guide.click();
+          const policy = await opened;
+          await policy.waitForURL(policyUrl);
+          await policy.close();
+          assert.equal(await privacy.isChecked(), false);
+          await privacy.focus();
+          await page.keyboard.press('Space');
+          assert.equal(await privacy.isChecked(), true);
+          assert.equal(
+            await privacy.evaluate((input) => getComputedStyle(input).backgroundImage),
+            'none',
+          );
+          await page.keyboard.press('Tab');
+          assert.equal(await guide.evaluate((link) => link === document.activeElement), true);
           for (const width of [390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             await page.screenshot({
