@@ -25,7 +25,7 @@ import { confirmBooking } from '../apps/server/src/shoots/booking-resources.ts';
 import { assignmentCandidates, prepareAssignment } from '../apps/server/src/shoots/assignment.ts';
 import { directors } from '../apps/server/src/booking/directors.ts';
 import type { Actor } from '@manspick/contracts';
-import { setup } from './helpers/booking-db.ts';
+import { bookedShootId, setup } from './helpers/booking-db.ts';
 
 test('only the customer of an unconfirmed booking can replace exhausted options while preserving the order', async (t) => {
   const { env, db } = setup();
@@ -34,7 +34,7 @@ test('only the customer of an unconfirmed booking can replace exhausted options 
   const nextDay = datePlusDays(firstDay, 2);
   const original = { date: firstDay, time: '13:00' };
   const next = { date: nextDay, time: '13:00' };
-  const booking = await start(new Request('http://localhost/api/start'), env, {
+  await start(new Request('http://localhost/api/start'), env, {
     name: '재조율 고객',
     phone: '01010002222',
     packageId: 'one',
@@ -44,7 +44,7 @@ test('only the customer of an unconfirmed booking can replace exhausted options 
     serviceNotificationConsent: true,
     timeOptions: [original],
   });
-  const shootId = booking.localAccess!.shootId;
+  const shootId = bookedShootId(db, '01010002222');
   const actor: Actor = { id: shootId, shootId, name: '고객', kind: 'customer', role: 'customer' };
   const directorId = (await accessibleShoot(env, actor, shootId)).director_id!;
   const oldId = (await bookingSchedule(env, shootId)).timeOptions[0].id;
@@ -184,8 +184,10 @@ test('submitted options keep slots free; only a qualified, available assigned di
       timeOptions: [submission.timeOptions[0], submission.timeOptions[0]],
     }),
   );
-  const book = async (phone: string) =>
-    (await start(request, env, { ...submission, phone })).localAccess!.shootId;
+  const book = async (phone: string) => {
+    await start(request, env, { ...submission, phone });
+    return bookedShootId(db, phone);
+  };
   const firstId = await book(submission.phone);
   const secondId = await book('01010101112');
   const get = (sql: string, ...args: SQLInputValue[]) => db.prepare(sql).get(...args);
@@ -348,14 +350,14 @@ test('package and item qualifications, working hours and hire order apply to boo
       { date: saturday, time: '13:00' },
     ],
   };
-  const book = async (phone: string, options = proposed.timeOptions) =>
-    (
-      await start(new Request('http://localhost/api/start'), env, {
-        ...proposed,
-        phone,
-        timeOptions: options,
-      })
-    ).localAccess!.shootId;
+  const book = async (phone: string, options = proposed.timeOptions) => {
+    await start(new Request('http://localhost/api/start'), env, {
+      ...proposed,
+      phone,
+      timeOptions: options,
+    });
+    return bookedShootId(db, phone);
+  };
   const admin: Actor = { kind: 'staff', role: 'admin', id: 'demo-admin', name: '관리자' };
   const firstId = await book('01010102222');
   assert.equal((await accessibleShoot(env, admin, firstId)).director_id, specialistId);

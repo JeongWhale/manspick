@@ -584,6 +584,46 @@ main:has(> .schedule) {
   min-width: 0;
   font-weight: var(--mp-type-caption-weight);
 }
+.receipt {
+  margin-top: clamp(var(--mp-space-16), 9svh, 88px);
+  text-align: center;
+}
+.receiptHeader {
+  display: grid;
+  justify-items: center;
+  gap: var(--mp-space-8);
+  padding-block: var(--mp-space-16) var(--mp-space-32);
+  word-break: keep-all;
+}
+.receiptMark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--mp-space-16);
+  border-radius: var(--mp-radius-full);
+  background: color-mix(in srgb, var(--mp-color-status-success) 12%, transparent);
+  color: var(--mp-color-status-success);
+}
+.receiptHeader h1 {
+  font-size: clamp(var(--mp-type-h1-size), 7vw, var(--mp-type-display-l-size));
+  line-height: 1.25;
+}
+.receiptActions {
+  display: grid;
+  gap: var(--mp-space-4);
+  border-top: 1px dashed var(--mp-color-border-strong);
+  padding-top: var(--mp-space-24);
+}
+.receiptHome {
+  place-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+  text-decoration: underline;
+}
 .primaryLink {
   display: flex;
   align-items: center;
@@ -597,6 +637,9 @@ main:has(> .schedule) {
   font-size: var(--mp-type-label-m-size);
   font-weight: var(--mp-type-label-m-weight);
   text-decoration: none;
+}
+.primaryLink:hover {
+  background: var(--mp-button-primary-hover-bg);
 }
 .channelPills > div > label {
   min-height: 32px;

@@ -4,10 +4,19 @@ import { defineConfig } from 'vite';
 import vinext from 'vinext';
 
 export default defineConfig(({ command, mode }) => {
-  if (command === 'build' && mode !== 'production') {
-    throw new Error('고객 앱 배포 빌드에는 production 모드를 사용해주세요.');
+  if (command === 'build' && mode !== 'production' && mode !== 'test') {
+    throw new Error('고객 앱 배포 빌드에는 production 또는 test 모드를 사용해주세요.');
   }
   return {
+    define:
+      mode === 'test'
+        ? {
+            'process.env.MANSPICK_PUBLIC_TEST': JSON.stringify('true'),
+            'process.env.NEXT_PUBLIC_LANDING_APP_ORIGIN': JSON.stringify(
+              'https://manspick-landing-test.winningant8.workers.dev',
+            ),
+          }
+        : {},
     plugins: [
       vinext(),
       cloudflare({

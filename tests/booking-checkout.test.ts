@@ -1,7 +1,7 @@
 // 공개 예약 API의 결제 경로, 가상 승인 금액, 예약 완료 시점을 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BookingResultDTO } from '@manspick/contracts';
+import type { BookingResultDTO, SessionDTO } from '@manspick/contracts';
 import { datePlusDays, koreaDate } from '../packages/domain/src/index.ts';
 import { metrics } from '../apps/server/src/analytics/analytics.ts';
 import { setup } from './helpers/booking-db.ts';
@@ -64,14 +64,20 @@ test('direct test checkout requires explicit approval at the displayed price and
     503,
   );
   assert.equal(records().length, 0);
-  const publicTest = { ...env, LOCAL_DEMO: 'false', CUSTOMER_TEST: true };
+  const publicTest = {
+    ...env,
+    LOCAL_DEMO: 'false',
+    CUSTOMER_TEST: true,
+    CUSTOMER_APP_ORIGIN: 'https://customer.example',
+  };
   const create = () => handleRequest(submit(approved, 'https://customer.example'), publicTest);
   const results = await Promise.all([create(), create()]);
   const receipts = await Promise.all(results.map(receipt));
-  assert.equal(
-    receipts.filter((r) => r.bookingStatus === 'complete' && r.bookingAccess?.token).length,
-    1,
-  );
+  assert.equal(receipts.filter((r) => r.bookingStatus === 'complete').length, 1);
+  for (const result of receipts) {
+    assert.equal('bookingAccess' in result, false);
+    assert.equal('localAccess' in result, false);
+  }
   const [paid] = records();
   assert.equal(records().length, 1);
   assert.equal(paid.status, 'survey_pending');
@@ -101,14 +107,14 @@ test('external prepaid reservations bypass checkout without increasing first-par
       env,
     );
     const data = await receipt(res);
-    assert.ok(data.localAccess);
     assert.equal(data.bookingStatus, 'complete');
     const info = db
       .prepare(
         `SELECT s.status, s.starts_at, o.platform_nickname, o.sales_channel, o.total_amount_krw, p.amount, p.state, p.provider_transaction_id, p.confirmed_by
-       FROM shoots s JOIN orders o ON o.id=s.id JOIN payments p ON p.order_id=o.id WHERE s.id=?`,
+       FROM shoots s JOIN orders o ON o.id=s.id JOIN payments p ON p.order_id=o.id
+       JOIN customers c ON c.id=s.customer_id WHERE c.phone=?`,
       )
-      .get(data.localAccess.shootId);
+      .get(phone);
     assert.ok(info);
     assert.equal(info.status, 'survey_pending');
     assert.equal(info.starts_at, null);
@@ -121,4 +127,55 @@ test('external prepaid reservations bypass checkout without increasing first-par
     assert.equal(info.confirmed_by, null);
   }
   assert.equal((await metrics(env)).confirmedPayments, before);
+});
+
+test('new and repeated orders issue no login credentials when a customer number is reused', async (t) => {
+  const { env, db } = setup();
+  t.after(() => db.close());
+  const origin = 'https://customer.example';
+  const production = { ...env, LOCAL_DEMO: 'false', CUSTOMER_APP_ORIGIN: origin };
+  const phone = '01000001001';
+  const input = {
+    name: '이번 예약자',
+    phone,
+    paymentChannel: 'soomgo',
+    platformNickname: '테스트',
+  };
+  db.prepare("UPDATE shoots SET status='shoot_complete' WHERE id='demo-payment'").run();
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await handleRequest(submit(input, origin), production);
+    const data = await receipt(response);
+    assert.equal(data.accepted, true);
+    assert.equal(data.bookingStatus, undefined);
+    assert.equal('bookingAccess' in data, false);
+    assert.equal('localAccess' in data, false);
+    assert.equal(response.headers.has('Set-Cookie'), false);
+  }
+  const newBooking = db
+    .prepare(
+      "SELECT s.id FROM shoots s JOIN customers c ON c.id=s.customer_id WHERE c.phone=? AND s.id!='demo-payment'",
+    )
+    .get(phone);
+  assert.ok(newBooking);
+  const session = await handleRequest(
+    new Request(origin + '/api/auth/customer', {
+      method: 'POST',
+      headers: { Origin: origin, 'X-Manspick-Surface': 'user' },
+      body: JSON.stringify({ token: 'demo-payment-access', last4: '1001' }),
+    }),
+    production,
+  );
+  assert.equal(session.status, 200);
+  const {
+    data: { shootId },
+  } = (await session.json()) as { data: SessionDTO };
+  assert.equal(shootId, 'demo-payment');
+  const headers = {
+    Cookie: session.headers.get('Set-Cookie')!.split(';')[0]!,
+    'X-Manspick-Surface': 'user',
+  };
+  const read = (path: string) =>
+    handleRequest(new Request(origin + '/api' + path, { headers }), production);
+  assert.equal((await read('/shoots/' + newBooking.id)).status, 404);
 });

@@ -1,11 +1,11 @@
-// 개인 링크 인증·촬영 조회·실제 업무 요청을 고객 원본의 개별 화면에 연결합니다.
+// 로그인 세션 또는 기존 예약 링크로 본인의 촬영과 설문을 엽니다.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
-import { api, action } from '@manspick/web/client';
+import { api, action, ApiError } from '@manspick/web/client';
 import { statusInfo } from '@manspick/domain';
 import type {
   BookingOverviewDTO,
@@ -38,7 +38,7 @@ const sceneSteps: Partial<Record<CustomerScene, { title: string; current: number
 
 const uploadKeys = new WeakMap<File, Map<string, string>>();
 
-export function CustomerApp({ token }: { token: string }) {
+export function CustomerApp({ token }: { token?: string }) {
   const [shoot, setShoot] = useState<ShootDetail>();
   const [overview, setOverview] = useState<BookingOverviewDTO>();
   const [surveyData, setSurveyData] = useState<BookingSurveyDTO & { uploads: AssetDTO[] }>();
@@ -174,24 +174,34 @@ export function CustomerApp({ token }: { token: string }) {
   }
 
   useEffect(() => {
-    if (sessionStorage.getItem('manspick-social-resume') !== token) return;
+    if (token && sessionStorage.getItem('manspick-social-resume') !== token) return;
     let active = true;
-    api<{ shootId: string | null }>('/auth/customer/resume', {
-      method: 'POST',
-      body: JSON.stringify({ token }),
-    })
-      .then(async ({ shootId: id }) => {
-        if (!id || !active) return;
-        await refreshOverview(id);
-        if (active) {
-          setShootId(id);
-          setVerified(true);
-          sessionStorage.removeItem('manspick-social-resume');
-        }
-      })
-      .catch((e: Error) => {
-        if (active) setError(e.message);
-      });
+    async function resume() {
+      const session = token
+        ? await api<{ shootId: string | null }>('/auth/customer/resume', {
+            method: 'POST',
+            body: JSON.stringify({ token }),
+          })
+        : await api<SessionDTO>('/session');
+      if (!active) return;
+      if (!session.shootId) {
+        if (!token) window.location.replace('/user/login');
+        return;
+      }
+      await refreshOverview(session.shootId);
+      if (!active) return;
+      setShootId(session.shootId);
+      setVerified(true);
+      if (token) sessionStorage.removeItem('manspick-social-resume');
+    }
+    void resume().catch((e: Error) => {
+      if (!active) return;
+      if (!token && e instanceof ApiError && e.status === 401) {
+        window.location.replace('/user/login');
+        return;
+      }
+      setError(e.message);
+    });
     return () => {
       active = false;
     };
@@ -326,6 +336,10 @@ export function CustomerApp({ token }: { token: string }) {
     setError('');
     try {
       await api('/auth/logout', { method: 'POST' });
+      if (!token) {
+        window.location.replace('/user/login');
+        return;
+      }
       dataVersion.current += 1;
       setVerified(false);
       setShoot(undefined);
@@ -376,6 +390,20 @@ export function CustomerApp({ token }: { token: string }) {
     const load = !overview ? refreshOverview : isSurvey ? refreshSurvey : refresh;
     void load(shootId).catch((cause) => setError(cause.message));
   }
+
+  if (!verified && !token)
+    return (
+      <CustomerShell>
+        {error ? (
+          <Notice tone="error">
+            {error}
+            <Button onClick={() => window.location.reload()}>다시 불러오기</Button>
+          </Notice>
+        ) : (
+          <Loading />
+        )}
+      </CustomerShell>
+    );
 
   return (
     <CustomerShell

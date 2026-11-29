@@ -80,6 +80,8 @@
   --mp-color-overlay-photo: rgb(0 0 0 / 70%);
   --mp-color-overlay-photo-control: rgb(10 10 10 / 85%);
   --mp-color-brand-kakao: var(--mp-primitive-color-kakao-yellow);
+  /* Google Identity의 밝은 로그인 버튼에 지정된 흰색 바탕입니다. */
+  --mp-color-brand-google-button: var(--mp-primitive-color-white);
   --mp-font-body: var(--mp-primitive-font-body);
   --mp-font-display: var(--mp-primitive-font-display);
   --mp-space-4: var(--mp-primitive-space-4);

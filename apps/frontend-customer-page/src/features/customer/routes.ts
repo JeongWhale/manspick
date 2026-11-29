@@ -19,13 +19,17 @@ export function customerRoute(segments: string[]) {
   return segments.length === 1 ? { scene, surveyPage: null } : null;
 }
 
-export function customerPath(token: string, scene: CustomerScene, surveyPage = 1) {
-  const root = `/s/${encodeURIComponent(token)}`;
+export function customerPath(token: string | undefined, scene: CustomerScene, surveyPage = 1) {
+  const root = token ? `/user/${encodeURIComponent(token)}` : '/user/home';
   if (scene === 'home') return root;
   return `${root}/${scene}${scene === 'survey' ? `/${surveyPage}` : ''}`;
 }
 
-export function customerParent(token: string, scene: CustomerScene, surveyPage: number | null) {
+export function customerParent(
+  token: string | undefined,
+  scene: CustomerScene,
+  surveyPage: number | null,
+) {
   if (scene === 'survey' && surveyPage && surveyPage > 1)
     return customerPath(token, 'survey', surveyPage - 1);
   const parent: Partial<Record<CustomerScene, CustomerScene>> = {

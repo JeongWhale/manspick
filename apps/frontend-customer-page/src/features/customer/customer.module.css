@@ -887,25 +887,7 @@ main p.paymentFooterHint {
   text-decoration: none;
   cursor: pointer;
 }
-/* 개발용 진입 목록은 실제 고객 화면과 별도로 유지합니다. */
-.customer-header {
-  max-width: 480px;
-  margin: auto;
-  border-bottom: 1px solid var(--mp-color-border-subtle);
-}
-.customer-width {
-  max-width: 480px;
-  margin: auto;
-  padding: 32px 24px;
-}
-.booking-intro {
-  padding-block: 8px 16px;
-}
-.booking-intro h1 {
-  font-size: var(--mp-type-h1-size);
-  margin-bottom: 16px;
-}
-.demo-customer {
+.loginLink {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -914,17 +896,8 @@ main p.paymentFooterHint {
   border-radius: var(--mp-radius-12);
   background: var(--mp-color-bg-surface);
 }
-.demo-customer > :last-child {
+.loginLink > :last-child {
   margin-left: auto;
-}
-.demo-avatar {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  background: var(--mp-color-bg-accent-tint);
-  border-radius: var(--mp-radius-12);
-  color: var(--mp-color-text-accent);
 }
 .button {
   display: flex;
@@ -936,8 +909,4 @@ main p.paymentFooterHint {
   background: var(--mp-button-primary-bg);
   color: var(--mp-button-primary-text);
   font-weight: var(--mp-type-body-m-strong-weight);
-}
-.text-link {
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-accent);
 }

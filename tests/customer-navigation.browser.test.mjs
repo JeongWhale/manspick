@@ -84,6 +84,8 @@ async function mockApi(page) {
   const shoot = shootFixture();
   const requests = {
     authentication: [],
+    demoSession: null,
+    demoLoginFails: false,
     bookings: [],
     events: [],
     bookingResult: { accepted: true, message: '예약 확인을 기다려주세요.' },
@@ -128,6 +130,24 @@ async function mockApi(page) {
         return route.fulfill({ status: 409, json: { error: requests.checkoutError } });
       }
       data = requests.bookingResult;
+    } else if (path === '/api/auth/customer/demo') {
+      const { last4 } = route.request().postDataJSON();
+      assert.ok(['1001', '1002'].includes(last4));
+      if (requests.demoLoginFails) {
+        return route.fulfill({ status: 503, json: { error: { message: '다시 시도해주세요.' } } });
+      }
+      shoot.id = last4 === '1001' ? 'demo-page-survey' : 'demo-page-prep';
+      shoot.customerName = last4 === '1001' ? '정test' : '강test';
+      requests.demoSession = { shootId: shoot.id, actor: { kind: 'customer', shootId: shoot.id } };
+      data = requests.demoSession;
+    } else if (path === '/api/session') {
+      if (!requests.demoSession) {
+        return route.fulfill({ status: 401, json: { error: { message: '로그인이 필요합니다.' } } });
+      }
+      data = requests.demoSession;
+    } else if (path === '/api/auth/logout') {
+      requests.demoSession = null;
+      data = { ok: true };
     } else if (path === '/api/auth/customer') {
       requests.authentication.push(route.request().postDataJSON());
       data = { shootId: shoot.id, actor: { kind: 'customer', shootId: shoot.id } };
@@ -287,6 +307,82 @@ test(
     }
 
     try {
+      await scenario('customer home opens orders and the shared login', async (page) => {
+        await page.goto(appUrl);
+        const links = page.getByRole('main').getByRole('link');
+        assert.deepEqual(
+          await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
+          ['/order', '/user/login'],
+        );
+        await links.first().click();
+        await expectPath(page, '/order');
+        await page.getByRole('button', { name: '다음: 기본정보 입력' }).click();
+        await expectPath(page, '/order/details');
+        await page.getByRole('button', { name: '뒤로가기' }).click();
+        await expectPath(page, '/order');
+        await page.getByRole('button', { name: '뒤로가기' }).click();
+        await expectPath(page, '/');
+        await links.last().click();
+        await expectPath(page, '/user/login');
+        await page.getByRole('button', { name: '카카오톡 로그인' }).waitFor();
+        await page.getByRole('button', { name: '구글 로그인' }).waitFor();
+      });
+
+      await scenario(
+        'shared login restores the selected account and remembers only successful logins',
+        async (page, requests) => {
+          const { expect } = await import('playwright/test');
+          await page.goto(appUrl + '/user/home');
+          await expectPath(page, '/user/login');
+          const recent = page.getByText('최근 로그인한 방법', { exact: true });
+          await expect(recent).toHaveCount(0);
+          const kakao = page.getByRole('button', { name: '카카오톡 로그인', exact: true });
+          const google = page.getByRole('button', { name: '구글 로그인', exact: true });
+          const googleLogo = google.locator('img');
+          await expect(googleLogo).toBeVisible();
+          await expect(googleLogo).toHaveAttribute(
+            'src',
+            /(?:\.svg(?:[?#]|$)|data:image\/svg\+xml)/,
+          );
+          await googleLogo.evaluate((image) => image.decode());
+          const dialog = page.getByRole('dialog');
+          await kakao.click();
+          await expect(dialog).toContainText('테스트할 계정의 전화번호 뒤 4자리를 눌러주세요.');
+          await page.keyboard.press('Escape');
+          await expect(dialog).toBeHidden();
+          await expect(recent).toHaveCount(0);
+          for (const [provider, digits, name, width] of [
+            [kakao, '1001', '정test', 390],
+            [google, '1002', '강test', 1440],
+          ]) {
+            await page.setViewportSize({ width, height: 844 });
+            await provider.click();
+            const account = dialog.getByRole('button', { name: new RegExp(digits) });
+            await page.screenshot({ path: `${screenshots}/login-dialog-${width}.png` });
+            if (digits === '1001') {
+              requests.demoLoginFails = true;
+              await account.click();
+              await expect(dialog).toContainText('다시 시도해주세요.');
+              await expect(recent).toHaveCount(0);
+              requests.demoLoginFails = false;
+            }
+            await account.click();
+            await expectPath(page, '/user/home');
+            const heading = page.getByRole('heading', { name: name + '님의 촬영' });
+            await expect(heading).toBeVisible();
+            await page.reload();
+            await expect(heading).toBeVisible();
+            await page.getByRole('button', { name: '안전하게 로그아웃' }).click();
+            await expectPath(page, '/user/login');
+            await expect(provider).toHaveAccessibleDescription('최근 로그인한 방법');
+            await expect(recent).toHaveCount(1);
+            await page.screenshot({ path: `${screenshots}/login-recent-${width}.png` });
+          }
+          await page.goto(appUrl + '/user/home/survey/1');
+          await expectPath(page, '/user/login');
+        },
+      );
+
       await scenario(
         'package labels, BEST and selection controls have separate space',
         async (page) => {
@@ -447,8 +543,8 @@ test(
             [...new Set(requests.events.map((entry) => entry.event))],
             ['order_options', 'order_details', 'order_schedule'],
           );
-          await page.getByRole('heading', { name: '예약 요청을 접수했어요' }).waitFor();
-          await page.getByText(/이미 안내받은 개인 촬영 링크가 있다면/).waitFor();
+          await page.getByRole('heading', { name: '예약이 접수되었어요.' }).waitFor();
+          await page.getByRole('link', { name: '고객 로그인' }).waitFor();
           assert.equal(
             await page.getByRole('link', { name: '입금 안내 확인하고 계속하기' }).count(),
             0,
@@ -525,7 +621,6 @@ test(
             accepted: true,
             message: '접수',
             bookingStatus: 'complete',
-            bookingAccess: { token: 'external' },
           };
           await page.goto(`${appUrl}/start`);
           await page.getByRole('button', { name: '다음: 기본정보 입력' }).click();
@@ -544,39 +639,25 @@ test(
           assert.equal(requests.bookings[0].platformNickname, '플랫폼고객');
           assert.equal(requests.bookings[0].paymentChannel, 'kmong');
           assert.equal(requests.bookings[0].testCheckoutApproved, undefined);
-          await page.getByRole('heading', { name: '예약이 완료됐어요' }).waitFor();
+          await page.getByRole('heading', { name: '예약이 접수되었어요.' }).waitFor();
           assert.equal(
-            await page.getByRole('link', { name: '촬영 설문 작성하기' }).getAttribute('href'),
-            '/s/external/survey/1',
+            await page.getByRole('link', { name: '고객 로그인' }).getAttribute('href'),
+            '/user/login',
           );
           assert.equal(await page.getByText('입금 안내 확인하고 계속하기').count(), 0);
         },
       );
 
-      for (const access of ['public-test', 'local']) {
+      for (const bookingStatus of ['complete', undefined]) {
         await scenario(
-          `${access} direct checkout approval connects immediately to the authenticated survey`,
+          `${bookingStatus ?? 'repeated'} order leads to the shared login even after a reload`,
           async (page, requests) => {
             requests.bookingResult = {
               accepted: true,
               message: '예약 완료',
-              bookingStatus: 'complete',
-              ...(access === 'local'
-                ? {
-                    localAccess: {
-                      token: 'new-booking-token',
-                      last4: '1234',
-                      shootId: requests.shoot.id,
-                    },
-                  }
-                : { bookingAccess: { token: 'new-booking-token' } }),
+              bookingStatus,
             };
-            Object.assign(requests.shoot, {
-              status: 'survey_pending',
-              stage: 3,
-              paymentState: 'confirmed',
-            });
-            await page.goto(`${appUrl}/start`);
+            await page.goto(`${appUrl}/order`);
             await page.getByRole('button', { name: '다음: 기본정보 입력' }).click();
             await fillBookingDetails(page);
             await page.getByRole('button', { name: '다음: 촬영 날짜 고르기' }).click();
@@ -584,22 +665,20 @@ test(
             await page.getByRole('button', { name: '13:00', exact: true }).click();
             await page.getByRole('button', { name: '결제창 열기' }).click();
             await page.getByRole('button', { name: '190,000원 테스트 결제 승인' }).click();
-            await expectPath(page, '/start/complete');
-            await page.getByRole('heading', { name: '예약이 완료됐어요' }).waitFor();
-            assert.equal(await page.getByText(/확인 번호:/).count(), access === 'local' ? 1 : 0);
-            const continueLink = page.getByRole('link', { name: '촬영 설문 작성하기' });
-            assert.equal(await continueLink.getAttribute('href'), '/s/new-booking-token/survey/1');
+            await expectPath(page, '/order/complete');
+            await page.getByRole('heading', { name: '예약이 접수되었어요.' }).waitFor();
+            assert.equal(await page.evaluate(() => history.state.manspickReceipt), true);
+            await page.reload();
+            const continueLink = page.getByRole('link', { name: '고객 로그인' });
+            assert.equal(await continueLink.getAttribute('href'), '/user/login');
             await page.screenshot({
-              path: `${screenshots}/booking-complete-${access}.png`,
+              path: `${screenshots}/booking-complete-${bookingStatus ?? 'repeated'}.png`,
               fullPage: true,
             });
             await continueLink.click();
-            await expectPath(page, '/s/new-booking-token/survey/1');
-            await page.getByRole('heading', { name: '고객님이 맞으신가요?' }).waitFor();
-            assert.equal(await page.getByRole('button', { name: '입금했어요' }).count(), 0);
-            await signIn(page);
-            assert.equal(requests.authentication.at(-1).token, 'new-booking-token');
-            await page.getByRole('heading', { name: '먼저 고객님을 알려주세요' }).waitFor();
+            await expectPath(page, '/user/login');
+            assert.equal(requests.authentication.length, 0);
+            assert.equal(requests.shootReads, 0);
             assert.equal(requests.bookings.length, 1);
           },
         );
@@ -632,7 +711,7 @@ test(
           await page.getByRole('button', { name: '입금 확인 상태 새로고침' }).click();
           await page.getByRole('heading', { name: '결제가 확인됐어요' }).waitFor();
           await page.getByRole('button', { name: '설문 작성하기', exact: true }).click();
-          await expectPath(page, '/s/existing-bank/survey/1');
+          await expectPath(page, '/user/existing-bank/survey/1');
         },
       );
 
@@ -726,23 +805,23 @@ test(
           await signIn(page);
           const journey = page.getByRole('navigation', { name: '나의 촬영 여정' });
           await journey.getByRole('button', { name: '결제 내역' }).click();
-          await expectPath(page, '/s/demo-token/payment');
+          await expectPath(page, '/user/demo-token/payment');
           await page.getByRole('heading', { name: '결제가 확인됐어요' }).waitFor();
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
-          await expectPath(page, '/s/demo-token');
+          await expectPath(page, '/user/demo-token');
           await page.goForward();
-          await expectPath(page, '/s/demo-token/payment');
+          await expectPath(page, '/user/demo-token/payment');
           await page.goBack();
-          await expectPath(page, '/s/demo-token');
+          await expectPath(page, '/user/demo-token');
           await page.getByRole('button', { name: '촬영 준비 안내 보기' }).click();
-          await expectPath(page, '/s/demo-token/preparation');
+          await expectPath(page, '/user/demo-token/preparation');
           await page.getByRole('button', { name: '촬영 설계 보기', exact: true }).click();
-          await expectPath(page, '/s/demo-token/plan');
+          await expectPath(page, '/user/demo-token/plan');
           await page.getByRole('heading', { name: '디렉터가 촬영을 설계했어요' }).waitFor();
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
-          await expectPath(page, '/s/demo-token/preparation');
+          await expectPath(page, '/user/demo-token/preparation');
           await page.goBack();
-          await expectPath(page, '/s/demo-token');
+          await expectPath(page, '/user/demo-token');
         },
       );
 
@@ -755,30 +834,30 @@ test(
             .getByRole('navigation', { name: '나의 촬영 여정' })
             .getByRole('button', { name: /설문 작성/ })
             .click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           await page.getByRole('textbox', { name: '직업' }).fill('입력 유지 테스트');
           await page.getByRole('button', { name: '다음', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/2');
+          await expectPath(page, '/user/demo-token/survey/2');
           const height = page.getByRole('textbox', { name: '키 (cm)' });
           assert.equal(await height.getAttribute('inputmode'), 'decimal');
           await height.fill('181.5');
           await height.press('ArrowUp');
           assert.equal(await height.inputValue(), '181.5');
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           assert.equal(
             await page.getByRole('textbox', { name: '직업' }).inputValue(),
             '입력 유지 테스트',
           );
           await page.goForward();
-          await expectPath(page, '/s/demo-token/survey/2');
+          await expectPath(page, '/user/demo-token/survey/2');
           assert.equal(await height.inputValue(), '181.5');
           await page.getByRole('button', { name: '다음', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/3');
+          await expectPath(page, '/user/demo-token/survey/3');
           await page.getByRole('button', { name: '다음', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/4');
+          await expectPath(page, '/user/demo-token/survey/4');
           await page.goBack();
-          await expectPath(page, '/s/demo-token/survey/3');
+          await expectPath(page, '/user/demo-token/survey/3');
           await page.getByRole('textbox', { name: '촬영하게 된 계기를 알려주세요' }).waitFor();
         },
       );
@@ -795,10 +874,10 @@ test(
           );
           await signIn(page);
           await page.getByRole('heading', { name: '어떤 스타일을 좋아하세요?' }).waitFor();
-          await expectPath(page, '/s/demo-token/survey/2');
+          await expectPath(page, '/user/demo-token/survey/2');
           assert.deepEqual(requests.authentication, [{ token: 'demo-token', last4: '1234' }]);
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           await page.getByRole('heading', { name: '먼저 고객님을 알려주세요' }).waitFor();
         },
       );
@@ -813,9 +892,9 @@ test(
             .getByRole('navigation', { name: '나의 촬영 여정' })
             .getByRole('button', { name: /설문 작성/ })
             .click();
-          await expectPath(page, '/s/demo-token/survey/3');
+          await expectPath(page, '/user/demo-token/survey/3');
           await page.getByRole('button', { name: '이전', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/2');
+          await expectPath(page, '/user/demo-token/survey/2');
           await page.getByRole('heading', { name: '어떤 스타일을 좋아하세요?' }).waitFor();
         },
       );
@@ -829,12 +908,12 @@ test(
             .getByRole('navigation', { name: '나의 촬영 여정' })
             .getByRole('button', { name: /설문 작성/ });
           await survey.click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           await page.getByRole('textbox', { name: '직업' }).fill('아직 자동 저장 전인 입력');
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
-          await expectPath(page, '/s/demo-token');
+          await expectPath(page, '/user/demo-token');
           await survey.click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           assert.equal(
             await page.getByRole('textbox', { name: '직업' }).inputValue(),
             '아직 자동 저장 전인 입력',
@@ -851,7 +930,7 @@ test(
             .getByRole('navigation', { name: '나의 촬영 여정' })
             .getByRole('button', { name: /설문 작성/ })
             .click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           let releaseSave;
           requests.pendingSave = new Promise((resolve) => {
             releaseSave = resolve;
@@ -863,7 +942,7 @@ test(
             await page.getByRole('button', { name: '다음', exact: true }).click();
             await saving;
             await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
-            await expectPath(page, '/s/demo-token');
+            await expectPath(page, '/user/demo-token');
             const saved = page.waitForResponse(
               (response) =>
                 response.url().endsWith('/survey') && response.request().method() === 'PUT',
@@ -871,7 +950,7 @@ test(
             releaseSave();
             await saved;
             await page.waitForLoadState('networkidle');
-            await expectPath(page, '/s/demo-token');
+            await expectPath(page, '/user/demo-token');
             await page.getByRole('navigation', { name: '나의 촬영 여정' }).waitFor();
           } finally {
             releaseSave();
@@ -885,7 +964,7 @@ test(
           requests.shoot.survey.pageDone = [1, 2];
           await page.goto(`${appUrl}/s/demo-token/survey-complete`);
           await signIn(page);
-          await expectPath(page, '/s/demo-token/survey/3');
+          await expectPath(page, '/user/demo-token/survey/3');
           await page.getByRole('heading', { name: '어떤 사진이 필요하세요?' }).waitFor();
           assert.equal(await page.getByRole('heading', { name: '설문 제출 완료!' }).count(), 0);
         },
@@ -922,7 +1001,7 @@ test(
           await page.screenshot({ path: `${screenshots}/payment-confirmed.png`, fullPage: true });
           await page.getByRole('button', { name: '설문 작성하기', exact: true }).click();
           for (let number = 1; number <= 4; number += 1) {
-            await expectPath(page, `/s/demo-token/survey/${number}`);
+            await expectPath(page, `/user/demo-token/survey/${number}`);
             if (number === 2) {
               const previous = await page
                 .getByRole('button', { name: '이전', exact: true })
@@ -956,7 +1035,7 @@ test(
               .getByRole('button', { name: number === 4 ? '설문 제출하기' : '다음', exact: true })
               .click();
           }
-          await expectPath(page, '/s/demo-token/survey-complete');
+          await expectPath(page, '/user/demo-token/survey-complete');
           assert.equal(
             requests.actions.filter((action) => action.type === 'save_survey' && action.submit)
               .length,
@@ -964,7 +1043,7 @@ test(
           );
           assert.equal(requests.shoot.survey.answers.reviewParticipation, false);
           await page.getByRole('button', { name: '나의 촬영 홈으로', exact: true }).click();
-          await expectPath(page, '/s/demo-token');
+          await expectPath(page, '/user/demo-token');
           await page.getByRole('button', { name: '촬영 준비 안내 보기' }).waitFor();
         },
       );
@@ -1001,7 +1080,7 @@ test(
           await page.goto(`${appUrl}/s/demo-token/survey/4`);
           await signIn(page);
           await page.getByRole('button', { name: '설문 제출하기' }).click();
-          await expectPath(page, '/s/demo-token/survey/3');
+          await expectPath(page, '/user/demo-token/survey/3');
           await page
             .getByRole('alert')
             .getByText('사진을 사용할 곳을 한 가지 이상 선택해주세요.')
@@ -1013,7 +1092,7 @@ test(
           await page.getByRole('checkbox', { name: '비즈니스 프로필' }).check();
           await page.getByRole('button', { name: '다음', exact: true }).click();
           await page.getByRole('button', { name: '설문 제출하기' }).click();
-          await expectPath(page, '/s/demo-token/survey-complete');
+          await expectPath(page, '/user/demo-token/survey-complete');
         },
       );
 
@@ -1027,7 +1106,7 @@ test(
           await page.getByRole('heading', { name: '설문 제출 완료!' }).waitFor();
           assert.equal(await page.getByRole('button', { name: '제출한 내용 수정하기' }).count(), 0);
           await page.getByRole('button', { name: '나의 촬영 홈으로', exact: true }).click();
-          await expectPath(page, '/s/demo-token');
+          await expectPath(page, '/user/demo-token');
         },
       );
 
@@ -1046,7 +1125,7 @@ test(
           await page.evaluate(() => window.dispatchEvent(new Event('focus')));
           await refreshed;
           await page.getByRole('button', { name: '설문 작성하기', exact: true }).click();
-          await expectPath(page, '/s/demo-token/survey/1');
+          await expectPath(page, '/user/demo-token/survey/1');
           assert.equal(
             await page.getByRole('textbox', { name: '직업' }).inputValue(),
             '다른 탭에서 저장한 직업',
@@ -1073,7 +1152,7 @@ test(
           await page.getByText(/테스트은행 000-123 · 190,000원/).waitFor();
           await page.getByText(/13:00 – 15:00/).waitFor();
           await page.getByRole('button', { name: '입금 안내 보기' }).click();
-          await expectPath(page, '/s/demo-token/payment');
+          await expectPath(page, '/user/demo-token/payment');
           await page.getByRole('button', { name: '입금했어요' }).waitFor();
         },
       );
@@ -1128,7 +1207,7 @@ test(
           await page.getByRole('button', { name: '결제 내역' }).click();
           await saved;
           assert.equal(requests.shoot.survey.answers.occupation, '결제 화면으로 이동 중인 초안');
-          await expectPath(page, '/s/demo-token/payment');
+          await expectPath(page, '/user/demo-token/payment');
         },
       );
 
@@ -1238,7 +1317,9 @@ test(
               .click();
             await expectPath(
               page,
-              state === 'partial-survey' ? '/s/demo-token/survey/3' : '/s/demo-token/preparation',
+              state === 'partial-survey'
+                ? '/user/demo-token/survey/3'
+                : '/user/demo-token/preparation',
             );
           }
         });

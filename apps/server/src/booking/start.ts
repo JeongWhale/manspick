@@ -13,7 +13,6 @@ import { requiredText } from '../http/input.ts';
 import { isCustomerTestRequest, localDemo, testCheckoutEnabled } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { hash, id } from '../security/crypto.ts';
-import { newCustomerToken } from '../security/customer-token.ts';
 import { normalizePhone } from '../security/phone.ts';
 import { catalog } from './catalog.ts';
 import { directors } from './directors.ts';
@@ -99,9 +98,7 @@ export async function start(
   const customerTest = isCustomerTestRequest(request, env);
   const accepted = {
     accepted: true as const,
-    message: demo
-      ? '접수가 처리되었습니다. 기존 진행 건이 있으면 등록된 번호의 안내 경로로 확인해주세요. 외부 메시지는 발송하지 않는 로컬 시연 환경입니다.'
-      : '접수 요청이 처리되었습니다. 등록한 번호로 운영팀의 안내를 확인해주세요.',
+    message: '예약 접수 요청이 처리되었어요.',
   };
   await releaseExpiredHolds(env, now.toISOString(), {
     sql: 's.customer_id=(SELECT id FROM customers WHERE phone=?)',
@@ -159,7 +156,6 @@ export async function start(
     return option;
   });
   const eligible = await directors(env, packageId, addonIds);
-  const { token, tokenHash } = await newCustomerToken(env);
   const shootId = id();
   const amount =
     pack.price + selected.reduce((sum, item) => sum + item.addon.price * item.quantity, 0);
@@ -253,7 +249,8 @@ export async function start(
           VALUES(?,(SELECT id FROM customers WHERE phone=?),?,?,?,?,?,?,?,?,?,?)`,
           shootId,
           phone,
-          tokenHash,
+          // 기존 NOT NULL UNIQUE 열에 SHA-256 해시와 일치할 수 없는 미발급 값을 둡니다.
+          'unissued:' + shootId,
           status,
           pack.id,
           JSON.stringify({
@@ -361,13 +358,7 @@ export async function start(
           "INSERT INTO notifications(id,shoot_id,kind,body,send_at) VALUES(?,?,'booking',?,?)",
           id(),
           shootId,
-          demo
-            ? '로컬 접수 안내: 외부 발송 없음'
-            : customerTest
-              ? complete
-                ? '테스트 예약이 완료되어 촬영 설문을 작성할 수 있습니다.'
-                : '테스트 신규 접수: 입금 확인 후 설문을 작성할 수 있습니다.'
-              : '신규 접수: 고객용 접속 링크를 발급해 등록한 번호로 직접 안내해주세요.',
+          complete ? '예약 접수 완료' : '신규 접수 · 입금 확인 대기',
           now.toISOString(),
         ),
         statement(env, 'DELETE FROM mutation_guards WHERE id=?', guard),
@@ -376,18 +367,9 @@ export async function start(
         await batch(env, statements);
         return {
           ...accepted,
-          ...(demo || customerTest
-            ? { bookingStatus: complete ? ('complete' as const) : ('pending_payment' as const) }
-            : {}),
-          ...(customerTest
-            ? {
-                message: complete
-                  ? '예약 접수가 완료됐어요. 촬영 설문을 작성해주세요.'
-                  : '입금 확인이 끝나면 촬영 설문을 작성할 수 있어요.',
-                bookingAccess: { token },
-              }
-            : {}),
-          ...(demo ? { localAccess: { token, last4: phone.slice(-4), shootId } } : {}),
+          ...((demo || customerTest) && {
+            bookingStatus: complete ? 'complete' : 'pending_payment',
+          }),
         };
       } catch (error) {
         if (!(error instanceof DomainError && error.status === 409)) throw error;

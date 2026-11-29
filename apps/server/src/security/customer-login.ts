@@ -1,6 +1,7 @@
 // 고객의 촬영 링크와 전화번호 확인, 로그인 시도 제한을 처리합니다.
 import { DomainError } from '@manspick/domain';
 import { first, statement } from '../database/statements.ts';
+import { isCustomerTestRequest, localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { bookingCustomerName } from '../shoots/access.ts';
 import { hash } from './crypto.ts';
@@ -53,6 +54,35 @@ export async function customerLogin(request: Request, env: Env, token: string, l
     throw new DomainError('AUTH_FAILED', '링크와 전화번호 뒤 4자리를 확인해주세요.', 401);
   }
   await statement(env, 'DELETE FROM access_attempts WHERE token_hash=?', tokenHash).run();
+  return shootSession(request, env, shoot);
+}
+
+// 테스트 로그인의 계정 선택은 시드로 등록한 두 가상 고객과 촬영에만 적용합니다.
+export async function demoCustomerLogin(request: Request, env: Env, last4: string) {
+  if (!localDemo(request, env) && !isCustomerTestRequest(request, env))
+    throw new DomainError('NOT_FOUND', '찾을 수 없습니다.', 404);
+  const shootId =
+    last4 === '1001' ? 'demo-page-survey' : last4 === '1002' ? 'demo-page-prep' : null;
+  const shoot =
+    shootId &&
+    (await first<{ id: string; name: string; token_version: number }>(
+      env,
+      `SELECT s.id,${bookingCustomerName} AS name,s.token_version FROM shoots s
+     JOIN customers c ON c.id=s.customer_id WHERE s.id=? AND c.id=? AND c.phone=?`,
+      shootId,
+      shootId + '-customer',
+      '0100001' + last4,
+    ));
+  if (!shoot)
+    throw new DomainError('DEMO_ACCOUNT_UNAVAILABLE', '이 테스트 계정을 사용할 수 없습니다.', 404);
+  return shootSession(request, env, shoot);
+}
+
+async function shootSession(
+  request: Request,
+  env: Env,
+  shoot: { id: string; name: string; token_version: number },
+) {
   const session = await createSession(
     request,
     env,

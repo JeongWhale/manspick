@@ -1,5 +1,7 @@
 // 로컬 저장소로 API의 업무 규칙과 HTTP 응답·인증·권한 계약을 함께 확인합니다.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { bookedShootId } from './helpers/booking-db.ts';
 import { LocalD1, type LocalStatement } from './helpers/local-d1.ts';
 import test from 'node:test';
 import {
@@ -17,6 +19,7 @@ import type {
   OperationsSettingsDTO,
   ScheduleDTO,
   SessionDTO,
+  ShootDetail,
   SettingsHistoryEntryDTO,
   StaffAccountDTO,
 } from '@manspick/contracts';
@@ -262,6 +265,71 @@ test('staff email links require an active allowlisted employee and can only be u
   assert.equal((await request('/session', undefined, adminOrigin, cookie!)).status, 401);
 });
 
+test('customer page fixtures keep separate verified bookings and preserve survey edits on reseed', async () => {
+  const { api, db } = setup();
+  const seed = readFileSync(new URL('../infra/seed-customer-pages.sql', import.meta.url), 'utf8');
+  db.database.exec(seed);
+  const signIn = async (last4: string) => {
+    const response = await api('/api/auth/customer/demo', { method: 'POST', body: { last4 } });
+    assert.equal(response.status, 200);
+    return response.headers.get('Set-Cookie')!.split(';')[0]!;
+  };
+  const draft = await signIn('1001');
+  const prep = await signIn('1002');
+  assert.equal((await api('/api/session', { cookie: prep })).status, 200);
+  await expectError(
+    await api('/api/auth/customer/demo', { method: 'POST', body: { last4: '1003' } }),
+    404,
+    'DEMO_ACCOUNT_UNAVAILABLE',
+  );
+  const draftUrl = '/api/shoots/demo-page-survey';
+  const prepUrl = '/api/shoots/demo-page-prep';
+  const detail = async (path: string, cookie: string) => {
+    const result = await api(path, { cookie });
+    assert.equal(result.status, 200);
+    return ((await result.json()) as { data: ShootDetail }).data;
+  };
+  const first = await detail(draftUrl, draft);
+  assert.equal(first.status, 'survey_pending');
+  assert.equal(first.paymentState, 'confirmed');
+  assert.equal(first.survey?.submittedAt, null);
+  const second = await detail(prepUrl, prep);
+  assert.equal(second.status, 'preparing');
+  assert.ok(second.survey?.submittedAt);
+  assert.ok(second.confirmedSchedule?.location);
+  assert.equal((await api(prepUrl, { cookie: draft })).status, 404);
+  const saved = await api(draftUrl + '/actions', {
+    method: 'POST',
+    cookie: draft,
+    body: { type: 'save_survey', answers: { occupation: '사진가' }, pageDone: [] },
+  });
+  assert.equal(saved.status, 200);
+  db.database.exec(seed);
+  assert.equal((await detail(draftUrl, draft)).survey?.answers.occupation, '사진가');
+});
+
+test('test account login only opens the seeded customer on the enabled customer surface', async () => {
+  const { env, db } = setup('false');
+  db.database.exec(
+    readFileSync(new URL('../infra/seed-customer-pages.sql', import.meta.url), 'utf8'),
+  );
+  const host = 'https://customer-test.example.invalid';
+  const request = (surface: string) =>
+    new Request(host + '/api/auth/customer/demo', {
+      method: 'POST',
+      headers: { Origin: host, 'X-Manspick-Surface': surface },
+      body: JSON.stringify({ last4: '1001', shootId: 'demo-payment' }),
+    });
+  await expectError(await handleRequest(request('user'), env), 404, 'NOT_FOUND');
+  const worker = publicTestWorker(handleRequest);
+  await expectError(await worker.fetch(request('admin'), env), 404, 'NOT_FOUND');
+  const success = await worker.fetch(request('user'), env);
+  assert.equal(success.status, 200);
+  assert.equal(((await success.json()) as { data: SessionDTO }).data.shootId, 'demo-page-survey');
+  db.database.exec("UPDATE customers SET phone='01012341001' WHERE id='demo-page-survey-customer'");
+  await expectError(await worker.fetch(request('user'), env), 404, 'DEMO_ACCOUNT_UNAVAILABLE');
+});
+
 test('operator reissues a customer link and revokes both the old token and active sessions', async () => {
   const { api, db } = setup();
   const staff = await login(api, 'staff');
@@ -309,23 +377,22 @@ test('operator reissues a customer link and revokes both the old token and activ
   );
 });
 
-test('new bookings use ten-character customer links while sessions and legacy links remain valid', async () => {
+test('new bookings issue no customer URLs while legacy links remain valid', async () => {
   const { api, db } = setup();
   const created = await api('/api/start', {
     method: 'POST',
     body: bookingInput(futureBookingDate(), '11:00', '01000002501'),
   });
   assert.equal(created.status, 201);
-  const access = (await bookingResponse(created)).localAccess!;
-  assert.match(access.token, /^[A-Za-z0-9]{10}$/);
-  const stored = db.database
-    .prepare('SELECT access_token_hash FROM shoots WHERE id=?')
-    .get(access.shootId);
-  assert.equal(stored?.access_token_hash, await hash(access.token));
-  const cookie = await customerLogin(api, access.token, access.last4);
-  assert.match(cookie.split('=')[1]!, /^[a-f0-9]{64}$/);
-  assert.equal((await api(`/api/shoots/${access.shootId}`, { cookie })).status, 200);
-  assert.equal((await api('/api/shoots/demo-payment', { cookie })).status, 404);
+  const receipt = await bookingResponse(created);
+  assert.equal('localAccess' in receipt, false);
+  assert.equal('bookingAccess' in receipt, false);
+  const shootId = bookedShootId(db.database, '01000002501');
+  assert.equal(
+    db.database.prepare('SELECT access_token_hash FROM shoots WHERE id=?').get(shootId)
+      ?.access_token_hash,
+    'unissued:' + shootId,
+  );
 
   const legacy = 'ab'.repeat(32);
   db.database
@@ -1012,12 +1079,18 @@ test('new booking routes require explicit checkout, record the registering actor
     );
     assert.equal(created.status, 201);
     const { data } = (await created.json()) as { data: BookingResultDTO };
-    const { shootId, token, last4 } = data.localAccess!;
+    assert.equal(data.accepted, true);
+    const shootId = bookedShootId(db.database, phone);
     assert.equal(
       db.database.prepare('SELECT actor_id FROM timeline WHERE shoot_id=?').get(shootId)?.actor_id,
       actor,
     );
-    const customer = await customerLogin(api, token, last4);
+    const issued = await post('/api/auth/customer-link/' + shootId, {}, staff);
+    assert.equal(issued.status, 200);
+    const token = new URL(((await issued.json()) as { data: { url: string } }).data.url).pathname
+      .split('/')
+      .at(-1)!;
+    const customer = await customerLogin(api, token, phone.slice(-4));
     const url = `/api/bookings/${shootId}`;
     const home = await api(url + '/overview', { cookie: customer });
     assert.equal(home.status, 200);
@@ -1617,40 +1690,17 @@ test('shared test API connects customer bookings and admin-issued links while is
     assert.equal(booked.status, 201, await booked.clone().text());
     const accepted = (await booked.json()) as { data: BookingResultDTO };
     assert.equal(accepted.data.accepted, true);
-    assert.equal(accepted.data.localAccess, undefined);
-    const access = accepted.data.bookingAccess;
-    assert.ok(access, 'new test booking must continue without an operator issuing another link');
-    assert.match(access.token, /^[A-Za-z0-9]{10}$/);
-    assert.deepEqual(Object.keys(access), ['token']);
-    const initialLogin = await request('user', '/auth/customer', {
-      method: 'POST',
-      body: { token: access.token, last4: booking.phone.slice(-4) },
-    });
-    assert.equal(initialLogin.status, 200);
-    const initialSession = initialLogin.headers.get('Set-Cookie')!.split(';')[0]!;
-    const initialShootId = ((await initialLogin.json()) as { data: SessionDTO }).data.shootId!;
-    const survey = { type: 'save_survey', answers: { age: 30 }, pageDone: [] };
-    await expectError(
-      await request('user', `/shoots/${initialShootId}/actions`, {
-        method: 'POST',
-        cookie: initialSession,
-        body: survey,
-      }),
-      409,
-      'SURVEY_CLOSED',
-    );
+    assert.equal('localAccess' in accepted.data, false);
+    assert.equal('bookingAccess' in accepted.data, false);
+    const initialShootId = bookedShootId(db.database, booking.phone);
     const duplicate = await request('user', '/start', {
       method: 'POST',
       body: { ...booking, time: '15:00' },
     });
     assert.equal(duplicate.status, 201);
     const repeated = ((await duplicate.json()) as { data: BookingResultDTO }).data;
-    assert.equal(
-      repeated.bookingAccess,
-      undefined,
-      'existing bookings never reveal or reissue a link',
-    );
-    assert.equal(repeated.localAccess, undefined);
+    assert.equal('bookingAccess' in repeated, false);
+    assert.equal('localAccess' in repeated, false);
 
     const login = await request('admin', '/demo/session', {
       method: 'POST',
@@ -1676,14 +1726,6 @@ test('shared test API connects customer bookings and admin-issued links while is
       body: { type: 'confirm_payment', paymentId: payment!.id },
     });
     assert.equal(confirmed.status, 200, await confirmed.clone().text());
-    const saved = await request('user', `/shoots/${shoot.id}/actions`, {
-      method: 'POST',
-      cookie: initialSession,
-      body: survey,
-    });
-    assert.equal(saved.status, 200, await saved.clone().text());
-    await request('user', '/auth/logout', { method: 'POST', cookie: initialSession });
-
     const issued = await request('admin', `/auth/customer-link/${shoot.id}`, {
       method: 'POST',
       cookie: staff,
@@ -1701,6 +1743,12 @@ test('shared test API connects customer bookings and admin-issued links while is
     assert.equal(verified.status, 200, await verified.clone().text());
     const customer = verified.headers.get('Set-Cookie')!.split(';')[0]!;
     assert.equal(((await verified.json()) as { data: SessionDTO }).data.shootId, shoot.id);
+    const saved = await request('user', `/shoots/${shoot.id}/actions`, {
+      method: 'POST',
+      cookie: customer,
+      body: { type: 'save_survey', answers: { age: 30 }, pageDone: [] },
+    });
+    assert.equal(saved.status, 200, await saved.clone().text());
     const detail = await request('user', `/shoots/${shoot.id}`, { cookie: customer });
     assert.equal(detail.status, 200);
     assert.equal(
@@ -1864,11 +1912,7 @@ function futureBookingDate(days = 14) {
 }
 
 async function bookingResponse(response: Response) {
-  return (
-    (await response.json()) as {
-      data: { localAccess?: { shootId: string; token: string; last4: string } };
-    }
-  ).data;
+  return ((await response.json()) as { data: BookingResultDTO }).data;
 }
 
 async function bookingCalendarDay(response: Response, date: string) {
@@ -1971,9 +2015,7 @@ test('reassignment checks saved intervals and uses the same add-on eligibility a
     api('/api/start', { method: 'POST', body: { ...bookingInput(date, time, phone), addons } });
   const firstBooking = await create('11:00', '01000002430', [{ id: 'hair', quantity: 1 }]);
   assert.equal(firstBooking.status, 201, await firstBooking.clone().text());
-  const firstAccess = (await bookingResponse(firstBooking)).localAccess;
-  assert.ok(firstAccess);
-  const firstId = firstAccess.shootId;
+  const firstId = bookedShootId(db.database, '01000002430');
   db.database
     .prepare(
       "INSERT INTO staff(id,name,email,role) VALUES('director-two','디렉터 2','two@example.test','director')",
@@ -1983,9 +2025,7 @@ test('reassignment checks saved intervals and uses the same add-on eligibility a
   db.database.prepare("UPDATE packages SET shoot_duration_minutes=90 WHERE id='one'").run();
   const secondBooking = await create('13:00', '01000002431');
   assert.equal(secondBooking.status, 201, await secondBooking.clone().text());
-  const secondAccess = (await bookingResponse(secondBooking)).localAccess;
-  assert.ok(secondAccess);
-  const secondId = secondAccess.shootId;
+  const secondId = bookedShootId(db.database, '01000002431');
   const assign = (shootId: string, directorId: string) =>
     api(`/api/shoots/${shootId}/actions`, {
       method: 'POST',
@@ -2045,42 +2085,44 @@ test('booking reclaims expired holds and keeps the old and new access scopes sep
   const { api, db } = setup();
   const body = bookingInput(futureBookingDate(), '11:00', '01000002420');
   const create = () => api('/api/start', { method: 'POST', body });
-  const initial = (await bookingResponse(await create())).localAccess;
-  assert.ok(initial);
-  const duplicate = await bookingResponse(await create());
-  assert.equal(duplicate.localAccess, undefined);
+  assert.equal((await create()).status, 201);
+  const firstId = bookedShootId(db.database, body.phone);
+  const staff = await login(api, 'staff');
+  const issued = await api('/api/auth/customer-link/' + firstId, { method: 'POST', cookie: staff });
+  assert.equal(issued.status, 200);
+  const token = new URL(((await issued.json()) as { data: { url: string } }).data.url).pathname
+    .split('/')
+    .at(-1)!;
+  const oldCookie = await customerLogin(api, token, body.phone.slice(-4));
+  assert.equal((await bookingResponse(await create())).bookingStatus, undefined);
   db.database
     .prepare("UPDATE payments SET held_until='2000-01-01T00:00:00.000Z' WHERE shoot_id=?")
-    .run(initial.shootId);
+    .run(firstId);
   const calendarResponse = await api('/api/calendar?packageId=one');
   const day = await bookingCalendarDay(calendarResponse, body.date);
   assert.equal(day.slots[0].available, true);
   const replacement = await create();
   assert.equal(replacement.status, 201, await replacement.clone().text());
-  const next = (await bookingResponse(replacement)).localAccess;
-  assert.ok(next);
-  assert.notEqual(next.shootId, initial.shootId);
-  assert.notEqual(next.token, initial.token);
+  const nextId = bookedShootId(db.database, body.phone);
+  assert.notEqual(nextId, firstId);
   assert.equal(
-    db.database.prepare('SELECT status FROM shoots WHERE id=?').get(initial.shootId)?.status,
+    db.database.prepare('SELECT status FROM shoots WHERE id=?').get(firstId)?.status,
     'cancelled',
   );
   assert.equal(
-    db.database.prepare('SELECT state FROM payments WHERE shoot_id=?').get(initial.shootId)?.state,
+    db.database.prepare('SELECT state FROM payments WHERE shoot_id=?').get(firstId)?.state,
     'released',
   );
   assert.equal(
-    db.database.prepare('SELECT state FROM notifications WHERE shoot_id=?').get(initial.shootId)
-      ?.state,
+    db.database.prepare('SELECT state FROM notifications WHERE shoot_id=?').get(firstId)?.state,
     'cancelled',
   );
   assert.equal(
     db.database.prepare('SELECT shoot_id FROM slots WHERE date=?').get(body.date)?.shoot_id,
-    next.shootId,
+    nextId,
   );
-  const oldCookie = await customerLogin(api, initial.token, initial.last4);
   assert.equal(
-    (await api(`/api/shoots/${next.shootId}`, { cookie: oldCookie, surface: 'user' })).status,
+    (await api(`/api/shoots/${nextId}`, { cookie: oldCookie, surface: 'user' })).status,
     404,
   );
 });
@@ -2102,7 +2144,7 @@ test('production booking does not reveal active numbers through capacity checks 
   assert.deepEqual(accepted, {
     data: {
       accepted: true,
-      message: '접수 요청이 처리되었습니다. 등록한 번호로 운영팀의 안내를 확인해주세요.',
+      message: '예약 접수 요청이 처리되었어요.',
     },
   });
   assert.equal((await create('11:00', activePhone)).status, 409);
@@ -2119,10 +2161,7 @@ test('production booking does not reveal active numbers through capacity checks 
     JOIN customers c ON c.id=s.customer_id WHERE c.phone=? AND n.kind='booking'`,
     )
     .get(activePhone);
-  assert.equal(
-    notification?.body,
-    '신규 접수: 고객용 접속 링크를 발급해 등록한 번호로 직접 안내해주세요.',
-  );
+  assert.equal(notification?.body, '신규 접수 · 입금 확인 대기');
 });
 
 test('operations staff can record external delivery once shooting is complete', async () => {

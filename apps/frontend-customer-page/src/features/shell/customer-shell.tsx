@@ -13,6 +13,7 @@ export const kakaoChannelUrl = 'https://pf.kakao.com/_kNxoMn';
 
 export function CustomerShell({
   children,
+  className = '',
   actions,
   accountAction,
   onBack,
@@ -22,6 +23,7 @@ export function CustomerShell({
   onHome,
 }: {
   children: ReactNode;
+  className?: string;
   actions?: ReactNode;
   accountAction?: ReactNode;
   onBack?: () => void;
@@ -31,7 +33,7 @@ export function CustomerShell({
   onHome?: () => void;
 }) {
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${className}`}>
       <AppBar
         className={styles.appBar}
         onBack={onBack}

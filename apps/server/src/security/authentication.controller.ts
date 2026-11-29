@@ -7,7 +7,7 @@ import { jsonBody, requiredText } from '../http/input.ts';
 import { success } from '../http/responses.ts';
 import { demoData } from '../runtime/demo.ts';
 import { issueCustomerLink } from './customer-link.ts';
-import { customerLogin } from './customer-login.ts';
+import { customerLogin, demoCustomerLogin } from './customer-login.ts';
 import { beginSocial, finishSocial, socialOptions } from './customer-social.ts';
 import { first } from '../database/statements.ts';
 import { hash } from './crypto.ts';
@@ -84,6 +84,18 @@ export class AuthenticationController {
       context.request,
       context.env,
       requiredText(body, 'token', 200),
+    );
+    return success(result.data, 200, [result.cookie]);
+  }
+
+  @Public()
+  @Post('auth/customer/demo')
+  async demoCustomer(@ApiContext() context: RequestContext) {
+    const body = await jsonBody(context.request);
+    const result = await demoCustomerLogin(
+      context.request,
+      context.env,
+      requiredText(body, 'last4', 4),
     );
     return success(result.data, 200, [result.cookie]);
   }

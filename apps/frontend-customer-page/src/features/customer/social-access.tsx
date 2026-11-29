@@ -6,11 +6,12 @@ import type { ReactNode } from 'react';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { api } from '@manspick/web/client';
 
-export function SocialAccess({ token, children }: { token: string; children: ReactNode }) {
+export function SocialAccess({ token, children }: { token?: string; children: ReactNode }) {
   const [options, setOptions] = useState<{ providers: string[]; verified: boolean }>();
   const [error, setError] = useState('');
   const [recent, setRecent] = useState('');
   useEffect(() => {
+    if (!token) return;
     let active = true;
     api<{ providers: string[]; verified: boolean }>('/auth/customer/social')
       .then((value) => {
@@ -28,6 +29,7 @@ export function SocialAccess({ token, children }: { token: string; children: Rea
     };
   }, [token]);
   async function signIn(provider: string) {
+    if (!token) return;
     try {
       const { url } = await api<{ url: string }>('/auth/customer/social/' + provider + '/start', {
         method: 'POST',
@@ -39,7 +41,7 @@ export function SocialAccess({ token, children }: { token: string; children: Rea
       setError((e as Error).message);
     }
   }
-  if (options && (!options.providers.length || options.verified)) return children;
+  if (!token || (options && (!options.providers.length || options.verified))) return children;
   if (!options && !error) return <Loading />;
   return (
     <section>

@@ -9,12 +9,14 @@ import {
 } from '../apps/frontend-customer-page/src/features/customer/routes.ts';
 
 test('booking routes expose each step and reject unknown nested paths', () => {
-  assert.equal(bookingStep('/start'), 1);
-  assert.equal(bookingStep('/start/details'), 2);
-  assert.equal(bookingStep('/start/schedule/'), 3);
-  assert.equal(bookingStep('/start/complete'), 4);
-  for (const path of ['/start/unknown', '/start/details/extra', '/start-extra'])
-    assert.equal(bookingStep(path), null);
+  for (const root of ['/order', '/start']) {
+    assert.equal(bookingStep(root), 1);
+    assert.equal(bookingStep(root + '/details'), 2);
+    assert.equal(bookingStep(root + '/schedule/'), 3);
+    assert.equal(bookingStep(root + '/complete'), 4);
+    for (const suffix of ['/unknown', '/details/extra', '-extra'])
+      assert.equal(bookingStep(root + suffix), null);
+  }
 });
 
 test('customer paths validate scene and exact survey page bounds', () => {
@@ -38,8 +40,10 @@ test('customer paths validate scene and exact survey page bounds', () => {
 });
 
 test('deep links fall back within their own shoot and encode the token as one segment', () => {
-  assert.equal(customerPath('a/b', 'home'), '/s/a%2Fb');
-  assert.equal(customerParent('token', 'survey', 3), '/s/token/survey/2');
-  assert.equal(customerParent('token', 'survey', 1), '/s/token');
-  assert.equal(customerParent('token', 'plan', null), '/s/token/preparation');
+  assert.equal(customerPath('a/b', 'home'), '/user/a%2Fb');
+  assert.equal(customerParent('token', 'survey', 3), '/user/token/survey/2');
+  assert.equal(customerParent('token', 'survey', 1), '/user/token');
+  assert.equal(customerParent('token', 'plan', null), '/user/token/preparation');
+  assert.equal(customerPath(undefined, 'home'), '/user/home');
+  assert.equal(customerParent(undefined, 'survey', 3), '/user/home/survey/2');
 });

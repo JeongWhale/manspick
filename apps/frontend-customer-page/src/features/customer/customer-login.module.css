@@ -1,0 +1,157 @@
+/* 맨즈픽 촬영 사진과 로그인 수단을 한 패널에 배치하고 테스트 계정을 구분합니다. */
+.shell.shell {
+  max-width: 560px;
+}
+.shell > main {
+  align-content: start;
+  padding-block: var(--mp-space-24) var(--mp-space-40);
+}
+.panel {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-24);
+  background: var(--mp-color-bg-surface);
+}
+.portrait {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.6;
+  max-height: 280px;
+  overflow: hidden;
+  background: var(--mp-color-bg-elevated);
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+.portrait::before,
+.portrait::after {
+  content: '';
+  position: absolute;
+  width: var(--mp-space-20);
+  height: var(--mp-space-20);
+  color: var(--mp-color-text-on-accent);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.portrait::before {
+  top: var(--mp-space-20);
+  left: var(--mp-space-20);
+  border-top: 1px solid;
+  border-left: 1px solid;
+}
+.portrait::after {
+  right: var(--mp-space-20);
+  bottom: var(--mp-space-20);
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+}
+.form {
+  display: grid;
+  align-content: center;
+  gap: var(--mp-space-32);
+  padding: var(--mp-space-32) var(--mp-space-24);
+}
+.heading {
+  gap: var(--mp-space-8);
+}
+.heading h1 {
+  font-size: var(--mp-type-display-l-size);
+  font-weight: var(--mp-type-display-l-weight);
+  line-height: var(--mp-type-display-l-line-height);
+  letter-spacing: -0.04em;
+}
+.methods,
+.accounts {
+  display: grid;
+  gap: var(--mp-space-12);
+}
+.methods button {
+  border-radius: var(--mp-radius-12);
+}
+.methods .google[data-variant] {
+  background: var(--mp-color-brand-google-button);
+  color: var(--mp-color-text-on-light);
+}
+.methods .google:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mp-color-brand-google-button) 92%, var(--mp-color-bg-base));
+}
+.recentProvider {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--mp-space-4);
+  margin: var(--mp-space-8) 0 0;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+.dialog {
+  max-width: 420px;
+}
+.account[data-variant] {
+  justify-content: start;
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-12) var(--mp-space-16);
+  background: var(--mp-color-bg-elevated);
+  border-color: var(--mp-color-border-subtle);
+  text-align: left;
+}
+.account[data-variant]:hover:not(:disabled) {
+  border-color: var(--mp-color-border-strong);
+  background: var(--mp-color-bg-accent-on-base);
+}
+.accountIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--mp-space-40);
+  height: var(--mp-space-40);
+  border-radius: var(--mp-radius-12);
+  background: var(--mp-color-bg-glass);
+  color: var(--mp-color-text-secondary);
+}
+.accountText {
+  display: grid;
+  flex: 1;
+  gap: var(--mp-space-4);
+}
+.accountText strong {
+  font-family: var(--mp-font-display);
+  font-size: var(--mp-type-h2-size);
+  line-height: var(--mp-type-h2-line-height);
+  font-variant-numeric: tabular-nums;
+}
+.accountText > span {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+@media (min-width: 800px) {
+  .shell.shell {
+    max-width: 1040px;
+  }
+  .shell > main {
+    min-height: calc(100svh - 56px);
+    align-content: center;
+    padding-block: var(--mp-space-40);
+  }
+  .panel {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  }
+  .portrait {
+    aspect-ratio: 4 / 4.6;
+    max-height: none;
+  }
+  .portrait img {
+    object-position: center;
+  }
+  .form {
+    gap: var(--mp-space-40);
+    padding: clamp(var(--mp-space-32), 5vw, 72px);
+  }
+}

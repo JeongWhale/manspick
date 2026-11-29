@@ -20,7 +20,9 @@ yarn dev:server
 | `yarn workspace @manspick/server build`     | Wrangler dry-run으로 Worker 번들 생성                         |
 | `yarn test:local`                           | `yarn dev` 실행 중인 로컬 Worker·화면 앱·D1·R2 통합 경로      |
 
-운영 API에는 `DB`(D1)와 `BUCKET`(비공개 R2)을 바인딩합니다. 직원 이메일 로그인에는 승인된 발신 주소 `STAFF_EMAIL_FROM`, 허용할 회사 도메인 `STAFF_EMAIL_DOMAIN`, 어드민 HTTPS 주소 `STAFF_APP_ORIGIN`, 메일 바인딩 `EMAIL`이 필요합니다. 고객 링크의 기준 주소는 `CUSTOMER_APP_ORIGIN`입니다. 카카오·Google 로그인을 켜려면 공급자별 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET` 또는 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 설정하고 고객 앱의 `/social/kakao`·`/social/google` 콜백을 등록합니다. [운영 설정 예시](../../infra/wrangler.production.example.jsonc) · [환경 바인딩](src/runtime/env.ts)
+운영 API에는 `DB`(D1)와 `BUCKET`(비공개 R2)을 바인딩합니다. 직원 이메일 로그인에는 승인된 발신 주소 `STAFF_EMAIL_FROM`, 허용할 회사 도메인 `STAFF_EMAIL_DOMAIN`, 어드민 HTTPS 주소 `STAFF_APP_ORIGIN`, 메일 바인딩 `EMAIL`이 필요합니다. 기존 고객 링크를 운영자가 재발급할 때 사용하는 기준 주소는 `CUSTOMER_APP_ORIGIN`입니다. 기존 예약 세션에 카카오·Google 계정을 연결하려면 공급자별 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET` 또는 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 설정하고 고객 앱의 `/social/kakao`·`/social/google` 콜백을 등록합니다. [운영 설정 예시](../../infra/wrangler.production.example.jsonc) · [환경 바인딩](src/runtime/env.ts)
+
+새 주문은 개인 URL 발급 없이 접수됩니다. 공통 로그인 화면에서 소셜 로그인을 시연할 때는 `POST /api/auth/customer/demo`에 가상 계정의 `last4`를 보냅니다. 서버는 로컬·공개 고객 테스트 환경에서 지정된 시드 예약 두 건에만 고객 세션을 발급합니다. 세션의 촬영은 `GET /api/session`으로 확인합니다.
 
 운영 전에는 회사 계정으로 로그인 메일 수신과 비활성화 후 기존 세션 차단을 확인합니다. D1 복구는 R2의 사진을 복구하지 않으므로 두 저장소를 함께 복원할 수 있어야 합니다. 장애 로그에는 요청 ID와 오류 코드만으로 추적할 수 있게 하고 전화번호·인증 토큰·고객 링크는 남기지 않습니다.
 
@@ -45,6 +47,6 @@ yarn dev:server
 
 ## 통합 테스트 환경
 
-공개 테스트용 랜딩과 어드민은 비공개 `manspick-public-api-test` 및 전용 D1·R2를 사용합니다. 프록시가 앱 종류를 지정하고 API는 관리자 역할 선택을 어드민 앱에 한정합니다. 역할 선택으로 로그인할 수 있으므로 이 환경에는 가상 데이터만 사용합니다. 고객 예약과 설문은 [로컬 고객 앱](../frontend-customer-page/README.md#수정할-곳과-검증)에서 검증합니다. [테스트 환경 설정](../../infra/wrangler.public-test.jsonc) · [앱별 테스트 권한](src/runtime/public-test.ts)
+공개 테스트용 랜딩·고객·어드민 앱은 비공개 `manspick-public-api-test` 및 전용 D1·R2를 사용합니다. 프록시가 앱 종류를 지정하고 API는 관리자 역할 선택을 어드민 앱에 한정합니다. 역할 선택으로 로그인할 수 있으므로 이 환경에는 가상 데이터만 사용합니다. 고객 예약과 설문은 [공개 테스트 고객 앱](https://manspick-customer-test.winningant8.workers.dev/user/login)과 [로컬 고객 앱](../frontend-customer-page/README.md#수정할-곳과-검증)에서 검증합니다. [테스트 환경 설정](../../infra/wrangler.public-test.jsonc) · [앱별 테스트 권한](src/runtime/public-test.ts)
 
 공개 테스트 DB를 새로 만들 때는 스키마를 적용한 뒤 빈 DB에만 `infra/seed.sql`을 한 번 실행합니다. 가상 사진은 `yarn db:public-test:media`로 준비합니다. 운영에서는 데모 시드와 테스트용 Worker 진입점을 사용하지 않습니다. 배포 순서와 앱별 주소는 [루트 README](../../README.md)에 있습니다.

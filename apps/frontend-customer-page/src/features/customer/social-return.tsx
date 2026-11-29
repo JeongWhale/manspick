@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@manspick/web/client';
 import { Loading, Notice } from '@manspick/design-system/components';
+import { customerPath } from './routes';
+import { CustomerShell } from '../shell';
 
 export function SocialReturn({ provider }: { provider: string }) {
   const started = useRef(false);
@@ -26,9 +28,9 @@ export function SocialReturn({ provider }: { provider: string }) {
       try {
         localStorage.setItem('manspick-login-provider', provider);
       } catch {}
-      window.location.replace('/s/' + encodeURIComponent(token) + '/survey/1');
+      window.location.replace(customerPath(token, 'home'));
     }
     finish().catch((e: Error) => setError(e.message));
   }, [provider]);
-  return <main>{error ? <Notice>{error}</Notice> : <Loading />}</main>;
+  return <CustomerShell>{error ? <Notice>{error}</Notice> : <Loading />}</CustomerShell>;
 }

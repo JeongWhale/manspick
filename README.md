@@ -27,7 +27,7 @@ yarn dev
 
 ## 체험 데이터
 
-[고객 앱 홈](http://localhost:3001)에서 샘플을 고르면 개인 링크와 확인 번호를 볼 수 있습니다. [입금 대기 샘플](http://localhost:3001/s/demo-payment-access)은 휴대전화 뒤 4자리 `1001`, [촬영 준비 샘플](http://localhost:3001/s/demo-preparation-access)은 `1002`입니다. [어드민](http://localhost:3002)에서는 가상 직원의 역할을 골라 배정과 접근 범위를 확인합니다.
+[고객 로그인](http://localhost:3001/user/login)에서 카카오톡이나 구글을 누른 후 테스트 계정의 전화번호 뒤 4자리를 선택합니다. `1001`은 설문 대기, `1002`는 촬영 준비 계정입니다. [어드민](http://localhost:3002)에서는 가상 직원의 역할을 골라 배정과 접근 범위를 확인합니다.
 
 ## 저장소 구조
 
@@ -41,7 +41,7 @@ yarn dev
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [@manspick/design-system](packages/design-system/README.md)    | 화면을 만들 때 공통 컴포넌트·패턴·토큰과 아이콘·폰트·이미지를 가져옵니다.                                                                                                                                                                  |
 | [@manspick/domain](packages/domain/src/index.ts)               | 앱과 서버가 촬영 단계·전이(`statusInfo`, `assertTransition`), 예약 슬롯·기한(`requiredSlots`, `holdExpiry`), 상품 수량·설문 응답을 같은 규칙으로 검사합니다. 새 예약에는 현재 `OperationsPolicy`를 전달하고, 생략하면 기본값을 사용합니다. |
-| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱과 서버가 `import type`으로 예약·촬영·세션·지표 DTO를 공유합니다. `BookingResultDTO`의 `bookingAccess`는 공개 테스트의 신규 예약, `localAccess`는 로컬 시연용입니다. 기존 예약 스냅샷에는 상품 옵션 규칙이 없을 수 있습니다.             |
+| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱과 서버가 `import type`으로 예약·촬영·세션·지표 DTO를 공유합니다. `BookingResultDTO`는 예약 접수 결과를, `SessionDTO`는 인증된 고객의 촬영을 식별합니다.                                                                                 |
 | [@manspick/web/client](packages/web/src/client/index.ts)       | 브라우저에서 `api`·`action`으로 같은 앱의 `/api`를 호출하고 `ApiError`로 실패를 처리합니다. `visitId`와 `trackEvent`는 탭별 방문과 행동을 기록합니다.                                                                                      |
 | [@manspick/web/format](packages/web/src/format/index.ts)       | 브라우저와 서버에서 `money`로 원화를, `dateTime`으로 서울 시간을 표시합니다. 좁은 카드에는 `dateTime(value, 'compact')`를 씁니다.                                                                                                          |
 | [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | Next 서버의 Route Handler가 앱 종류를 고정해 요청을 전달합니다. 고객 앱은 `proxyRequest(request, 'user')`를 사용합니다.                                                                                                                    |
@@ -54,7 +54,7 @@ yarn dev
 
 운영 배포 시 서버는 `yarn wrangler login`, 화면 앱은 `yarn cf:login`으로 인증합니다. 대상 DB에 스키마를 적용하고 `yarn deploy server`를 실행한 뒤 필요한 화면 앱을 배포합니다. 랜딩은 `yarn deploy landing-page`, 어드민은 `yarn deploy admin-page`를 사용합니다. [서버의 통합 테스트 환경](apps/server/README.md#통합-테스트-환경)
 
-고객 앱은 `yarn deploy customer-page`로 [운영 고객 앱](https://manspick-user.manspick.workers.dev)에 배포합니다. 주문과 설문 테스트는 [로컬 고객 앱](apps/frontend-customer-page/README.md#수정할-곳과-검증)에서 실행합니다.
+고객 앱은 `yarn deploy customer-page`로 [운영 고객 앱](https://manspick-user.manspick.workers.dev)에 배포합니다. 공개 테스트 고객 앱은 `yarn deploy customer-page-test`로 [테스트 고객 로그인](https://manspick-customer-test.winningant8.workers.dev/user/login)에 배포합니다. 로컬 주문과 설문 테스트는 [로컬 고객 앱](apps/frontend-customer-page/README.md#수정할-곳과-검증)에서 실행합니다.
 
 공개 테스트 환경은 `yarn deploy public-server-test` 후 필요한 화면을 `yarn deploy landing-page-test`, `yarn deploy admin-page-test`로 배포합니다. 앱별 테스트 주소는 [랜딩](https://manspick-landing-test.winningant8.workers.dev), [어드민](https://manspick-admin-test.winningant8.workers.dev), [Empty](https://manspick-empty-test.winningant8.workers.dev), [Storybook](https://manspick-storybook-test.winningant8.workers.dev)입니다.
 

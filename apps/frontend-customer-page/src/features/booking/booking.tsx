@@ -2,8 +2,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Notice, Loading, TimeSlot } from '@manspick/design-system/components';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Button, Notice, Loading, Panel, TimeSlot } from '@manspick/design-system/components';
 import {
   ChoiceCard,
   Dialog,
@@ -22,13 +22,12 @@ import type {
 } from '@manspick/contracts';
 import { CustomerShell, SceneFooter, kakaoChannelUrl } from '../shell';
 import { packageName, prepaidPlatform } from '../customer/presentation';
-import { customerPath } from '../customer/routes';
 import { addonQuantityLimit, validateCatalogQuantities } from '@manspick/domain';
 import type { OperationsPolicy } from '@manspick/domain';
 import { BookingCalendar, type CalendarDay } from './booking-calendar';
 import { compareAddonDisplayOrder } from './addon-order';
 import { useFlowNavigation } from '../shell/flow-navigation';
-import { bookingPaths, bookingStep } from './routes';
+import { bookingPath, bookingStep, type BookingRoot } from './routes';
 import layout from '../shell/customer-shell.module.css';
 import styles from './booking.module.css';
 
@@ -43,11 +42,22 @@ const addonIcons: Record<string, IconName> = {
   shopping: 'solar/bag-bold',
 };
 
+function subscribeToHistory(listener: () => void) {
+  window.addEventListener('popstate', listener);
+  return () => window.removeEventListener('popstate', listener);
+}
+
+function hasReceipt() {
+  return (
+    bookingStep(window.location.pathname) === 4 && Boolean(window.history.state?.manspickReceipt)
+  );
+}
+
 function durationLabel(minutes: number) {
   return minutes % 60 === 0 ? `${minutes / 60}시간` : `${minutes}분`;
 }
 
-export function Booking() {
+export function Booking({ root = '/start' }: { root?: BookingRoot }) {
   const [catalog, setCatalog] = useState<{
     packages: PackageDTO[];
     addons: AddonDTO[];
@@ -55,7 +65,7 @@ export function Booking() {
     testCheckoutEnabled: boolean;
   }>();
   const [policy, setPolicy] = useState<OperationsPolicy>();
-  const { pathname, navigate, back } = useFlowNavigation('/start');
+  const { pathname, navigate, back } = useFlowNavigation(root);
   const step = bookingStep(pathname) ?? 1;
   const [packageId, setPackage] = useState('hybrid');
   const [extras, setExtras] = useState<Record<string, number>>({});
@@ -75,9 +85,9 @@ export function Booking() {
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [result, setResult] = useState<BookingResultDTO>();
-  const bookingToken = result?.bookingAccess?.token ?? result?.localAccess?.token;
-  const completed = result?.bookingStatus === 'complete';
+  const [submitted, setSubmitted] = useState(false);
+  const savedReceipt = useSyncExternalStore(subscribeToHistory, hasReceipt, () => false);
+  const complete = submitted || savedReceipt;
   const pkg = catalog?.packages.find((entry) => entry.id === packageId);
   const total =
     (pkg?.price ?? 0) +
@@ -95,10 +105,13 @@ export function Booking() {
   );
 
   useEffect(() => {
-    if (result) navigate('/start/complete', true);
-    else if (step === 4) navigate('/start', true);
-    else if (step === 3 && !detailsReady) navigate('/start/details', true);
-  }, [step, detailsReady, result, navigate]);
+    if (complete) {
+      navigate(bookingPath(root, 4), true);
+      if (!window.history.state?.manspickReceipt)
+        window.history.replaceState({ ...window.history.state, manspickReceipt: true }, '');
+    } else if (step === 4 && !hasReceipt()) navigate(root, true);
+    else if (step === 3 && !detailsReady) navigate(bookingPath(root, 2), true);
+  }, [step, detailsReady, complete, navigate, root]);
 
   useEffect(() => {
     const event = ['order_options', 'order_details', 'order_schedule'][step - 1];
@@ -107,7 +120,7 @@ export function Booking() {
 
   function setStep(next: number) {
     setCheckoutOpen(false);
-    navigate(bookingPaths[next - 1]!);
+    navigate(bookingPath(root, next));
   }
 
   const calendarOptions = Object.entries(extras)
@@ -241,14 +254,14 @@ export function Booking() {
   }
 
   async function submit() {
-    if (submitting.current || result || !detailsReady || !timeOptions.length) return;
+    if (submitting.current || complete || !detailsReady || !timeOptions.length) return;
     if (channel === 'pg' && (!checkoutOpen || !catalog?.testCheckoutEnabled)) return;
     submitting.current = true;
     setCheckoutOpen(false);
     setBusy(true);
     setError('');
     try {
-      const booking = await api<BookingResultDTO>('/bookings', {
+      await api<BookingResultDTO>('/bookings', {
         method: 'POST',
         body: JSON.stringify({
           name,
@@ -269,7 +282,7 @@ export function Booking() {
           marketingConsent: marketing,
         }),
       });
-      setResult(booking);
+      setSubmitted(true);
       window.scrollTo({ top: 0 });
     } catch (failure) {
       setError((failure as Error).message);
@@ -293,47 +306,34 @@ export function Booking() {
   return (
     <CustomerShell
       onBack={() => {
-        if (result || step === 1) window.location.assign(landingOrigin || '/');
-        else back(bookingPaths[step - 2]!);
+        if (complete || step === 1)
+          window.location.assign(root === '/order' ? '/' : landingOrigin || '/');
+        else back(bookingPath(root, step - 1));
       }}
       step={
-        !result
+        !complete
           ? { title: step === 3 ? '촬영 일정 선택' : '촬영 옵션 선택', current: step === 3 ? 2 : 1 }
           : undefined
       }
     >
-      {result ? (
-        <section className={layout.stack}>
-          <p className={layout.overline}>RESERVATION</p>
-          <h1>{completed ? '예약이 완료됐어요' : '예약 요청을 접수했어요'}</h1>
-          <p>
-            {completed
-              ? '촬영 설문을 작성해주세요. 담당 디렉터가 희망 일정 중 하나를 확정해요.'
-              : result.message}
-          </p>
-          {result.localAccess && (
-            <Notice>
-              확인 번호: <strong>{result.localAccess.last4}</strong>
-            </Notice>
-          )}
-          {bookingToken ? (
-            <Link
-              href={customerPath(bookingToken, completed ? 'survey' : 'home')}
-              className={styles.primaryLink}
-            >
-              {completed ? '촬영 설문 작성하기' : '나의 촬영 보기'} <Icon name="arrow" size={18} />
+      {complete ? (
+        <Panel className={styles.receipt} aria-labelledby="receipt-title">
+          <header className={styles.receiptHeader}>
+            <span className={styles.receiptMark}>
+              <Icon name="solar/check-circle-bold" size={36} />
+            </span>
+            <h1 id="receipt-title">예약이 접수되었어요.</h1>
+            <p>내 촬영 페이지로 이동하려면 로그인해주세요.</p>
+          </header>
+          <div className={styles.receiptActions}>
+            <Link className={styles.primaryLink} href="/user/login">
+              고객 로그인 <Icon name="arrow" size={18} />
             </Link>
-          ) : (
-            <Notice>
-              {completed
-                ? '설문은 안내받은 개인 촬영 링크에서 작성해주세요.'
-                : '이미 안내받은 개인 촬영 링크가 있다면 그 링크에서 이어서 진행해주세요. 링크를 찾을 수 없다면 예약 상담을 진행한 채널로 문의해주세요.'}
-            </Notice>
-          )}
-          <Link className={layout.textLink} href="/">
-            맨즈픽 홈으로
-          </Link>
-        </section>
+            <Link className={styles.receiptHome} href="/">
+              맨즈픽 홈으로
+            </Link>
+          </div>
+        </Panel>
       ) : (
         <>
           <header className={layout.stack}>
@@ -349,7 +349,7 @@ export function Booking() {
               {step === 1 ? (
                 '패키지와 부가서비스를 고르면 바로 촬영 날짜를 잡을 수 있어요.'
               ) : step === 2 ? (
-                '진행 안내에 사용돼요. 다음에 들어올 때는 받은 링크 + 번호 뒤 4자리로 확인해요.'
+                '촬영 일정과 진행 안내를 받을 연락처를 입력해주세요.'
               ) : (
                 <>
                   가능한 날짜와 시간만 보여드려요.

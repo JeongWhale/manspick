@@ -10,13 +10,13 @@ const config: NextConfig = {
         source: '/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, noimageindex' }],
       },
-      {
-        source: '/s/:path*',
+      ...['/user/:path*', '/s/:path*'].map((source) => ({
+        source,
         headers: [
           { key: 'Referrer-Policy', value: 'no-referrer' },
           { key: 'Cache-Control', value: 'private, no-store' },
         ],
-      },
+      })),
     ];
   },
 };

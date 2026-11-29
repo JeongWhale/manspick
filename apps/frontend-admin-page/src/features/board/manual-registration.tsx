@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { Dialog, TextField } from '@manspick/design-system/patterns';
-import type { PackageItemDTO, AddonDTO, PackageDTO } from '@manspick/contracts';
+import type { BookingResultDTO, PackageItemDTO, AddonDTO, PackageDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { money } from '@manspick/web/format';
 import { addonQuantityLimit, defaultAddonRules, validateCatalogQuantities } from '@manspick/domain';
@@ -56,10 +56,7 @@ function RegistrationDialog({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{
-    message: string;
-    localAccess?: { token: string; last4: string };
-  }>();
+  const [result, setResult] = useState<BookingResultDTO>();
   const pack = catalog?.packages.find((item) => item.id === packageId);
   const selected = (catalog?.addons ?? [])
     .filter((addon) => (extras[addon.id] ?? 0) !== 0)
@@ -160,25 +157,22 @@ function RegistrationDialog({
       if (selected.some(({ addon, quantity }) => quantity > availableQuantity(pack, addon)))
         throw new Error('패키지에서 구매 가능한 옵션 수량을 확인해주세요.');
       validateCatalogQuantities(pack, selected);
-      const value = await api<{ message: string; localAccess?: { token: string; last4: string } }>(
-        '/staff/bookings',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            name,
-            phone,
-            packageId,
-            addons: Object.entries(extras)
-              .filter(([, quantity]) => quantity > 0)
-              .map(([id, quantity]) => ({ id, quantity })),
-            timeOptions,
-            paymentChannel: channel,
-            platformNickname: channel !== 'bank' ? platformNickname.trim() : undefined,
-            privacyConsent: consent,
-            serviceNotificationConsent: consent,
-          }),
-        },
-      );
+      const value = await api<BookingResultDTO>('/staff/bookings', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          phone,
+          packageId,
+          addons: Object.entries(extras)
+            .filter(([, quantity]) => quantity > 0)
+            .map(([id, quantity]) => ({ id, quantity })),
+          timeOptions,
+          paymentChannel: channel,
+          platformNickname: channel !== 'bank' ? platformNickname.trim() : undefined,
+          privacyConsent: consent,
+          serviceNotificationConsent: consent,
+        }),
+      });
       setResult(value);
       await onCreated();
     } catch (cause) {
@@ -216,18 +210,7 @@ function RegistrationDialog({
     >
       {(quantityError || error) && <Notice tone="error">{quantityError || error}</Notice>}
       {result ? (
-        <div className={styles.form}>
-          <Notice tone="success">{result.message}</Notice>
-          {result.localAccess && (
-            <a
-              href={`http://localhost:3001/s/${result.localAccess.token}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              로컬 고객 링크 열기 · 확인 번호 {result.localAccess.last4}
-            </a>
-          )}
-        </div>
+        <Notice tone="success">{result.message}</Notice>
       ) : !catalog ? (
         <Loading />
       ) : (

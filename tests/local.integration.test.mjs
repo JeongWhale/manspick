@@ -52,8 +52,9 @@ test('real order, deposit report, survey and director confirmation share one boo
   assert.equal(options.length, 2);
   const phone =
     '010000' + String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000).padStart(5, '0');
+  const name = '로컬 검증 고객 ' + crypto.randomUUID().slice(0, 8);
   const order = await customerPost('/bookings', {
-    name: '로컬 검증 고객',
+    name,
     phone,
     packageId: 'one',
     paymentChannel: 'bank',
@@ -63,11 +64,20 @@ test('real order, deposit report, survey and director confirmation share one boo
     privacyConsent: true,
   });
   assert.equal(order.response.status, 201, JSON.stringify(order.json.error));
-  const { shootId, token, last4 } = order.json.data.localAccess;
+  assert.equal('localAccess' in order.json.data || 'bookingAccess' in order.json.data, false);
+  const list = await request(admin, '/shoots?q=' + encodeURIComponent(name), {
+    cookie: manager.cookie,
+  });
+  assert.equal(list.response.status, 200);
+  const shootId = list.json.data.shoots.find((shoot) => shoot.customerName === name)?.id;
+  assert.ok(shootId);
   const booking = '/bookings/' + shootId;
   const route = '/shoots/' + shootId;
   try {
-    const customer = await customerPost('/auth/customer', { token, last4 });
+    const issued = await staffPost('/auth/customer-link/' + shootId, {}, manager.cookie);
+    assert.equal(issued.response.status, 200);
+    const token = new URL(issued.json.data.url).pathname.split('/').at(-1);
+    const customer = await customerPost('/auth/customer', { token, last4: phone.slice(-4) });
     assert.equal(customer.response.status, 200);
     const initial = await request(user, route, { cookie: customer.cookie });
     assert.equal(initial.response.status, 200);
