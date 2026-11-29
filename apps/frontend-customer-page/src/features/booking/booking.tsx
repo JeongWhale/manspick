@@ -126,7 +126,7 @@ export function Booking() {
   useEffect(() => {
     let active = true;
     api<{ days: CalendarDay[]; policy?: OperationsPolicy }>(
-      `/calendar?packageId=${packageId}&addons=${encodeURIComponent(calendarOptions)}`,
+      `/availability?packageId=${packageId}&addons=${encodeURIComponent(calendarOptions)}`,
     )
       .then((response) => {
         if (active) {
@@ -244,7 +244,7 @@ export function Booking() {
     setBusy(true);
     setError('');
     try {
-      const booking = await api<BookingResultDTO>('/start', {
+      const booking = await api<BookingResultDTO>('/bookings', {
         method: 'POST',
         body: JSON.stringify({
           name,

@@ -7,6 +7,7 @@ import type { RequestContext } from '../http/context.ts';
 import { jsonBody } from '../http/input.ts';
 import { success } from '../http/responses.ts';
 import { act } from './actions.ts';
+import { assignmentOptions } from './assignment.ts';
 import { listBoardShoots, listShoots, shootDetail } from './queries.ts';
 
 @Controller('api/shoots')
@@ -31,6 +32,9 @@ export class ShootsController {
     return success(
       await listShoots(context.env, context.actor, query.get('includeCancelled') === 'true', {
         cursor: query.get('cursor') ?? undefined,
+        search: query.get('q') ?? '',
+        pageSize: query.has('limit') ? Number(query.get('limit')) : undefined,
+        group: query.get('group') ?? undefined,
       }),
     );
   }
@@ -43,14 +47,38 @@ export class ShootsController {
     );
   }
 
+  @RequireRole('operator')
+  @Get(':shootId/assignment-options')
+  async assignmentOptions(
+    @ApiContext() context: RequestContext,
+    @Param('shootId') shootId: string,
+  ) {
+    return success(await assignmentOptions(context.env, context.actor, shootId));
+  }
+
   @Get(':shootId')
   async detail(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
-    return success(await shootDetail(context.env, context.actor, shootId));
+    return success(
+      await shootDetail(
+        context.env,
+        context.actor,
+        shootId,
+        new URL(context.request.url).searchParams.get('assignment') !== 'deferred',
+      ),
+    );
   }
 
   @Post(':shootId/actions')
   async action(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
     const body = await jsonBody(context.request);
-    return success(await act(context.env, context.actor, shootId, body));
+    return success(
+      await act(
+        context.env,
+        context.actor,
+        shootId,
+        body,
+        new URL(context.request.url).searchParams.get('assignment') !== 'deferred',
+      ),
+    );
   }
 }

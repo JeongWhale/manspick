@@ -12,19 +12,20 @@ import type {
   ShootBoardDTO,
   ShootBoardRowDTO,
   ShootDetail,
+  ShootListPageDTO,
   ShootSummary,
 } from '@manspick/contracts';
 import { first, rows } from '../database/statements.ts';
 import type { SqlValue } from '../database/statements.ts';
 import { assetDTO, visibleAssets } from '../files/access.ts';
-import { bookingSchedule } from '../booking/schedule-options.ts';
+import { bookingSchedule, customerScheduleDirector } from '../booking/schedule-options.ts';
 import { scheduledWork } from './scheduled-work.ts';
 import type { UploadRow } from '../files/access.ts';
 import type { Env } from '../runtime/env.ts';
 import { maskPhone } from '../security/phone.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { accessibleShoot, scope, SHOOT_SELECT } from './access.ts';
+import { accessibleShoot, bookingCustomerName, scope, SHOOT_SELECT } from './access.ts';
 import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
@@ -55,11 +56,34 @@ export function summary(shoot: ShootRow, actor: Actor): ShootSummary {
   };
 }
 
+const listGroups = {
+  today: "date(s.starts_at,'+09:00')=date('now','+09:00')",
+  week: "date(s.starts_at,'+09:00') BETWEEN date('now','+09:00') AND date('now','+09:00','+6 days')",
+  preparation: `s.status IN (${STATUSES.filter((s) => s.stage === 3 || s.stage === 4)
+    .map((s) => `'${s.id}'`)
+    .join(',')})`,
+  complete: `s.status IN (${STATUSES.filter((s) => s.stage >= 6 || s.id === 'shoot_complete')
+    .map((s) => `'${s.id}'`)
+    .join(',')})`,
+};
+
 export async function listShoots(
   env: Env,
   actor: Actor,
   includeCancelled = false,
-  { cursor, assignedOnly = false }: { cursor?: string; assignedOnly?: boolean } = {},
+  {
+    cursor,
+    assignedOnly = false,
+    pageSize = 200,
+    search = '',
+    group,
+  }: {
+    cursor?: string;
+    assignedOnly?: boolean;
+    pageSize?: number;
+    search?: string;
+    group?: string;
+  } = {},
 ) {
   const access = scope(actor);
   const decoded = parseJSON<unknown>(cursor, null);
@@ -70,15 +94,33 @@ export async function listShoots(
     typeof decoded[1] === 'string'
       ? (decoded as [string, string])
       : undefined;
-  const pageSize = 200;
+  pageSize = Number.isInteger(pageSize) ? Math.min(200, Math.max(1, pageSize)) : 200;
+  const terms = [access.sql];
+  const values: SqlValue[] = [...access.values];
+  if (!includeCancelled) terms.push("s.status!='cancelled'");
+  if (assignedOnly) terms.push('s.director_id IS NOT NULL');
+  if (search.trim()) {
+    terms.push(`instr(lower(${bookingCustomerName}),lower(?))>0`);
+    values.push(search.trim().slice(0, 200));
+  }
+  const groupCounts = group
+    ? await first<NonNullable<ShootListPageDTO['groupCounts']>>(
+        env,
+        `SELECT ${Object.entries(listGroups)
+          .map(([key, condition]) => `COUNT(*) FILTER(WHERE ${condition}) AS ${key}`)
+          .join(',')}
+     FROM shoots s JOIN customers c ON c.id=s.customer_id WHERE ${terms.join(' AND ')}`,
+        ...values,
+      )
+    : null;
+  if (group && Object.hasOwn(listGroups, group))
+    terms.push(listGroups[group as keyof typeof listGroups]);
   const shoots = await rows<ShootRow>(
     env,
-    `${SHOOT_SELECT} WHERE ${access.sql}
-    ${includeCancelled ? '' : "AND s.status!='cancelled'"}
-    ${assignedOnly ? 'AND s.director_id IS NOT NULL' : ''}
+    `${SHOOT_SELECT} WHERE ${terms.join(' AND ')}
     ${after ? 'AND (s.created_at,s.id)<(?,?)' : ''}
     ORDER BY s.created_at DESC,s.id DESC LIMIT ?`,
-    ...access.values,
+    ...values,
     ...(after ?? []),
     pageSize + 1,
   );
@@ -86,6 +128,7 @@ export async function listShoots(
   const last = shoots[pageSize - 1];
   return {
     shoots: list,
+    ...(groupCounts && { groupCounts }),
     ...(shoots.length > pageSize && last
       ? { nextCursor: JSON.stringify([last.created_at, last.id]) }
       : {}),
@@ -281,7 +324,12 @@ export async function listBoardShoots(
   };
 }
 
-export async function shootDetail(env: Env, actor: Actor, shootId: string): Promise<ShootDetail> {
+export async function shootDetail(
+  env: Env,
+  actor: Actor,
+  shootId: string,
+  includeAssignmentCandidates = true,
+): Promise<ShootDetail> {
   const shoot = await accessibleShoot(env, actor, shootId);
   const customer = actor.kind === 'customer';
   const [
@@ -302,9 +350,14 @@ export async function shootDetail(env: Env, actor: Actor, shootId: string): Prom
       'SELECT item_id AS id,item_name AS name,quantity,unit_price_krw AS unitPrice FROM order_items WHERE order_id=(SELECT order_id FROM bookings WHERE id=?) ORDER BY inclusion_type,item_id',
       shootId,
     ),
-    first<{ answers_json: string; page_done_json: string; submitted_at: string | null }>(
+    first<{
+      answers_json: string;
+      page_done_json: string;
+      submitted_at: string | null;
+      revision: number;
+    }>(
       env,
-      'SELECT answers_json,page_done_json,submitted_at FROM surveys WHERE shoot_id=?',
+      'SELECT answers_json,page_done_json,submitted_at,revision FROM booking_surveys WHERE booking_id=?',
       shootId,
     ),
     first<{ concept: string; outfits: string; note: string; sharedAt: string }>(
@@ -384,9 +437,11 @@ export async function shootDetail(env: Env, actor: Actor, shootId: string): Prom
   const schedule = await bookingSchedule(
     env,
     shootId,
-    actor.kind === 'staff' && actor.role === 'director' && actor.id === shoot.director_id
-      ? actor.id
-      : undefined,
+    customer
+      ? customerScheduleDirector(shoot)
+      : actor.kind === 'staff' && actor.role === 'director' && actor.id === shoot.director_id
+        ? actor.id
+        : undefined,
   );
   const capabilities = customer
     ? ['save_survey', 'request_deposit', 'mark_preparation_read', 'confirm_preparation']
@@ -410,18 +465,22 @@ export async function shootDetail(env: Env, actor: Actor, shootId: string): Prom
   return {
     ...summary(shoot, actor),
     tasks,
+    revision: shoot.version,
     notices,
     campaigns,
     timeOptions: schedule.timeOptions,
     confirmedSchedule: schedule.confirmation,
     ...(await workspaceDetail(env, actor, shoot)),
     assignmentCandidates:
-      !customer && actor.role !== 'director' ? await assignmentCandidates(env, shoot) : [],
+      includeAssignmentCandidates && !customer && actor.role !== 'director'
+        ? await assignmentCandidates(env, shoot)
+        : [],
     package: pack,
     addons,
     survey: survey
       ? {
           answers: allAnswers,
+          revision: survey.revision,
           pageDone: parseJSON<number[]>(survey.page_done_json, []),
           submittedAt: survey.submitted_at,
           dueAt: shoot.survey_due_at,

@@ -1,6 +1,6 @@
 // 자동 배정에 사용할 입사일과 한국 시각 기준 근무 가능 구간을 관리합니다.
 import { useState } from 'react';
-import type { OperationsSettingsDTO, SettingsAction } from '@manspick/contracts';
+import type { SettingsSectionsDTO, SettingsAction } from '@manspick/contracts';
 import { Button, Panel } from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { dateTime } from '@manspick/web/format';
@@ -11,7 +11,7 @@ export function DirectorScheduleSettings({
   busy,
   save,
 }: {
-  data: OperationsSettingsDTO;
+  data: SettingsSectionsDTO['catalog'];
   directorId: string;
   busy: boolean;
   save: (action: SettingsAction) => Promise<boolean>;

@@ -11,6 +11,8 @@ export interface Env {
   STAFF_EMAIL_DOMAIN?: string;
   STAFF_APP_ORIGIN?: string;
   CUSTOMER_APP_ORIGIN?: string;
+  STAFF_KAKAO?: { fetch(request: Request): Promise<Response> };
+  STAFF_KAKAO_START_AT?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   KAKAO_CLIENT_ID?: string;

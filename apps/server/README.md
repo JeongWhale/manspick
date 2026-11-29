@@ -30,6 +30,12 @@ yarn dev:server
 - Wrangler 빌드는 생성자 타입의 decorator metadata를 생성하지 않습니다. 의존성은 명시적 `@Inject()` 또는 factory provider로 주입합니다. 기능 모듈과 전역 가드·예외 필터는 앱 모듈에서 조립합니다. [앱 모듈](src/app.module.ts)
 - 서버는 Workers의 Node HTTP 호환 계층에서 실행합니다. 번들 검사 후 실제 환경에서 상태 확인, 로그인, 보호된 파일 다운로드를 점검합니다. [로컬 Wrangler 설정](../../infra/wrangler.jsonc) · [Node HTTP 어댑터 테스트](../../tests/nest-http.test.ts)
 
+직원 개인 카카오 알림은 직원별 수신자를 등록한 발송사 어댑터를 `STAFF_KAKAO`에 바인딩하고 `STAFF_KAKAO_START_AT`에 운영 시작 시각을 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정하면 활성화됩니다. 0022 마이그레이션 후 생성되고 운영 시작 시각 이후에 기록된 배정·일정 확정 건만 5분 주기 작업이 전송합니다. 로컬·공개 테스트는 실제 발송을 하지 않습니다.
+
+어댑터는 `POST /notifications`의 `staffId`를 해당 직원의 등록 수신자에 매핑합니다. 본문에 `template`(`assignment` 또는 `schedule_confirmed`)과 `bookingId`가 있으며, 확정 알림에는 `startsAt`과 `location`이 포함됩니다. 동일한 `Idempotency-Key`는 한 번만 처리하고 발송 요청을 수락했을 때만 2xx를 반환해야 합니다. Worker는 매번 현재 담당자·예약·직원 계정 상태를 확인합니다. 일시 장애는 최대 8회까지 시도하고, 영구 거절·시도 소진은 직원 수신함에 실패로 표시합니다.
+
+고객 접수·진행 요약·설문·일정 재조율, 직원 수기 등록·배정·메모, 운영 설정의 경로와 재시도 규칙은 [예약 API](../../docs/api-design.md)에서 확인합니다.
+
 ## 인증과 업무 변경
 
 - 고객은 자기 세션의 촬영, 디렉터는 본인에게 배정된 촬영, 보정가는 본인의 보정 작업이 있는 촬영만 조회합니다. 대표(`admin`)와 운영직원(`staff`)은 전체 촬영을 조회합니다. 고객 전화번호와 결제 정보는 보정가에게 숨깁니다. 직원 계정·설정 변경 권한은 `admin` 역할에서 검사합니다. [세션 및 가드](src/http/access.ts) · [촬영 조회 범위](src/shoots/access.ts) · [응답 필터](src/shoots/queries.ts)

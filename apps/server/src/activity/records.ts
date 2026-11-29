@@ -11,11 +11,12 @@ export function timelineStatement(
   from: string | null,
   to: string | null,
   reason: string,
+  eventId: string = id(),
 ) {
   return statement(
     env,
     'INSERT INTO timeline(id,shoot_id,from_status,to_status,actor_id,actor_name,reason) VALUES(?,?,?,?,?,?,?)',
-    id(),
+    eventId,
     shootId,
     from,
     to,

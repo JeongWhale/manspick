@@ -15,6 +15,7 @@ export async function preparePreparation(
   const statements: D1PreparedStatement[] = [];
   let to: ShootStatus = context.shoot.status;
   let reason = '';
+  let condition: PreparedCommand['condition'];
 
   switch (type) {
     case 'save_survey': {
@@ -27,9 +28,14 @@ export async function preparePreparation(
           '결제 확인 후 촬영 준비 단계에서 작성할 수 있습니다.',
           409,
         );
-      const existingSurvey = await first<{ submitted_at: string | null }>(
+      const existingSurvey = await first<{
+        submitted_at: string | null;
+        revision: number;
+        answers_json: string;
+        page_done_json: string;
+      }>(
         env,
-        'SELECT submitted_at FROM surveys WHERE shoot_id=?',
+        'SELECT submitted_at,revision,answers_json,page_done_json FROM booking_surveys WHERE booking_id=?',
         shootId,
       );
       if (existingSurvey?.submitted_at && shoot.survey_due_at && shoot.survey_due_at < now)
@@ -80,10 +86,26 @@ export async function preparePreparation(
         if (statusInfo(shoot.status).order < statusInfo('survey_submitted').order)
           to = 'survey_submitted';
       }
+      if (body.revision !== undefined) {
+        const sameAnswers =
+          existingSurvey?.answers_json === JSON.stringify(answers) &&
+          existingSurvey.page_done_json === JSON.stringify(pages);
+        if (sameAnswers && (!body.submit || existingSurvey?.submitted_at)) return null;
+        if (body.revision !== (existingSurvey?.revision ?? 0))
+          throw new DomainError(
+            'SURVEY_CHANGED',
+            '다른 화면에서 설문이 변경됐습니다. 새로고침 후 확인해주세요.',
+            409,
+          );
+        condition = {
+          sql: 'COALESCE((SELECT revision FROM booking_surveys WHERE booking_id=?),0)=?',
+          values: [shootId, existingSurvey?.revision ?? 0],
+        };
+      }
       statements.push(
         statement(
           env,
-          'INSERT INTO booking_surveys(booking_id,answers_json,page_done_json,submitted_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(booking_id) DO UPDATE SET answers_json=excluded.answers_json,page_done_json=excluded.page_done_json,submitted_at=COALESCE(excluded.submitted_at,booking_surveys.submitted_at),updated_at=excluded.updated_at',
+          'INSERT INTO booking_surveys(booking_id,answers_json,page_done_json,submitted_at,updated_at,revision) VALUES(?,?,?,?,?,1) ON CONFLICT(booking_id) DO UPDATE SET answers_json=excluded.answers_json,page_done_json=excluded.page_done_json,submitted_at=COALESCE(booking_surveys.submitted_at,excluded.submitted_at),updated_at=excluded.updated_at',
           shootId,
           JSON.stringify(answers),
           JSON.stringify(pages),
@@ -128,5 +150,5 @@ export async function preparePreparation(
     default:
       throw new DomainError('UNKNOWN_ACTION', '지원하지 않는 동작입니다.');
   }
-  return { statements, to, reason };
+  return { statements, to, reason, condition };
 }

@@ -16,7 +16,7 @@ import {
 import { Icon } from '@manspick/design-system/icons';
 import { api } from '@manspick/web/client';
 import { canEditSurvey, surveyIssues } from '@manspick/domain';
-import type { AddonDTO } from '@manspick/contracts';
+import type { AddonDTO, BookingOverviewDTO, ShootAction, ShootDetail } from '@manspick/contracts';
 import { SceneFooter, KakaoButton } from '../shell';
 import { compareAddonDisplayOrder } from '../booking/addon-order';
 import type { CustomerViewProps } from '../customer/view-types';
@@ -54,17 +54,26 @@ function pillLabel(label: string, checked: boolean) {
   );
 }
 
+type SurveyViewProps = Omit<CustomerViewProps, 'shoot' | 'onAction'> & {
+  shoot: Pick<ShootDetail, 'stage' | 'survey' | 'uploads'> &
+    Pick<BookingOverviewDTO, 'addons' | 'paymentState' | 'packageId' | 'customerName'>;
+};
+
 export function Survey({
   shoot,
   busy,
-  onAction,
+  onSaveSurvey,
   onUpload,
   onNavigate,
   onHelp,
   active,
   page,
   onPageChange,
-}: CustomerViewProps & {
+}: SurveyViewProps & {
+  onSaveSurvey: (
+    body: Extract<ShootAction, { type: 'save_survey' }>,
+    revision: number,
+  ) => Promise<number | null>;
   active: boolean;
   page: number;
   onPageChange: (page: number) => void;
@@ -83,7 +92,8 @@ export function Survey({
   const edited = useRef(false);
   const editVersion = useRef(0);
   const currentView = useRef({ active, page });
-  const saveRef = useRef(onAction);
+  const saveRef = useRef(onSaveSurvey);
+  const revision = useRef(shoot.survey?.revision ?? 0);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
   const value = (key: string) => String(answers[key] ?? '');
   const interests = Array.isArray(answers.additionalAddonInterest)
@@ -98,10 +108,11 @@ export function Survey({
     currentView.current = { active, page };
   }, [active, page]);
   useEffect(() => {
-    saveRef.current = onAction;
-  }, [onAction]);
+    saveRef.current = onSaveSurvey;
+  }, [onSaveSurvey]);
   useEffect(() => {
     if (edited.current || savingPage) return;
+    revision.current = shoot.survey?.revision ?? 0;
     setAnswers(shoot.survey?.answers ?? {});
     setDone(shoot.survey?.pageDone ?? []);
   }, [shoot.survey, savingPage]);
@@ -141,9 +152,15 @@ export function Survey({
       const version = editVersion.current;
       setSaveState('saving');
       pending.current = pending.current.then(async () => {
-        const saved = await saveRef.current({ type: 'save_survey', answers, pageDone: done });
-        if (saved && version === editVersion.current) edited.current = false;
-        setSaveState(saved ? 'saved' : 'error');
+        const saved = await saveRef.current(
+          { type: 'save_survey', answers, pageDone: done },
+          revision.current,
+        );
+        if (saved !== null) {
+          revision.current = saved;
+          if (version === editVersion.current) edited.current = false;
+        }
+        setSaveState(saved !== null ? 'saved' : 'error');
       });
     }, 900);
     return () => clearTimeout(timer);
@@ -178,14 +195,18 @@ export function Survey({
     try {
       await pending.current;
       const completed = [...new Set([...done, page])];
-      const saved = await onAction({
-        type: 'save_survey',
-        answers,
-        pageDone: completed,
-        submit: page === 4,
-      });
-      setSaveState(saved ? 'saved' : 'error');
-      if (saved) {
+      const saved = await onSaveSurvey(
+        {
+          type: 'save_survey',
+          answers,
+          pageDone: completed,
+          submit: page === 4,
+        },
+        revision.current,
+      );
+      setSaveState(saved !== null ? 'saved' : 'error');
+      if (saved !== null) {
+        revision.current = saved;
         edited.current = false;
         setDone(completed);
         if (!currentView.current.active || currentView.current.page !== page) return;
@@ -607,7 +628,7 @@ export function Survey({
   );
 }
 
-export function SurveyComplete({ shoot, onNavigate, onHelp }: CustomerViewProps) {
+export function SurveyComplete({ shoot, onNavigate, onHelp }: SurveyViewProps) {
   const now = useClock();
   const answer = shoot.survey?.answers ?? {};
   const editable = canEditSurvey(shoot, now);

@@ -1,4 +1,4 @@
-// 실제 후속 혜택과 고객 요청을 조회하고 직원의 확인·반려를 저장합니다.
+// 후속 이벤트에 사용할 캠페인과 혜택 금액을 조회하고 편집합니다.
 import { useEffect, useState } from 'react';
 import type { StaffRole } from '@manspick/domain';
 import { Badge, Button, Loading, Notice, Panel } from '@manspick/design-system/components';
@@ -21,7 +21,7 @@ export function Followups({ role }: { role: StaffRole }) {
   const [draft, setDraft] = useState<Campaign>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    api<FollowupsData>('/followups')
+    api<FollowupsData>('/campaigns')
       .then(setData)
       .catch((cause) => setError(cause.message));
   }, [revision]);
@@ -31,7 +31,7 @@ export function Followups({ role }: { role: StaffRole }) {
     setBusy(true);
     setError('');
     try {
-      await api('/settings', {
+      await api('/settings/campaigns', {
         method: 'POST',
         body: JSON.stringify({ type: 'campaign', value: draft }),
       });

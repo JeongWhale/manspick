@@ -6,6 +6,7 @@ import type { Env } from '../../runtime/env.ts';
 import type { ShootRow } from '../access.ts';
 
 export interface CommandContext {
+  noteId?: string;
   env: Env;
   actor: Actor;
   shoot: ShootRow;

@@ -20,12 +20,19 @@ export function BookingCalendar({
   onValueChange: (value: string) => void;
 }) {
   const months = [...new Set(days.map((day) => day.date.slice(0, 7)))];
-  const [monthIndex, setMonthIndex] = useState(0);
+  const [monthIndex, setMonthIndex] = useState(() =>
+    Math.max(0, months.indexOf(value.slice(0, 7))),
+  );
   const month = months[Math.min(monthIndex, months.length - 1)];
   if (!month) return <p>예약 가능한 일정을 준비하고 있어요.</p>;
   const [year, monthNumber] = month.split('-').map(Number);
   const offset = new Date(year, monthNumber - 1, 1).getDay();
   const count = new Date(year, monthNumber, 0).getDate();
+  function changeMonth(index: number) {
+    setMonthIndex(index);
+    onValueChange('');
+  }
+
   return (
     <section className={styles.calendar} aria-label="촬영 날짜">
       <div className={styles.monthHeader}>
@@ -34,7 +41,7 @@ export function BookingCalendar({
           size="sm"
           aria-label="이전 달"
           disabled={monthIndex === 0}
-          onClick={() => setMonthIndex(monthIndex - 1)}
+          onClick={() => changeMonth(monthIndex - 1)}
         >
           <Icon name="solar/alt-arrow-down-linear" size={18} />
         </Button>
@@ -46,7 +53,7 @@ export function BookingCalendar({
           size="sm"
           aria-label="다음 달"
           disabled={monthIndex >= months.length - 1}
-          onClick={() => setMonthIndex(monthIndex + 1)}
+          onClick={() => changeMonth(monthIndex + 1)}
         >
           <Icon name="solar/alt-arrow-down-linear" size={18} />
         </Button>

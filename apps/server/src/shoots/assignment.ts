@@ -1,6 +1,6 @@
 // 디렉터의 추가서비스·휴무·예약·업무량을 확인하고 사유가 있는 재배정을 준비합니다.
 import { datePlusDays, DomainError, koreaDate } from '@manspick/domain';
-import type { AssignmentCandidateDTO } from '@manspick/contracts';
+import type { Actor, AssignmentCandidateDTO, AssignmentOptionsDTO } from '@manspick/contracts';
 import { directorSkillsCondition } from '../booking/directors.ts';
 import { releaseExpiredHolds } from '../booking/holds.ts';
 import { occupiedInterval } from '../booking/reservations.ts';
@@ -18,6 +18,7 @@ import { requiredText } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import type { ShootRow } from './access.ts';
+import { accessibleShoot } from './access.ts';
 import type { CommandContext, PreparedCommand } from './commands/types.ts';
 
 async function assignmentRequirements(env: Env, shoot: ShootRow, now: string) {
@@ -99,9 +100,36 @@ export async function assignmentCandidates(
   );
 }
 
+export function activeOperators(env: Env) {
+  return rows<AssignmentOptionsDTO['operators'][number]>(
+    env,
+    "SELECT id,name FROM staff WHERE role IN ('admin','staff') AND active=1 ORDER BY name,id",
+  );
+}
+
+export async function assignmentOptions(
+  env: Env,
+  actor: Actor,
+  shootId: string,
+): Promise<AssignmentOptionsDTO> {
+  operator(actor);
+  const shoot = await accessibleShoot(env, actor, shootId);
+  const [candidates, operators] = await Promise.all([
+    assignmentCandidates(env, shoot),
+    activeOperators(env),
+  ]);
+  return { candidates, operators, revision: shoot.version, directorId: shoot.director_id };
+}
+
 export async function prepareAssignment(context: CommandContext): Promise<PreparedCommand> {
   const { env, actor, shoot, shootId, body } = context;
   operator(actor);
+  if (body.revision !== undefined && body.revision !== shoot.version)
+    throw new DomainError(
+      'ASSIGNMENT_CONFLICT',
+      '다른 변경이 먼저 저장됐습니다. 최신 배정 정보를 확인해주세요.',
+      409,
+    );
   const reason = requiredText(body, 'reason', 1000);
   const statements: D1PreparedStatement[] = [];
   const clauses: string[] = [];

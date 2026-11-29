@@ -1,8 +1,14 @@
 // 운영자가 후기 요청과 혜택 내역을 고객별로 확인할 수 있게 조회합니다.
-import type { Actor, OperationsSettingsDTO } from '@manspick/contracts';
+import type { Actor } from '@manspick/contracts';
+import { campaignRows } from '../settings/queries.ts';
 import { rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
+
+export async function listCampaigns(env: Env, actor: Actor) {
+  operator(actor);
+  return { campaigns: await campaignRows(env) };
+}
 
 export async function followups(env: Env, actor: Actor) {
   operator(actor);
@@ -24,10 +30,7 @@ export async function followups(env: Env, actor: Actor) {
     request,
   }));
   return {
-    campaigns: await rows<OperationsSettingsDTO['campaigns'][number]>(
-      env,
-      'SELECT id,name,amount,active FROM campaigns ORDER BY id',
-    ),
+    campaigns: await campaignRows(env),
     items,
   };
 }

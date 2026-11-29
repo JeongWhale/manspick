@@ -75,9 +75,11 @@ export interface ShootSummary {
   pendingNotifications: number;
   nextAction: string;
 }
+export type ShootListGroup = 'all' | 'today' | 'week' | 'preparation' | 'complete';
 export interface ShootListPageDTO {
   shoots: ShootSummary[];
   nextCursor?: string;
+  groupCounts?: Record<Exclude<ShootListGroup, 'all'>, number>;
 }
 export interface ShootBoardRowDTO extends ShootSummary {
   boardStage: 1 | 2 | 3 | 4 | 5 | 6 | null;
@@ -168,6 +170,13 @@ export interface AssignmentCandidateDTO {
   available: boolean;
   weeklyLoad: number;
   reason: string;
+}
+
+export interface AssignmentOptionsDTO {
+  revision: number;
+  directorId: string | null;
+  candidates: AssignmentCandidateDTO[];
+  operators: { id: string; name: string }[];
 }
 
 export interface ScheduleDTO {
@@ -262,6 +271,23 @@ export interface OperationsSettingsDTO {
   externalMessages: false;
 }
 
+export interface SettingsSectionsDTO {
+  operations: Pick<
+    OperationsSettingsDTO,
+    'policy' | 'paymentInstructions' | 'neighborhoods' | 'preparationGuides'
+  >;
+  catalog: Pick<
+    OperationsSettingsDTO,
+    | 'staff'
+    | 'packages'
+    | 'addons'
+    | 'packageItems'
+    | 'directorAvailability'
+    | 'directorSkills'
+    | 'directorPackageSkills'
+  >;
+}
+
 export type SettingsAction =
   | {
       type: 'director_schedule';
@@ -281,6 +307,7 @@ export type SettingsAction =
   | { type: 'preparation_guides'; guides: PreparationDTO['guides'] };
 
 export interface ShootDetail extends ShootSummary {
+  revision?: number;
   tasks?: { id: string; title: string; assignee: string | null; completedAt: string | null }[];
   notices?: { id: string; body: string; createdAt: string }[];
   campaigns?: { id: string; name: string; entered: number }[];
@@ -289,6 +316,7 @@ export interface ShootDetail extends ShootSummary {
   package: PackageDTO;
   addons: { id: string; name: string; quantity: number; unitPrice: number }[];
   survey: {
+    revision?: number;
     answers: Record<string, unknown>;
     pageDone: number[];
     submittedAt: string | null;
@@ -339,6 +367,7 @@ export type ShootAction =
   | { type: 'complete_field' }
   | {
       type: 'assign_staff';
+      revision?: number;
       directorId?: string;
       csId?: string;
       reason: string;

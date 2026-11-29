@@ -95,7 +95,9 @@ function RegistrationDialog({
       .map(([id]) => id)
       .sort()
       .join(',');
-    api<{ days: Day[] }>(`/calendar?packageId=${packageId}&addons=${encodeURIComponent(addonIds)}`)
+    api<{ days: Day[] }>(
+      `/availability?packageId=${packageId}&addons=${encodeURIComponent(addonIds)}`,
+    )
       .then((value) => {
         if (active) setDays(value.days);
       })
@@ -159,7 +161,7 @@ function RegistrationDialog({
         throw new Error('패키지에서 구매 가능한 옵션 수량을 확인해주세요.');
       validateCatalogQuantities(pack, selected);
       const value = await api<{ message: string; localAccess?: { token: string; last4: string } }>(
-        '/start',
+        '/staff/bookings',
         {
           method: 'POST',
           body: JSON.stringify({

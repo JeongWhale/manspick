@@ -79,10 +79,10 @@ test('manual registration preserves fresh forms and applies shared source quanti
             { id: 'shopping', name: '동행 쇼핑', price: 100000, maxQuantity: 1 },
           ].map((addon) => ({ ...addon, ...defaultAddonRules(addon.id, addon.maxQuantity) })),
         };
-      else if (path === '/api/calendar') {
+      else if (path === '/api/availability') {
         calendarRequests.push(new URL(route.request().url()));
         data = { days: [{ date: '2026-11-20', slots: [{ time: '11:00', available: true }] }] };
-      } else if (path === '/api/start') {
+      } else if (path === '/api/staff/bookings') {
         if (failNextSubmission) {
           failNextSubmission = false;
           await route.fulfill({
@@ -159,7 +159,7 @@ test('manual registration preserves fresh forms and applies shared source quanti
     const fullCalendarResponse = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return (
-        url.pathname === '/api/calendar' &&
+        url.pathname === '/api/availability' &&
         url.searchParams.get('addons') === 'outfit,rental,shopping'
       );
     });

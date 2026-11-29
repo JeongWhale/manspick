@@ -54,8 +54,24 @@ export async function prepareScheduleConfirmation(
   const condition = {
     sql: `${rule.sql} AND EXISTS(SELECT 1 FROM booking_staff WHERE booking_id=? AND staff_id=? AND role='director' AND released_at IS NULL)
       AND (SELECT option_id FROM booking_confirmations WHERE booking_id=?) IS ?
-      AND EXISTS(SELECT 1 FROM surveys WHERE shoot_id=? AND submitted_at IS NOT NULL)`,
-    values: [...rule.values, shootId, actor.id, shootId, previous, shootId],
+      AND EXISTS(SELECT 1 FROM surveys WHERE shoot_id=? AND submitted_at IS NOT NULL)
+      ${body.previousConfirmedAt === undefined ? '' : 'AND (SELECT confirmed_at FROM booking_confirmations WHERE booking_id=?) IS ?'}`,
+    values: [
+      ...rule.values,
+      shootId,
+      actor.id,
+      shootId,
+      previous,
+      shootId,
+      ...(body.previousConfirmedAt === undefined
+        ? []
+        : [
+            shootId,
+            body.previousConfirmedAt === null
+              ? null
+              : requiredText(body, 'previousConfirmedAt', 40),
+          ]),
+    ],
   };
   if (!(await first(env, `SELECT 1 WHERE ${condition.sql}`, ...condition.values)))
     throw new DomainError(

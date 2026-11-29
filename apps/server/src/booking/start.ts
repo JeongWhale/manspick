@@ -7,7 +7,7 @@ import {
   validateCatalogQuantities,
   additionalDifficultyWeight,
 } from '@manspick/domain';
-import type { AddonDTO, BookingResultDTO } from '@manspick/contracts';
+import type { Actor, AddonDTO, BookingResultDTO } from '@manspick/contracts';
 import { batch, first, statement } from '../database/statements.ts';
 import { requiredText } from '../http/input.ts';
 import { isCustomerTestRequest, localDemo, testCheckoutEnabled } from '../runtime/env.ts';
@@ -43,6 +43,7 @@ export async function start(
   request: Request,
   env: Env,
   body: Record<string, unknown>,
+  registeredBy?: Actor,
 ): Promise<BookingResultDTO> {
   const name = requiredText(body, 'name', 40);
   const phone = normalizePhone(requiredText(body, 'phone', 20));
@@ -343,10 +344,12 @@ export async function start(
         ),
         statement(
           env,
-          "INSERT INTO timeline(id,shoot_id,to_status,actor_id,actor_name,reason) VALUES(?,?,?,'customer','고객',?)",
+          'INSERT INTO timeline(id,shoot_id,to_status,actor_id,actor_name,reason) VALUES(?,?,?,?,?,?)',
           id(),
           shootId,
           status,
+          registeredBy?.id ?? 'customer',
+          registeredBy?.name ?? '고객',
           testPg
             ? '테스트 결제 승인 및 예약 접수 완료'
             : complete

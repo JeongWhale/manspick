@@ -74,7 +74,7 @@ test('template condition chips and customer selects preserve draft and save beha
     let listRequests = 0;
     let failSave = true;
     await page.route('**/api/**', async (route) => {
-      const path = new URL(route.request().url()).pathname;
+      const { pathname: path, searchParams } = new URL(route.request().url());
       let data;
       if (path === '/api/templates/06-preparation') {
         const value = route.request().postDataJSON();
@@ -102,12 +102,21 @@ test('template condition chips and customer selects preserve draft and save beha
         };
       else if (path === '/api/shoots') {
         listRequests++;
-        data = {
-          shoots: [
-            { id: 'first', customerName: '첫 고객', packageName: '원' },
-            { id: 'second', customerName: '둘째 고객', packageName: '하이브리드' },
-          ],
-        };
+        const first = { id: 'first', customerName: '첫 고객', packageName: '원' };
+        const second = { id: 'second', customerName: '둘째 고객', packageName: '하이브리드' };
+        const third = { id: 'third', customerName: '셋째 고객', packageName: '원' };
+        if (searchParams.has('q')) {
+          assert.equal(searchParams.has('cursor'), false);
+          data = {
+            shoots: [first, second, third].filter((item) =>
+              item.customerName.includes(searchParams.get('q')),
+            ),
+          };
+        } else if (searchParams.get('cursor') === 'page-two') {
+          data = { shoots: [third] };
+        } else {
+          data = { shoots: [first, second], nextCursor: 'page-two' };
+        }
       } else if (path.startsWith('/api/shoots/')) {
         const id = path.split('/').at(-1);
         details.push(id);
@@ -124,7 +133,10 @@ test('template condition chips and customer selects preserve draft and save beha
       } else throw new Error(`Unexpected API: ${path}`);
       await route.fulfill({ json: { data } });
     });
-    await page.goto(`${server.resolvedUrls.local[0]}template-test`);
+    await page.goto(`${server.resolvedUrls.local[0]}template-test`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30_000,
+    });
     await page.getByRole('textbox', { name: '템플릿 제목', exact: true }).waitFor();
     const picker = page.getByRole('button', { name: '패키지 조건 선택', exact: true });
     const dialog = page.getByRole('dialog', { name: '패키지 노출 조건', exact: true });
@@ -196,6 +208,18 @@ test('template condition chips and customer selects preserve draft and save beha
     await customerDialog.getByRole('combobox', { name: '고객', exact: true }).selectOption('first');
     await customerDialog.waitFor({ state: 'hidden' });
     assert.equal(await page.locator('aside select').inputValue(), 'first');
+    await page.getByRole('button', { name: '미리보기 고객 선택', exact: true }).click();
+    await customerDialog.getByRole('button', { name: '다음', exact: true }).click();
+    await customerDialog.getByRole('option', { name: /셋째 고객/ }).waitFor({ state: 'attached' });
+    assert.equal(await page.locator('aside select').inputValue(), 'first');
+    await customerDialog.getByLabel('고객 이름 검색').fill('둘째');
+    await customerDialog.getByRole('option', { name: /둘째 고객/ }).waitFor({ state: 'attached' });
+    await customerDialog
+      .getByRole('combobox', { name: '고객', exact: true })
+      .selectOption('second');
+    await customerDialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('aside select').inputValue(), 'second');
+    assert.equal(listRequests, 3);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const layout = await page.evaluate(async () => {
@@ -212,7 +236,10 @@ test('template condition chips and customer selects preserve draft and save beha
       assert.equal(bounds.x >= 0 && bounds.x + bounds.width <= width, true);
       await dialog.getByRole('button', { name: '닫기', exact: true }).click();
     }
-    await page.goto(`${server.resolvedUrls.local[0]}template-test?role=staff`);
+    await page.goto(`${server.resolvedUrls.local[0]}template-test?role=staff`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30_000,
+    });
     const readOnlyTitle = page.getByRole('textbox', { name: '템플릿 제목', exact: true });
     await readOnlyTitle.waitFor();
     assert.equal(await readOnlyTitle.getAttribute('readonly'), '');

@@ -5,15 +5,16 @@ import { ApiContext } from '../http/context.ts';
 import type { RequestContext } from '../http/context.ts';
 import { jsonBody } from '../http/input.ts';
 import { success } from '../http/responses.ts';
-import { updateSettings } from '../settings/commands.ts';
+import { saveSettingsSection, updateSettings } from '../settings/commands.ts';
 import { settingsHistory } from '../settings/history.ts';
-import { settings } from '../settings/queries.ts';
+import { readSettingsSection, settings } from '../settings/queries.ts';
 import { schedule } from '../shoots/schedule.ts';
 import { completeNotification, saveTemplate, templates } from './commands.ts';
-import { followups } from './followups.ts';
+import { followups, listCampaigns } from './followups.ts';
 import { listNotifications } from './queries.ts';
 import { DomainError } from '@manspick/domain';
 import { rows } from '../database/statements.ts';
+import { staffKakaoActivationTime } from '../notifications/staff-kakao.ts';
 
 @Controller('api')
 export class OperationsController {
@@ -21,13 +22,17 @@ export class OperationsController {
   async staffInbox(@ApiContext() context: RequestContext) {
     if (context.actor.kind !== 'staff')
       throw new DomainError('FORBIDDEN', '직원 계정이 필요합니다.', 403);
+    const start = staffKakaoActivationTime(context.env);
     return success({
       items: await rows(
         context.env,
-        'SELECT id,booking_id AS bookingId,kind,body,status,created_at AS createdAt FROM staff_notifications WHERE staff_id=? ORDER BY created_at DESC,id DESC LIMIT 100',
+        `SELECT id,booking_id AS bookingId,kind,body,status,created_at AS createdAt,
+         CASE WHEN delivery_due_at IS NOT NULL AND unixepoch(created_at)>=? THEN 1 ELSE 0 END AS deliveryQueued
+         FROM staff_notifications WHERE staff_id=? ORDER BY created_at DESC,id DESC LIMIT 100`,
+        start,
         context.actor.id,
       ),
-      externalMessages: false,
+      externalMessages: start !== null && start <= Date.now() / 1000,
     });
   }
 
@@ -54,6 +59,25 @@ export class OperationsController {
   async updateSettings(@ApiContext() context: RequestContext) {
     return success(
       await updateSettings(context.env, context.actor, await jsonBody(context.request)),
+    );
+  }
+
+  @RequireRole('administrator')
+  @Get('settings/:section')
+  async settingsSection(@ApiContext() context: RequestContext, @Param('section') section: string) {
+    return success(await readSettingsSection(context.env, context.actor, section));
+  }
+
+  @RequireRole('administrator')
+  @Post('settings/:section')
+  async saveSection(@ApiContext() context: RequestContext, @Param('section') section: string) {
+    return success(
+      await saveSettingsSection(
+        context.env,
+        context.actor,
+        section,
+        await jsonBody(context.request),
+      ),
     );
   }
 
@@ -87,6 +111,12 @@ export class OperationsController {
   @Post('notifications/:id/complete')
   async completeNotification(@ApiContext() context: RequestContext, @Param('id') id: string) {
     return success(await completeNotification(context.env, context.actor, id));
+  }
+
+  @RequireRole('operator')
+  @Get('campaigns')
+  async campaigns(@ApiContext() context: RequestContext) {
+    return success(await listCampaigns(context.env, context.actor));
   }
 
   @RequireRole('operator')

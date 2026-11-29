@@ -33,5 +33,8 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   return result.data as T;
 }
 
-export const action = <T>(shootId: string, body: unknown) =>
-  api<T>(`/shoots/${shootId}/actions`, { method: 'POST', body: JSON.stringify(body) });
+export const action = <T>(shootId: string, body: unknown, deferAssignment = false) =>
+  api<T>(
+    `/shoots/${encodeURIComponent(shootId)}/actions${deferAssignment ? '?assignment=deferred' : ''}`,
+    { method: 'POST', body: JSON.stringify(body) },
+  );

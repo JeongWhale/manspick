@@ -20,6 +20,7 @@ const packageFixture = {
 function shootFixture() {
   return {
     id: 'navigation-shoot',
+    revision: 0,
     customerName: '테스트 고객',
     packageId: 'hybrid',
     package: packageFixture,
@@ -30,6 +31,7 @@ function shootFixture() {
     startsAt: '2099-12-20T04:00:00Z',
     addons: [],
     survey: {
+      revision: 0,
       answers: {
         firstImpression: 5,
         age: 30,
@@ -90,6 +92,7 @@ async function mockApi(page) {
     checkoutError: null,
     actions: [],
     shootReads: 0,
+    overviewReads: 0,
     shoot,
     pendingSave: null,
   };
@@ -106,7 +109,7 @@ async function mockApi(page) {
         addons: [],
         testCheckoutEnabled: requests.testCheckoutEnabled,
       };
-    } else if (path === '/api/calendar') {
+    } else if (path === '/api/availability') {
       data = {
         days: [
           {
@@ -119,7 +122,7 @@ async function mockApi(page) {
           { date: '2099-12-21', slots: [{ time: '11:00', available: true }] },
         ],
       };
-    } else if (path === '/api/start') {
+    } else if (path === '/api/bookings') {
       requests.bookings.push(route.request().postDataJSON());
       if (requests.checkoutError) {
         return route.fulfill({ status: 409, json: { error: requests.checkoutError } });
@@ -131,6 +134,69 @@ async function mockApi(page) {
     } else if (path === `/api/shoots/${shoot.id}`) {
       requests.shootReads += 1;
       data = shoot;
+    } else if (path === `/api/bookings/${shoot.id}/overview`) {
+      requests.overviewReads += 1;
+      const { survey } = shoot;
+      data = {
+        id: shoot.id,
+        revision: shoot.revision,
+        customerName: shoot.customerName,
+        status: shoot.status,
+        startsAt: shoot.startsAt,
+        directorName: shoot.directorName,
+        paymentState: shoot.paymentState,
+        totalAmount: shoot.totalAmount,
+        packageId: shoot.packageId,
+        package: { name: shoot.package.name, duration: shoot.package.duration },
+        timeOptions: shoot.timeOptions ?? [],
+        confirmedSchedule: shoot.confirmedSchedule ?? null,
+        paymentInstructions: shoot.paymentInstructions,
+        notices: shoot.notices ?? [],
+        addons: shoot.addons.map(({ id, name, quantity }) => ({ id, name, quantity })),
+        payments: shoot.payments.map(({ kind, channel }) => ({ kind, channel })),
+        preparation: shoot.preparation?.location?.meetingPlace
+          ? { location: { meetingPlace: shoot.preparation.location.meetingPlace } }
+          : null,
+        plan: shoot.plan?.sharedAt ? { sharedAt: shoot.plan.sharedAt } : null,
+        survey: survey && {
+          pageDone: survey.pageDone,
+          submittedAt: survey.submittedAt,
+          dueAt: survey.dueAt,
+        },
+      };
+    } else if (path === '/api/uploads' && route.request().method() === 'GET') {
+      assert.equal(new URL(route.request().url()).searchParams.get('shootId'), shoot.id);
+      data = { items: shoot.uploads };
+    } else if (path === `/api/bookings/${shoot.id}/survey` && route.request().method() === 'GET') {
+      data = {
+        survey: shoot.survey ?? {
+          answers: {},
+          pageDone: [],
+          submittedAt: null,
+          dueAt: null,
+          revision: 0,
+        },
+        status: shoot.status,
+        bookingRevision: shoot.revision,
+      };
+    } else if (
+      path === `/api/bookings/${shoot.id}/survey` ||
+      path === `/api/bookings/${shoot.id}/survey/submit`
+    ) {
+      const body = route.request().postDataJSON();
+      const submit = path.endsWith('/submit');
+      requests.actions.push({ ...body, type: 'save_survey', submit });
+      if (requests.pendingSave) await requests.pendingSave;
+      shoot.survey ??= { answers: {}, pageDone: [], submittedAt: null, dueAt: null, revision: 0 };
+      assert.equal(body.revision, shoot.survey.revision);
+      Object.assign(shoot.survey, {
+        answers: body.answers,
+        pageDone: body.pageDone,
+        revision: body.revision + 1,
+      });
+      if (submit) shoot.survey.submittedAt = new Date().toISOString();
+      shoot.revision++;
+      data = { survey: shoot.survey, status: shoot.status, bookingRevision: shoot.revision };
     } else if (path === `/api/shoots/${shoot.id}/actions`) {
       const body = route.request().postDataJSON();
       requests.actions.push(body);
@@ -163,9 +229,16 @@ async function expectPath(page, path) {
 }
 
 async function signIn(page) {
-  await page.waitForLoadState('networkidle');
-  await page.getByRole('textbox', { name: '휴대전화 뒤 4자리' }).fill('1234');
-  await page.getByRole('button', { name: '나의 촬영 확인', exact: true }).click();
+  const { expect } = await import('playwright/test');
+  const digits = page.getByRole('textbox', { name: '휴대전화 뒤 4자리' });
+  const submit = page.getByRole('button', { name: '나의 촬영 확인', exact: true });
+  // SSR 입력란에 값을 채운 뒤 React가 본인 확인 버튼을 활성화한 시점에 제출합니다.
+  await expect(async () => {
+    await digits.fill('');
+    await digits.fill('1234');
+    assert.equal(await submit.isEnabled(), true);
+  }).toPass({ timeout: 15000 });
+  await submit.click();
 }
 
 async function fillBookingDetails(page) {
@@ -495,6 +568,7 @@ test(
             0,
           );
           Object.assign(requests.shoot, {
+            revision: requests.shoot.revision + 1,
             status: 'survey_pending',
             stage: 3,
             paymentState: 'confirmed',
@@ -723,12 +797,17 @@ test(
             releaseSave = resolve;
           });
           try {
-            const saving = page.waitForRequest((request) => request.url().endsWith('/actions'));
+            const saving = page.waitForRequest(
+              (request) => request.url().endsWith('/survey') && request.method() === 'PUT',
+            );
             await page.getByRole('button', { name: '다음', exact: true }).click();
             await saving;
             await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
             await expectPath(page, '/s/demo-token');
-            const saved = page.waitForResponse((response) => response.url().endsWith('/actions'));
+            const saved = page.waitForResponse(
+              (response) =>
+                response.url().endsWith('/survey') && response.request().method() === 'PUT',
+            );
             releaseSave();
             await saved;
             await page.waitForLoadState('networkidle');
@@ -771,6 +850,7 @@ test(
             0,
           );
           Object.assign(requests.shoot, {
+            revision: requests.shoot.revision + 1,
             paymentState: 'confirmed',
             status: 'survey_pending',
             stage: 3,
@@ -841,6 +921,7 @@ test(
           await signIn(page);
           await page.getByRole('textbox', { name: '입금자명' }).waitFor();
           Object.assign(requests.shoot, {
+            revision: requests.shoot.revision + 1,
             paymentState: 'confirmed',
             status: 'survey_pending',
             stage: 3,
@@ -897,8 +978,10 @@ test(
           await signIn(page);
           await page.getByRole('navigation', { name: '나의 촬영 여정' }).waitFor();
           requests.shoot.survey.answers.occupation = '다른 탭에서 저장한 직업';
+          requests.shoot.survey.revision++;
+          requests.shoot.revision++;
           const refreshed = page.waitForResponse((response) =>
-            response.url().endsWith(`/shoots/${requests.shoot.id}`),
+            response.url().endsWith(`/bookings/${requests.shoot.id}/overview`),
           );
           await page.evaluate(() => window.dispatchEvent(new Event('focus')));
           await refreshed;
@@ -967,6 +1050,87 @@ test(
           await page.getByText(/편안한 캐주얼/).waitFor();
           await page.getByText('테스트 스튜디오', { exact: true }).waitFor();
           assert.equal(await page.locator('input[type=file]:visible').count(), 0);
+        },
+      );
+
+      await scenario(
+        'loading payment details preserves a pending survey edit',
+        async (page, requests) => {
+          await page.goto(appUrl + '/s/demo-token');
+          await signIn(page);
+          await page.getByRole('button', { name: '설문 작성하기', exact: true }).click();
+          const saved = page.waitForResponse(
+            (response) =>
+              response.url().endsWith('/survey') && response.request().method() === 'PUT',
+          );
+          await page.getByRole('textbox', { name: '직업' }).fill('결제 화면으로 이동 중인 초안');
+          await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
+          await page.getByRole('button', { name: '결제 내역' }).click();
+          await saved;
+          assert.equal(requests.shoot.survey.answers.occupation, '결제 화면으로 이동 중인 초안');
+          await expectPath(page, '/s/demo-token/payment');
+        },
+      );
+
+      await scenario(
+        'survey autosave refreshes photos added from another tab',
+        async (page, { shoot }) => {
+          await page.goto(`${appUrl}/s/demo-token/survey/1`);
+          await signIn(page);
+          await page.getByRole('link', { name: '기존 얼굴 사진' }).waitFor();
+          shoot.uploads.push({ ...shoot.uploads[0], id: 'new-photo', name: '새 얼굴 사진' });
+          shoot.revision++;
+          await page.getByRole('textbox', { name: '직업' }).fill('자동 저장된 답변');
+          await page.getByRole('link', { name: '새 얼굴 사진' }).waitFor();
+          assert.equal(
+            await page.getByRole('textbox', { name: '직업' }).inputValue(),
+            '자동 저장된 답변',
+          );
+          assert.equal(shoot.survey.revision, 1);
+        },
+      );
+
+      await scenario(
+        'customer replaces exhausted times in the same booking',
+        async (page, { shoot }) => {
+          shoot.status = 'survey_pending';
+          shoot.stage = 3;
+          shoot.startsAt = null;
+          shoot.timeOptions = [{ id: 'old', date: '2099-12-19', time: '11:00', available: false }];
+          let changes = 0;
+          const path = `**/api/bookings/${shoot.id}/time-options`;
+          await page.route(`${path}/availability`, (route) =>
+            route.fulfill({
+              json: {
+                data: {
+                  horizonWeeks: 8,
+                  days: [{ date: '2099-12-21', slots: [{ time: '13:00', available: true }] }],
+                },
+              },
+            }),
+          );
+          await page.route(path, (route) => {
+            assert.equal(route.request().method(), 'PUT');
+            assert.deepEqual(route.request().postDataJSON(), {
+              previousOptionIds: ['old'],
+              timeOptions: [{ date: '2099-12-21', time: '13:00' }],
+            });
+            changes++;
+            shoot.revision++;
+            shoot.timeOptions = [{ id: 'new', date: '2099-12-21', time: '13:00', available: true }];
+            return route.fulfill({ json: { data: { saved: true } } });
+          });
+          await page.goto(`${appUrl}/s/demo-token`);
+          await signIn(page);
+          await page.getByRole('button', { name: '희망 일정 다시 선택' }).click();
+          const dialog = page.getByRole('dialog');
+          await dialog.getByRole('button', { name: '13:00' }).click();
+          await dialog.getByRole('button', { name: '선택한 일정 제출' }).click();
+          await page
+            .getByRole('button', { name: '희망 일정 다시 선택' })
+            .waitFor({ state: 'detached' });
+          await page.getByText('2099-12-21 13:00', { exact: true }).waitFor();
+          assert.equal(changes, 1);
         },
       );
 

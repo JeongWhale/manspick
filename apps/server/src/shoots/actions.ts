@@ -19,13 +19,30 @@ import { prepareScheduleConfirmation } from './commands/schedule-confirmation.ts
 import { prepareOperations } from './commands/operations.ts';
 import { scheduledWork } from './scheduled-work.ts';
 
-export async function act(env: Env, actor: Actor, shootId: string, body: Record<string, unknown>) {
+export async function act(
+  env: Env,
+  actor: Actor,
+  shootId: string,
+  body: Record<string, unknown>,
+  includeAssignmentCandidates = true,
+) {
+  await writeShootAction(env, actor, shootId, body);
+  return shootDetail(env, actor, shootId, includeAssignmentCandidates);
+}
+
+export async function writeShootAction(
+  env: Env,
+  actor: Actor,
+  shootId: string,
+  body: Record<string, unknown>,
+  eventId?: string,
+) {
   const shoot = await accessibleShoot(env, actor, shootId);
   if (shoot.status === 'cancelled')
     throw new DomainError('CANCELLED', '취소된 촬영은 변경할 수 없습니다.', 409);
   const type = requiredText(body, 'type', 40);
   const now = new Date().toISOString();
-  const context = { env, actor, shoot, shootId, body, now };
+  const context = { env, actor, shoot, shootId, body, now, noteId: eventId };
   let prepared: PreparedCommand | null;
   switch (type) {
     case 'add_task':
@@ -66,7 +83,7 @@ export async function act(env: Env, actor: Actor, shootId: string, body: Record<
     default:
       throw new DomainError('UNKNOWN_ACTION', '지원하지 않는 동작입니다.');
   }
-  if (!prepared) return shootDetail(env, actor, shootId);
+  if (!prepared) return;
   if (
     !shoot.starts_at &&
     scheduledWork.includes(type) &&
@@ -79,7 +96,6 @@ export async function act(env: Env, actor: Actor, shootId: string, body: Record<
     );
   const { statements, to, reason, condition } = prepared;
   statements.push(statement(env, 'UPDATE shoots SET status=? WHERE id=?', to, shootId));
-  statements.push(timelineStatement(env, shootId, actor, shoot.status, to, reason));
+  statements.push(timelineStatement(env, shootId, actor, shoot.status, to, reason, eventId));
   await mutate(env, shoot, statements, condition);
-  return shootDetail(env, actor, shootId);
 }

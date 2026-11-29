@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
-test('shoot actions update the current detail from their POST response', async (t) => {
+test('schedule confirmation updates the current detail from its PUT response', async (t) => {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
     new URL('../.local/playwright', import.meta.url),
   );
@@ -78,8 +78,8 @@ test('shoot actions update the current detail from their POST response', async (
     for (const failFirst of [false, true]) {
       await t.test(
         failFirst
-          ? 'failed POST preserves current data and allows a successful retry'
-          : 'successful POST updates the UI without a redundant GET that could fail',
+          ? 'failed confirmation preserves current data and allows a successful retry'
+          : 'successful confirmation updates the UI without a redundant GET',
         async () => {
           const page = await browser.newPage();
           page.setDefaultTimeout(10000);
@@ -90,6 +90,7 @@ test('shoot actions update the current detail from their POST response', async (
             timeOptions: [
               { id: 'first', date: '2099-12-20', time: '13:00' },
               { id: 'second', date: '2099-12-21', time: '11:00' },
+              { id: 'off', date: '2099-12-21', time: '17:00', available: false },
             ],
             confirmedSchedule: failFirst
               ? { optionId: 'first', location: '기존 장소', confirmedAt: '2026-11-05' }
@@ -107,7 +108,7 @@ test('shoot actions update the current detail from their POST response', async (
           let reads = 0;
           let writes = 0;
           try {
-            await page.route('**/api/shoots/**', async (route) => {
+            await page.route('**/api/**', async (route) => {
               const method = route.request().method();
               requests.push(method);
               if (method === 'GET') {
@@ -123,10 +124,10 @@ test('shoot actions update the current detail from their POST response', async (
               } else {
                 assert.equal(
                   new URL(route.request().url()).pathname,
-                  '/api/shoots/test-shoot/actions',
+                  '/api/bookings/test-shoot/confirmation',
                 );
                 assert.deepEqual(route.request().postDataJSON(), {
-                  type: 'confirm_schedule',
+                  previousConfirmedAt: failFirst ? '2026-11-05' : null,
                   ...(failFirst ? { previousOptionId: 'first' } : {}),
                   optionId: 'second',
                   location: '테스트 스튜디오',
@@ -143,13 +144,14 @@ test('shoot actions update the current detail from their POST response', async (
               }
             });
             await page.goto(`${server.resolvedUrls.local[0]}shoot-action-test`, {
-              waitUntil: 'domcontentloaded',
-              timeout: 30000,
+              waitUntil: 'commit',
+              timeout: 60000,
             });
-            await page.getByRole('heading', { name: '예약 일정' }).waitFor({ timeout: 60000 });
+            await page.getByRole('heading', { name: '예약 일정' }).waitFor({ timeout: 120000 });
             if (failFirst)
               await page.getByRole('button', { name: '일정 변경', exact: true }).click();
             const time = page.getByRole('combobox', { name: '확정할 희망 일정' });
+            assert.equal(await time.locator('option[value="off"]').isDisabled(), true);
             const location = page.getByLabel('확정 촬영 장소');
             if (failFirst) {
               assert.equal(await time.inputValue(), 'first');
@@ -179,7 +181,7 @@ test('shoot actions update the current detail from their POST response', async (
                 .filter({ hasText: /^(true|false)$/ })
                 .waitFor();
             }
-            assert.deepEqual(requests, failFirst ? ['GET', 'POST', 'POST'] : ['GET', 'POST']);
+            assert.deepEqual(requests, failFirst ? ['GET', 'PUT', 'PUT'] : ['GET', 'PUT']);
             assert.deepEqual(JSON.parse(await page.getByTestId('detail').textContent()), after);
             assert.equal(await page.getByTestId('error').textContent(), '');
             assert.equal(

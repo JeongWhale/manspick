@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { SLOT_TIMES, validateOperationsPolicy } from '@manspick/domain';
 import type { OperationsPolicy } from '@manspick/domain';
-import type { OperationsSettingsDTO } from '@manspick/contracts';
+import type { SettingsSectionsDTO } from '@manspick/contracts';
 import { Button, CheckItem, Notice } from '@manspick/design-system/components';
 import { Dialog, TextField } from '@manspick/design-system/patterns';
 import type { useSettings } from './use-settings';
@@ -31,7 +31,7 @@ export function PolicyEditor({
   onEditBank,
 }: {
   section: PolicySection;
-  data: OperationsSettingsDTO;
+  data: SettingsSectionsDTO['operations'];
   busy: boolean;
   saveError: string;
   save: ReturnType<typeof useSettings>['save'];

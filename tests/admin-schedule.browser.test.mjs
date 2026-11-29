@@ -36,6 +36,7 @@ test(
                 { ...slot, state: 'reserved', shootId: 'a/b' },
                 { ...slot, state: 'unavailable' },
                 { ...slot, time: '13:00', state: 'held', shootId: 'a/b' },
+                { ...slot, time: '15:00', state: 'unavailable' },
                 { ...slot, time: '17:00', state: 'available' },
               ],
             },

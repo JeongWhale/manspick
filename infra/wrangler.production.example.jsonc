@@ -19,6 +19,8 @@
     "CUSTOMER_APP_ORIGIN": "https://customer.example.com",
     "STAFF_EMAIL_DOMAIN": "example.com",
     "STAFF_EMAIL_FROM": "login@example.com",
+    // 직원 알림 운영 시작 시각을 UTC로 지정합니다. 이 시각 이후의 새 알림만 발송합니다.
+    // "STAFF_KAKAO_START_AT": "YYYY-MM-DDTHH:MM:SSZ",
   },
   "d1_databases": [
     {
@@ -30,5 +32,9 @@
   ],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "manspick-media-example" }],
   "send_email": [{ "name": "EMAIL" }],
+  // "services": [
+  //   { "binding": "STAFF_KAKAO", "service": "company-staff-kakao-adapter" },
+  // ],
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
 }

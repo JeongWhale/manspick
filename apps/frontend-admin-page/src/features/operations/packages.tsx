@@ -22,6 +22,7 @@ import type {
   AddonDTO,
   PackageItemDTO,
   OperationsSettingsDTO,
+  SettingsSectionsDTO,
   PackageDTO,
   SettingsAction,
 } from '@manspick/contracts';
@@ -60,7 +61,7 @@ function CatalogPackages() {
 }
 
 function ManagedPackages() {
-  const settings = useSettings();
+  const settings = useSettings('catalog');
   const [draft, setDraft] = useState<PackageDTO | AddonDTO>();
   const [kind, setKind] = useState<'package' | 'addon'>('package');
   const [tab, setTab] = useState('packages');
@@ -463,7 +464,7 @@ function AssignmentRules({
   busy,
   save,
 }: {
-  data: OperationsSettingsDTO;
+  data: SettingsSectionsDTO['catalog'];
   busy: boolean;
   save: (action: SettingsAction) => Promise<boolean>;
 }) {
@@ -567,7 +568,7 @@ function PackageItems({
   busy,
   save,
 }: {
-  data: OperationsSettingsDTO;
+  data: SettingsSectionsDTO['catalog'];
   busy: boolean;
   save: (action: SettingsAction) => Promise<boolean>;
 }) {

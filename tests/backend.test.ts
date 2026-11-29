@@ -963,6 +963,78 @@ async function login(api: ReturnType<typeof setup>['api'], role: string) {
   assert.equal(response.status, 200);
   return response.headers.get('Set-Cookie')!.split(';')[0]!;
 }
+
+test('new booking routes require explicit checkout, record the registering actor and scope survey access', async (t) => {
+  const { api, db } = setup();
+  t.after(() => db.database.close());
+  const staff = await login(api, 'staff');
+  const calendar = await api('/api/availability?packageId=one');
+  assert.equal(calendar.status, 200);
+  const {
+    data: { days },
+  } = (await calendar.json()) as {
+    data: { days: { date: string; slots: { time: string; available: boolean }[] }[] };
+  };
+  const timeOptions = days
+    .flatMap((day) =>
+      day.slots
+        .filter((slot) => slot.available)
+        .map((slot) => ({ date: day.date, time: slot.time })),
+    )
+    .slice(0, 2);
+  assert.ok(timeOptions.length);
+  const input = {
+    name: '경로 검증',
+    phone: '01074681001',
+    packageId: 'one',
+    paymentChannel: 'bank',
+    timeOptions,
+    addons: [],
+    privacyConsent: true,
+    serviceNotificationConsent: true,
+  };
+  const post = (path: string, body: unknown, cookie?: string) =>
+    api(path, { method: 'POST', body, cookie });
+  await expectError(await post('/api/staff/bookings', input), 401, 'UNAUTHENTICATED');
+  await expectError(
+    await post('/api/bookings', { ...input, paymentChannel: undefined }),
+    400,
+    'INVALID_BOOKING',
+  );
+  for (const [path, cookie, phone, actor] of [
+    ['/api/bookings', undefined, input.phone, 'customer'],
+    ['/api/staff/bookings', staff, '01074681002', 'demo-staff'],
+  ] as const) {
+    const created = await post(
+      path,
+      { ...input, phone, registeredBy: { id: 'untrusted' } },
+      cookie,
+    );
+    assert.equal(created.status, 201);
+    const { data } = (await created.json()) as { data: BookingResultDTO };
+    const { shootId, token, last4 } = data.localAccess!;
+    assert.equal(
+      db.database.prepare('SELECT actor_id FROM timeline WHERE shoot_id=?').get(shootId)?.actor_id,
+      actor,
+    );
+    const customer = await customerLogin(api, token, last4);
+    const url = `/api/bookings/${shootId}`;
+    const home = await api(url + '/overview', { cookie: customer });
+    assert.equal(home.status, 200);
+    assert.equal('timeline' in ((await home.json()) as { data: object }).data, false);
+    assert.equal((await api(url + '/survey', { cookie: customer })).status, 200);
+    assert.equal(
+      (
+        await api(url + '/confirmation', {
+          cookie: customer,
+          method: 'PUT',
+          body: { optionId: 'a', location: 'b' },
+        })
+      ).status,
+      403,
+    );
+  }
+});
 async function customerLogin(api: ReturnType<typeof setup>['api'], token: string, last4: string) {
   const response = await api('/api/auth/customer', {
     method: 'POST',

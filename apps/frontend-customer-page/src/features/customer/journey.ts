@@ -12,7 +12,7 @@ type JourneyInput = {
   status: ShootStatus;
   startsAt: string | null;
   paymentState: string;
-  survey?: { submittedAt: string | null; answers: Record<string, unknown> } | null;
+  survey?: { submittedAt: string | null; answers?: Record<string, unknown> } | null;
 };
 
 type Journey = { state: JourneyState; stage: number; scene: CustomerScene | null };

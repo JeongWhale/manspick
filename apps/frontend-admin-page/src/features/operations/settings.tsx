@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { Dialog, InfoRow, Tabs, TextArea, TextField } from '@manspick/design-system/patterns';
-import type { OperationsSettingsDTO } from '@manspick/contracts';
+import type { OperationsSettingsDTO, SettingsSectionsDTO } from '@manspick/contracts';
 import { PageHeading } from '../workspace/page-heading';
 import { useSettings } from './use-settings';
 import { SettingsHistory } from './settings-history';
@@ -14,7 +14,7 @@ import styles from './management.module.css';
 type Neighborhood = OperationsSettingsDTO['neighborhoods'][number];
 
 export function Settings({ actorId }: { actorId: string }) {
-  const settings = useSettings();
+  const settings = useSettings('operations');
   const [tab, setTab] = useState('neighborhoods');
   const [place, setPlace] = useState<Neighborhood>();
   const [bank, setBank] = useState<NonNullable<OperationsSettingsDTO['paymentInstructions']>>();
@@ -329,7 +329,7 @@ function GuideSettings({
   busy,
   save,
 }: {
-  data: OperationsSettingsDTO;
+  data: SettingsSectionsDTO['operations'];
   busy: boolean;
   save: ReturnType<typeof useSettings>['save'];
 }) {

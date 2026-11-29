@@ -14,13 +14,141 @@ import {
   scheduleOption,
 } from '../apps/server/src/booking/schedule-options.ts';
 import { calendar } from '../apps/server/src/booking/calendar.ts';
+import {
+  replacementCalendar,
+  replaceTimeOptions,
+} from '../apps/server/src/booking/replace-time-options.ts';
 import { mutate } from '../apps/server/src/database/mutations.ts';
 import { accessibleShoot } from '../apps/server/src/shoots/access.ts';
 import { prepareScheduleConfirmation } from '../apps/server/src/shoots/commands/schedule-confirmation.ts';
+import { confirmBooking } from '../apps/server/src/shoots/booking-resources.ts';
 import { assignmentCandidates, prepareAssignment } from '../apps/server/src/shoots/assignment.ts';
 import { directors } from '../apps/server/src/booking/directors.ts';
 import type { Actor } from '@manspick/contracts';
 import { setup } from './helpers/booking-db.ts';
+
+test('only the customer of an unconfirmed booking can replace exhausted options while preserving the order', async (t) => {
+  const { env, db } = setup();
+  t.after(() => db.close());
+  const firstDay = datePlusDays(koreaDate(new Date()), 15);
+  const nextDay = datePlusDays(firstDay, 2);
+  const original = { date: firstDay, time: '13:00' };
+  const next = { date: nextDay, time: '13:00' };
+  const booking = await start(new Request('http://localhost/api/start'), env, {
+    name: '재조율 고객',
+    phone: '01010002222',
+    packageId: 'one',
+    paymentChannel: 'kmong',
+    platformNickname: '구매자',
+    privacyConsent: true,
+    serviceNotificationConsent: true,
+    timeOptions: [original],
+  });
+  const shootId = booking.localAccess!.shootId;
+  const actor: Actor = { id: shootId, shootId, name: '고객', kind: 'customer', role: 'customer' };
+  const directorId = (await accessibleShoot(env, actor, shootId)).director_id!;
+  const oldId = (await bookingSchedule(env, shootId)).timeOptions[0].id;
+  const body = { previousOptionIds: [oldId], timeOptions: [next] };
+  const before = db.prepare('SELECT * FROM payments WHERE shoot_id=?').get(shootId);
+  db.prepare('UPDATE surveys SET answers_json=?,submitted_at=? WHERE shoot_id=?').run(
+    '{"kept":true}',
+    new Date().toISOString(),
+    shootId,
+  );
+  await assert.rejects(replaceTimeOptions(env, { ...actor, shootId: 'another' }, shootId, body), {
+    code: 'NOT_FOUND',
+  });
+  await assert.rejects(
+    replaceTimeOptions(
+      env,
+      { kind: 'staff', role: 'director', id: directorId, name: '담당' },
+      shootId,
+      body,
+    ),
+    { code: 'FORBIDDEN' },
+  );
+  await assert.rejects(replaceTimeOptions(env, actor, shootId, body), {
+    code: 'TIME_OPTIONS_STILL_AVAILABLE',
+  });
+  db.prepare('INSERT INTO director_days_off(director_id,date) VALUES(?,?)').run(
+    directorId,
+    firstDay,
+  );
+  const available = await replacementCalendar(env, actor, shootId);
+  assert.equal(
+    available.days.find((day) => day.date === firstDay)?.slots.some((slot) => slot.available),
+    false,
+  );
+  assert.ok(
+    available.days.find((day) => day.date === nextDay)?.slots.some((slot) => slot.available),
+  );
+  await assert.rejects(
+    replaceTimeOptions(env, actor, shootId, { ...body, previousOptionIds: ['stale'] }),
+    { code: 'TIME_OPTIONS_CHANGED' },
+  );
+  const hook = env.DB as unknown as { beforeBatch?: () => Promise<void> };
+  hook.beforeBatch = async () => {
+    delete hook.beforeBatch;
+    db.prepare('INSERT INTO director_days_off(director_id,date) VALUES(?,?)').run(
+      directorId,
+      nextDay,
+    );
+  };
+  await assert.rejects(replaceTimeOptions(env, actor, shootId, body), { code: 'CONFLICT' });
+  assert.equal((await bookingSchedule(env, shootId)).timeOptions[0].id, oldId);
+  db.prepare('DELETE FROM director_days_off WHERE director_id=? AND date=?').run(
+    directorId,
+    nextDay,
+  );
+  hook.beforeBatch = async () => {
+    delete hook.beforeBatch;
+    db.prepare('DELETE FROM director_days_off WHERE director_id=? AND date=?').run(
+      directorId,
+      firstDay,
+    );
+  };
+  await assert.rejects(replaceTimeOptions(env, actor, shootId, body), { code: 'CONFLICT' });
+  assert.equal((await bookingSchedule(env, shootId)).timeOptions[0].id, oldId);
+  db.prepare('INSERT INTO director_days_off(director_id,date) VALUES(?,?)').run(
+    directorId,
+    firstDay,
+  );
+  const result = await replaceTimeOptions(env, actor, shootId, body);
+  const again = await replaceTimeOptions(env, actor, shootId, body);
+  assert.deepEqual(again, result);
+  assert.deepEqual(db.prepare('SELECT * FROM payments WHERE shoot_id=?').get(shootId), before);
+  assert.equal(
+    db.prepare('SELECT answers_json FROM surveys WHERE shoot_id=?').get(shootId)?.answers_json,
+    '{"kept":true}',
+  );
+  const shoot = await accessibleShoot(env, actor, shootId);
+  assert.equal(shoot.director_id, directorId);
+  const schedule = await bookingSchedule(env, shootId);
+  assert.deepEqual(
+    schedule.timeOptions.map(({ date, time }) => ({ date, time })),
+    [next],
+  );
+  const director: Actor = { kind: 'staff', role: 'director', id: directorId, name: '담당' };
+  const choice = {
+    optionId: schedule.timeOptions[0].id,
+    location: '서울역',
+    previousConfirmedAt: null,
+  };
+  const confirmed = await confirmBooking(env, director, shootId, choice);
+  const retry = await confirmBooking(env, director, shootId, choice);
+  assert.deepEqual(retry.confirmedSchedule, confirmed.confirmedSchedule);
+  assert.equal(retry.timeline.length, confirmed.timeline.length);
+  const edit = { ...choice, location: '을지로', previousOptionId: choice.optionId };
+  await assert.rejects(confirmBooking(env, director, shootId, edit), { status: 409 });
+  const moved = await confirmBooking(env, director, shootId, {
+    ...edit,
+    previousConfirmedAt: confirmed.confirmedSchedule!.confirmedAt,
+  });
+  assert.equal(moved.confirmedSchedule?.location, edit.location);
+  await assert.rejects(replaceTimeOptions(env, actor, shootId, body), {
+    code: 'TIME_OPTIONS_CLOSED',
+  });
+});
 
 test('submitted options keep slots free; only a qualified, available assigned director may adopt one', async () => {
   const { env, db } = setup();

@@ -6,7 +6,15 @@ import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { api, action } from '@manspick/web/client';
-import type { SessionDTO, ShootDetail } from '@manspick/contracts';
+import { statusInfo } from '@manspick/domain';
+import type {
+  BookingOverviewDTO,
+  BookingSurveyDTO,
+  AssetDTO,
+  SessionDTO,
+  ShootDetail,
+  ShootAction,
+} from '@manspick/contracts';
 import { Survey, SurveyComplete } from '../survey';
 import { CustomerShell, KakaoButton, kakaoChannelUrl } from '../shell';
 import { CustomerHome } from './customer-home';
@@ -32,6 +40,8 @@ const uploadKeys = new WeakMap<File, Map<string, string>>();
 
 export function CustomerApp({ token }: { token: string }) {
   const [shoot, setShoot] = useState<ShootDetail>();
+  const [overview, setOverview] = useState<BookingOverviewDTO>();
+  const [surveyData, setSurveyData] = useState<BookingSurveyDTO & { uploads: AssetDTO[] }>();
   const [shootId, setShootId] = useState('');
   const [verified, setVerified] = useState(false);
   const [last4, setLast4] = useState('');
@@ -40,30 +50,88 @@ export function CustomerApp({ token }: { token: string }) {
   const [announcement, setAnnouncement] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const dataVersion = useRef(0);
+  const overviewVersion = useRef(0);
   const mutations = useRef(0);
   const root = customerPath(token, 'home');
   const { pathname, navigate: navigatePath, back } = useFlowNavigation(root);
   const route = customerRoute(pathname.slice(root.length).split('/').filter(Boolean));
   const scene = route?.scene ?? 'home';
+  const isSurvey = scene === 'survey' || scene === 'survey-complete';
   const surveyPage = route?.surveyPage ?? 1;
+  const refreshOverview = useCallback(async (id: string) => {
+    const version = ++overviewVersion.current;
+    const latest = await api<BookingOverviewDTO>(`/bookings/${encodeURIComponent(id)}/overview`);
+    if (version !== overviewVersion.current) return;
+    setOverview(latest);
+    return latest;
+  }, []);
   const refresh = useCallback(async (id: string) => {
     const version = ++dataVersion.current;
     const latest = await api<ShootDetail>(`/shoots/${id}`);
     if (version === dataVersion.current) setShoot(latest);
   }, []);
 
+  const refreshSurvey = useCallback(async (id: string) => {
+    const version = ++dataVersion.current;
+    const survey = await api<BookingSurveyDTO>(`/bookings/${encodeURIComponent(id)}/survey`);
+    if (version !== dataVersion.current) return;
+    // 사진 목록은 이 예약 버전에서 반영된 업로드를 모두 포함해야 합니다.
+    const assets = await api<{ items: AssetDTO[] }>(`/uploads?shootId=${encodeURIComponent(id)}`);
+    if (version === dataVersion.current) setSurveyData({ ...survey, uploads: assets.items });
+  }, []);
+
+  const loadedRevision = isSurvey ? surveyData?.bookingRevision : shoot?.revision;
+  const overviewRevision = overview?.revision;
+  useEffect(() => {
+    if (
+      !verified ||
+      !shootId ||
+      scene === 'home' ||
+      mutations.current ||
+      (loadedRevision !== undefined && loadedRevision >= (overviewRevision ?? 0))
+    )
+      return;
+    let active = true;
+    (isSurvey ? refreshSurvey : refresh)(shootId).catch((failure: Error) => {
+      if (active) setError(failure.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    verified,
+    shootId,
+    scene,
+    isSurvey,
+    surveyData,
+    loadedRevision,
+    overviewRevision,
+    refresh,
+    refreshSurvey,
+  ]);
+
+  const surveyProgress = overview?.survey;
+
   useEffect(() => {
     if (
       verified &&
       ((scene === 'survey' && !route?.surveyPage) ||
-        (scene === 'survey-complete' && !shoot?.survey?.submittedAt))
+        (scene === 'survey-complete' && !surveyProgress?.submittedAt))
     ) {
-      const resumePage = shoot?.survey?.submittedAt
+      const resumePage = surveyProgress?.submittedAt
         ? 1
-        : ([1, 2, 3, 4].find((page) => !shoot?.survey?.pageDone.includes(page)) ?? 4);
+        : ([1, 2, 3, 4].find((page) => !surveyProgress?.pageDone.includes(page)) ?? 4);
       navigatePath(customerPath(token, 'survey', resumePage), true);
     }
-  }, [verified, scene, route?.surveyPage, shoot?.survey, token, navigatePath]);
+  }, [verified, scene, route?.surveyPage, surveyProgress, token, navigatePath]);
+
+  const refreshStatus = useCallback(async () => {
+    const latest = await refreshOverview(shootId);
+    if (latest && scene !== 'home' && !mutations.current)
+      setShoot(
+        (current) => current && { ...current, paymentInstructions: latest.paymentInstructions },
+      );
+  }, [refreshOverview, shootId, scene]);
 
   useEffect(() => {
     if (!verified || !shootId || !['home', 'payment', 'shoot-day'].includes(scene) || busy) return;
@@ -73,7 +141,7 @@ export function CustomerApp({ token }: { token: string }) {
       if (!active || checking || mutations.current || document.visibilityState === 'hidden') return;
       checking = true;
       try {
-        await refresh(shootId);
+        await refreshStatus();
       } catch {
         // 일시적인 자동 갱신 실패는 현재 화면과 입력을 유지합니다. 직접 확인은 오류를 안내합니다.
       } finally {
@@ -85,19 +153,19 @@ export function CustomerApp({ token }: { token: string }) {
     document.addEventListener('visibilitychange', update);
     return () => {
       active = false;
-      dataVersion.current += 1;
+      overviewVersion.current += 1;
       clearInterval(timer);
       window.removeEventListener('focus', update);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [verified, shootId, scene, busy, refresh]);
+  }, [verified, shootId, scene, busy, refreshStatus]);
 
   async function checkStatus() {
     if (refreshing || mutations.current) return;
     setRefreshing(true);
     setError('');
     try {
-      await refresh(shootId);
+      await refreshStatus();
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -114,7 +182,7 @@ export function CustomerApp({ token }: { token: string }) {
     })
       .then(async ({ shootId: id }) => {
         if (!id || !active) return;
-        await refresh(id);
+        await refreshOverview(id);
         if (active) {
           setShootId(id);
           setVerified(true);
@@ -127,7 +195,7 @@ export function CustomerApp({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token, refresh]);
+  }, [token, refreshOverview]);
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
@@ -140,7 +208,7 @@ export function CustomerApp({ token }: { token: string }) {
       });
       const id = session.shootId ?? session.actor.shootId ?? '';
       setShootId(id);
-      await refresh(id);
+      await refreshOverview(id);
       setVerified(true);
     } catch (failure) {
       setError((failure as Error).message);
@@ -151,14 +219,13 @@ export function CustomerApp({ token }: { token: string }) {
 
   async function perform(body: unknown, message = '저장했습니다') {
     dataVersion.current += 1;
+    overviewVersion.current++;
     mutations.current += 1;
-    const quiet =
-      (body as { type?: string; submit?: boolean }).type === 'save_survey' &&
-      !(body as { submit?: boolean }).submit;
-    if (!quiet) setBusy(true);
+    setBusy(true);
     setError('');
     try {
       setShoot(await action<ShootDetail>(shootId, body));
+      await refreshOverview(shootId).catch(() => {});
       setAnnouncement(message);
       return true;
     } catch (failure) {
@@ -166,7 +233,51 @@ export function CustomerApp({ token }: { token: string }) {
       return false;
     } finally {
       mutations.current -= 1;
-      if (!quiet) setBusy(false);
+      setBusy(false);
+    }
+  }
+
+  async function saveSurvey(body: Extract<ShootAction, { type: 'save_survey' }>, revision: number) {
+    dataVersion.current++;
+    overviewVersion.current++;
+    mutations.current++;
+    setError('');
+    try {
+      const saved = await api<BookingSurveyDTO>(
+        `/bookings/${encodeURIComponent(shootId)}/survey${body.submit ? '/submit' : ''}`,
+        {
+          method: body.submit ? 'POST' : 'PUT',
+          body: JSON.stringify({ answers: body.answers, pageDone: body.pageDone, revision }),
+        },
+      );
+      setSurveyData((current) => {
+        if (!current || current.bookingRevision > saved.bookingRevision) return current;
+        // 내 저장 외에 다른 변경이 있었다면 남아 있는 사진 목록을 최신 버전으로 간주할 수 없습니다.
+        const surveyChange = Number(saved.survey.revision > current.survey.revision);
+        const otherChanges = saved.bookingRevision > current.bookingRevision + surveyChange;
+        return {
+          ...current,
+          ...saved,
+          bookingRevision: otherChanges ? current.bookingRevision : saved.bookingRevision,
+        };
+      });
+      const { pageDone, submittedAt, dueAt } = saved.survey;
+      setOverview((current) =>
+        current && current.revision <= saved.bookingRevision
+          ? {
+              ...current,
+              revision: saved.bookingRevision,
+              status: saved.status,
+              survey: { pageDone, submittedAt, dueAt },
+            }
+          : current,
+      );
+      return saved.survey.revision;
+    } catch (failure) {
+      setError((failure as Error).message);
+      return null;
+    } finally {
+      mutations.current--;
     }
   }
 
@@ -192,9 +303,14 @@ export function CustomerApp({ token }: { token: string }) {
       });
       fileKeys.delete(scope);
       setAnnouncement('사진을 올렸습니다');
-      await refresh(shootId).catch(() =>
-        setError('사진은 올라갔지만 목록을 갱신하지 못했습니다. 화면을 다시 열어 확인해주세요.'),
-      );
+      await api<{ items: AssetDTO[] }>(`/uploads?shootId=${encodeURIComponent(shootId)}`)
+        .then(({ items }) => {
+          setShoot((current) => current && { ...current, uploads: items });
+          setSurveyData((current) => current && { ...current, uploads: items });
+        })
+        .catch(() =>
+          setError('사진은 올라갔지만 목록을 갱신하지 못했습니다. 화면을 다시 열어 확인해주세요.'),
+        );
       return asset;
     } catch (failure) {
       setError((failure as Error).message);
@@ -213,6 +329,9 @@ export function CustomerApp({ token }: { token: string }) {
       dataVersion.current += 1;
       setVerified(false);
       setShoot(undefined);
+      setSurveyData(undefined);
+      overviewVersion.current++;
+      setOverview(undefined);
       setLast4('');
       navigatePath(root, true);
     } catch (failure) {
@@ -223,9 +342,9 @@ export function CustomerApp({ token }: { token: string }) {
   }
 
   function navigate(next: CustomerScene) {
-    const resumePage = shoot?.survey?.submittedAt
+    const resumePage = surveyProgress?.submittedAt
       ? 1
-      : ([1, 2, 3, 4].find((page) => !shoot?.survey?.pageDone.includes(page)) ?? 4);
+      : ([1, 2, 3, 4].find((page) => !surveyProgress?.pageDone.includes(page)) ?? 4);
     navigatePath(customerPath(token, next, resumePage));
     setError('');
     setAnnouncement('');
@@ -242,6 +361,21 @@ export function CustomerApp({ token }: { token: string }) {
     onNavigate: navigate,
     onHelp,
   };
+  const surveyView = overview &&
+    surveyData && {
+      ...overview,
+      stage: statusInfo(surveyData.status).stage,
+      survey: surveyData.survey,
+      uploads: surveyData.uploads,
+    };
+
+  const waitingForData = !overview || (scene !== 'home' && (isSurvey ? !surveyView : !shoot));
+
+  function retryLoad() {
+    setError('');
+    const load = !overview ? refreshOverview : isSurvey ? refreshSurvey : refresh;
+    void load(shootId).catch((cause) => setError(cause.message));
+  }
 
   return (
     <CustomerShell
@@ -295,36 +429,50 @@ export function CustomerApp({ token }: { token: string }) {
           </form>
           <p className={layout.small}>5회 연속 실패하면 10분 동안 확인이 제한됩니다.</p>
         </section>
-      ) : !shoot ? (
-        <Loading />
       ) : (
         <>
-          {error && <Notice tone="error">{error}</Notice>}
+          {error ? (
+            <Notice tone="error">
+              {error}
+              {waitingForData && <Button onClick={retryLoad}>다시 불러오기</Button>}
+            </Notice>
+          ) : (
+            waitingForData && <Loading />
+          )}
           <span className={styles.screenReaderOnly} role="status">
             {announcement}
           </span>
-          <div hidden={!['home', 'survey', 'survey-complete'].includes(scene)}>
+          <div hidden={waitingForData || !['home', 'survey', 'survey-complete'].includes(scene)}>
             <SocialAccess token={token}>
-              {scene === 'home' && (
-                <CustomerHome shoot={shoot} onNavigate={navigate} onHelp={onHelp} />
+              {scene === 'home' && overview && (
+                <CustomerHome
+                  shoot={overview}
+                  onNavigate={navigate}
+                  onHelp={onHelp}
+                  onScheduleSaved={checkStatus}
+                />
               )}
-              <Survey
-                {...viewProps}
-                active={scene === 'survey'}
-                page={surveyPage}
-                onPageChange={(page) => navigatePath(customerPath(token, 'survey', page))}
-              />
-              {scene === 'survey-complete' && shoot.survey?.submittedAt && (
-                <SurveyComplete {...viewProps} />
+              {surveyView && (
+                <Survey
+                  {...viewProps}
+                  shoot={surveyView}
+                  onSaveSurvey={saveSurvey}
+                  active={scene === 'survey'}
+                  page={surveyPage}
+                  onPageChange={(page) => navigatePath(customerPath(token, 'survey', page))}
+                />
+              )}
+              {scene === 'survey-complete' && surveyView?.survey.submittedAt && (
+                <SurveyComplete {...viewProps} shoot={surveyView} />
               )}
             </SocialAccess>
           </div>
-          {scene === 'payment' && (
+          {scene === 'payment' && shoot && (
             <PaymentView {...viewProps} refreshing={refreshing} onRefresh={checkStatus} />
           )}
-          {scene === 'preparation' && <PreparationView {...viewProps} />}
-          {scene === 'plan' && <PlanView {...viewProps} />}
-          {scene === 'shoot-day' && <ShootDayView {...viewProps} />}
+          {scene === 'preparation' && shoot && <PreparationView {...viewProps} />}
+          {scene === 'plan' && shoot && <PlanView {...viewProps} />}
+          {scene === 'shoot-day' && shoot && <ShootDayView {...viewProps} />}
         </>
       )}
     </CustomerShell>

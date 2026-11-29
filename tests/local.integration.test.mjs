@@ -39,7 +39,7 @@ test('real order, deposit report, survey and director confirmation share one boo
   const [manager, director, calendar] = await Promise.all([
     staffPost('/demo/session', { role: 'admin' }),
     staffPost('/demo/session', { role: 'director' }),
-    request(user, '/calendar?packageId=one'),
+    request(user, '/availability?packageId=one'),
   ]);
   assert.equal(manager.response.status, 200);
   assert.equal(director.response.status, 200);
@@ -52,7 +52,7 @@ test('real order, deposit report, survey and director confirmation share one boo
   assert.equal(options.length, 2);
   const phone =
     '010000' + String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000).padStart(5, '0');
-  const order = await customerPost('/start', {
+  const order = await customerPost('/bookings', {
     name: '로컬 검증 고객',
     phone,
     packageId: 'one',
@@ -64,6 +64,7 @@ test('real order, deposit report, survey and director confirmation share one boo
   });
   assert.equal(order.response.status, 201, JSON.stringify(order.json.error));
   const { shootId, token, last4 } = order.json.data.localAccess;
+  const booking = '/bookings/' + shootId;
   const route = '/shoots/' + shootId;
   try {
     const customer = await customerPost('/auth/customer', { token, last4 });
@@ -97,33 +98,66 @@ test('real order, deposit report, survey and director confirmation share one boo
       new File([new Uint8Array([255, 216, 255, 224])], 'survey.jpg', { type: 'image/jpeg' }),
     );
     assert.equal((await customerPost('/uploads', form, customer.cookie)).response.status, 201);
-    const saved = await act({
-      type: 'save_survey',
-      pageDone: [1, 2, 3, 4],
-      submit: true,
-      answers: {
-        firstImpression: 4,
-        age: 30,
-        style: '캐주얼',
-        motivation: '프로필',
-        purposes: ['프로필'],
-        referral: '검색',
-        safetyRead: true,
+    const survey = await request(user, booking + '/survey', { cookie: customer.cookie });
+    assert.equal(survey.response.status, 200);
+    const saved = await customerPost(
+      booking + '/survey/submit',
+      {
+        revision: survey.json.data.survey.revision,
+        pageDone: [1, 2, 3, 4],
+        answers: {
+          firstImpression: 4,
+          age: 30,
+          style: '캐주얼',
+          motivation: '프로필',
+          purposes: ['프로필'],
+          referral: '검색',
+          safetyRead: true,
+        },
       },
-    });
+      customer.cookie,
+    );
     assert.equal(saved.response.status, 200, JSON.stringify(saved.json.error));
+    const directorDetail = await request(admin, route, { cookie: director.cookie });
+    assert.equal(directorDetail.response.status, 200);
+    assert.ok(directorDetail.json.data.capabilities.includes('confirm_schedule'));
+    assert.ok(!directorDetail.json.data.capabilities.includes('share_plan'));
+    assert.ok(
+      directorDetail.json.data.timeOptions.find((option) => option.id === submitted[1].id)
+        ?.available,
+    );
+    const premature = await staffAct(
+      { type: 'share_plan', concept: '테스트 컨셉', outfits: '테스트 코디' },
+      director.cookie,
+    );
+    assert.equal(premature.json.error.code, 'CONFIRM_SCHEDULE_FIRST');
     const confirmation = {
       type: 'confirm_schedule',
       optionId: submitted[1].id,
       location: '로컬 검증 스튜디오',
     };
     assert.equal((await staffAct(confirmation)).response.status, 403);
-    const confirmed = await staffAct(confirmation, director.cookie);
+    const confirm = () =>
+      request(admin, booking + '/confirmation', {
+        method: 'PUT',
+        cookie: director.cookie,
+        origin: 'http://localhost:3002',
+        body: {
+          optionId: confirmation.optionId,
+          location: confirmation.location,
+          previousConfirmedAt: null,
+        },
+      });
+    const confirmed = await confirm();
     assert.equal(confirmed.response.status, 200, JSON.stringify(confirmed.json.error));
-    const customerView = await request(user, route, { cookie: customer.cookie });
+    assert.equal(confirmed.json.data.status, 'preparing');
+    assert.ok(confirmed.json.data.capabilities.includes('share_plan'));
+    const customerView = await request(user, booking + '/overview', { cookie: customer.cookie });
     assert.equal(customerView.json.data.confirmedSchedule.optionId, submitted[1].id);
     assert.equal(customerView.json.data.confirmedSchedule.location, confirmation.location);
-    assert.equal((await staffAct(confirmation, director.cookie)).response.status, 409);
+    const repeated = await confirm();
+    assert.deepEqual(repeated.json.data.confirmedSchedule, confirmed.json.data.confirmedSchedule);
+    assert.equal(repeated.json.data.timeline.length, confirmed.json.data.timeline.length);
   } finally {
     const cleaned = await staffPost(
       route + '/actions',

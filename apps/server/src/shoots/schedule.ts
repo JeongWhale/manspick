@@ -8,6 +8,7 @@ import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
 import { listShoots } from './queries.ts';
+import { activeOperators } from './assignment.ts';
 
 export async function schedule(env: Env, actor: Actor, week: string): Promise<ScheduleDTO> {
   operator(actor);
@@ -39,7 +40,7 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
       week,
       end,
     ),
-    listShoots(env, actor, false, { assignedOnly: true }),
+    listShoots(env, actor, false, { assignedOnly: true, pageSize: 20 }),
     reservedIntervals(
       env,
       {
@@ -94,11 +95,8 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
   });
   return {
     directors,
-    operators: await rows<{ id: string; name: string }>(
-      env,
-      "SELECT id,name FROM staff WHERE role IN ('admin','staff') AND active=1 ORDER BY name,id",
-    ),
+    operators: await activeOperators(env),
     slots,
-    recentAssignments: list.shoots.slice(0, 20),
+    recentAssignments: list.shoots,
   };
 }

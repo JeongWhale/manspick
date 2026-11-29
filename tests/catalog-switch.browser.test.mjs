@@ -136,7 +136,7 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
       Object.assign(account, body, { version: account.version + 1 });
       await route.fulfill({ json: { data: account } });
     });
-    await page.route('**/api/settings', async (route) => {
+    await page.route(/\/api\/settings\/(catalog|operations|staffing)$/, async (route) => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON();
         submissions.push(body);

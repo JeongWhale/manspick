@@ -26,6 +26,8 @@ erDiagram
 
 ## 배정과 일정 확정
 
+미확정 예약의 후보를 교체할 때는 기존 후보 ID와 담당자의 가용성을 같은 트랜잭션에서 확인한다. 설문에는 별도의 `booking_surveys.revision`을 둔다. 답변·완료 페이지·제출 상태가 변경될 때 버전이 올라가며 최초 제출 시각은 유지한다. [후보 교체](../apps/server/src/booking/replace-time-options.ts) · [설문 버전](../infra/migrations/0021_survey_revision.sql)
+
 ```mermaid
 erDiagram
     bookings ||--o{ booking_time_options : "희망 일정"

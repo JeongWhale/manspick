@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
+import type { ShootListGroup } from '@manspick/contracts';
 import { StaffLogin, useStaffLoginToken } from '../authentication';
 import { CustomerBoard } from '../board';
 import { MyCustomers, MobileHeader } from '../director';
@@ -13,6 +14,7 @@ import { ShootDetailScreen } from '../shoot-detail';
 import { PageHeading } from './page-heading';
 import { StaffInbox } from '../operations/staff-inbox';
 import { useShootList } from './use-shoot-list';
+import { ShootListControls } from './shoot-list-controls';
 import { useWorkspace } from './use-workspace';
 import { needsShootList, resolveView } from './model';
 import styles from './workspace.module.css';
@@ -22,8 +24,13 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   const staffLoginToken = useStaffLoginToken();
   const { session, checked, view, error, busy, navigate } = workspace;
   const [selected, setSelected] = useState('');
-  const shootListKey = !initialShootId && needsShootList(view) ? session?.actor.id : undefined;
-  const { shoots, error: listError, retry } = useShootList(shootListKey);
+  const [groupChoice, setGroupChoice] = useState<{ view: string; group: ShootListGroup }>();
+  const shootListKey =
+    !initialShootId && session && needsShootList(view) ? `${session.actor.id}/${view}` : undefined;
+  const directorList = view === 'my-customers' || view === 'today';
+  const group = groupChoice?.view === view ? groupChoice.group : view === 'today' ? 'today' : 'all';
+  const list = useShootList(shootListKey, directorList ? group : undefined);
+  const { shoots, error: listError, retry } = list;
   if (!checked || !session || staffLoginToken)
     return (
       <StaffLogin
@@ -62,12 +69,12 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
           )}
           {!available ? (
             <Notice tone="error">이 역할에서 사용할 수 없는 메뉴입니다.</Notice>
-          ) : shootListKey && !shoots ? (
-            !listError && <Loading />
-          ) : view === 'my-customers' || view === 'today' ? (
+          ) : directorList ? (
             <MyCustomers
               key={view}
-              shoots={shoots ?? []}
+              list={list}
+              filter={group}
+              setFilter={(group) => setGroupChoice({ view, group })}
               name={session.actor.name}
               todayOnly={view === 'today'}
             />
@@ -93,6 +100,7 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
             </>
           ) : view === 'detail' ? (
             <>
+              <ShootListControls list={list} />
               <label className={styles.customerSelect}>
                 고객 선택
                 <select
@@ -108,8 +116,10 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
               </label>
               {current ? (
                 <ShootDetailScreen key={current.id} shootId={current.id} role={role} />
+              ) : shoots ? (
+                <Notice>해당하는 고객이 없습니다.</Notice>
               ) : (
-                <Notice>등록된 고객이 없습니다.</Notice>
+                !listError && <Loading />
               )}
             </>
           ) : view === 'profile' ? (

@@ -80,7 +80,7 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
     setBusy(true);
     setError('');
     try {
-      await api('/settings', {
+      await api('/settings/days-off', {
         method: 'POST',
         body: JSON.stringify({ type: 'day_off', directorId: director, date, unavailable }),
       });
@@ -142,7 +142,12 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
           </aside>
           <div className={styles.screen}>
             {current ? (
-              <AssignmentResult key={current.id} id={current.id} role={role} />
+              <AssignmentResult
+                key={current.id}
+                id={current.id}
+                role={role}
+                operators={data.operators}
+              />
             ) : (
               <EmptyState title="최근 배정된 촬영이 없습니다" />
             )}
@@ -289,9 +294,25 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
   );
 }
 
-function AssignmentResult({ id, role }: { id: string; role: StaffRole }) {
-  const { shoot, busy, error, perform } = useShootDetail(id);
-  if (error) return <Notice tone="error">{error}</Notice>;
+function AssignmentResult({
+  id,
+  role,
+  operators,
+}: {
+  id: string;
+  role: StaffRole;
+  operators: ScheduleDTO['operators'];
+}) {
+  const { shoot, busy, error, perform, reload, loading } = useShootDetail(id, true);
+  if (error)
+    return (
+      <Notice tone="error">
+        {error}{' '}
+        <Button size="sm" variant="ghost" loading={loading} onClick={reload}>
+          다시 불러오기
+        </Button>
+      </Notice>
+    );
   if (!shoot) return <Loading />;
   return (
     <Panel className={styles.result}>
@@ -338,7 +359,7 @@ function AssignmentResult({ id, role }: { id: string; role: StaffRole }) {
           모두 비워야 배정됩니다.
         </p>
         {['admin', 'staff'].includes(role) && (
-          <AssignmentDialog shoot={shoot} busy={busy} perform={perform} />
+          <AssignmentDialog shoot={shoot} busy={busy} perform={perform} operators={operators} />
         )}
         <Link href={shootHref(shoot.id)} className={styles.primaryLink}>
           고객 상세 열기

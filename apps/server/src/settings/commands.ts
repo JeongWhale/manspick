@@ -1,14 +1,21 @@
 // 관리자 설정 변경을 검증하고 이전 값과 변경자를 함께 기록합니다.
-import { datePlusDays, DomainError, SLOT_TIMES, validateOperationsPolicy } from '@manspick/domain';
+import {
+  datePlusDays,
+  DEFAULT_OPERATIONS_POLICY,
+  DomainError,
+  SLOT_TIMES,
+  validateOperationsPolicy,
+} from '@manspick/domain';
 import type { Actor, OperationsSettingsDTO } from '@manspick/contracts';
 import { auditStatement } from '../activity/audit.ts';
-import { batch, first, statement } from '../database/statements.ts';
+import { batch, first, rows, statement } from '../database/statements.ts';
 import { requiredText } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
-import { id } from '../security/crypto.ts';
 import { administrator } from '../security/permissions.ts';
 import { validatePreparation } from '../shoots/commands/workspace.ts';
-import { settings } from './queries.ts';
+import { directorDaysOff, productSettings, settings, workforceSettings } from './queries.ts';
+import { catalog } from '../booking/catalog.ts';
+import { parseJSON } from '../shared/json.ts';
 import {
   integerValue,
   objectValue,
@@ -18,10 +25,54 @@ import {
   settingJson,
 } from './values.ts';
 import { addonRules, catalogRuleStatements, packageRules } from '../booking/catalog-rules.ts';
+import { id } from '../security/crypto.ts';
 import { releaseExpiredHolds } from '../booking/holds.ts';
 import { conflictingReservations } from '../booking/reservations.ts';
 
 export async function updateSettings(env: Env, actor: Actor, body: Record<string, unknown>) {
+  await saveSetting(env, actor, body);
+  return settings(env, actor);
+}
+
+const operationFields = {
+  payment_instructions: 'paymentInstructions',
+  operations_policy: 'policy',
+  preparation_guides: 'preparationGuides',
+  neighborhood: 'neighborhoods',
+} as const;
+
+export async function saveSettingsSection(
+  env: Env,
+  actor: Actor,
+  section: string,
+  body: Record<string, unknown>,
+) {
+  administrator(actor);
+  const type = requiredText(body, 'type', 80);
+  if (section === 'operations' && Object.hasOwn(operationFields, type)) {
+    return {
+      [operationFields[type as keyof typeof operationFields]]: await saveSetting(env, actor, body),
+    };
+  }
+  if (section === 'catalog' && ['package', 'addon', 'package_items'].includes(type)) {
+    await saveSetting(env, actor, body);
+    return productSettings(env);
+  }
+  if (section === 'staffing' && ['director_schedule', 'director_skills'].includes(type)) {
+    await saveSetting(env, actor, body);
+    return workforceSettings(env);
+  }
+  if (
+    (section === 'days-off' && type === 'day_off') ||
+    (section === 'campaigns' && type === 'campaign')
+  ) {
+    await saveSetting(env, actor, body);
+    return { saved: true };
+  }
+  throw new DomainError('UNKNOWN_ACTION', '이 설정에서 지원하지 않는 동작입니다.');
+}
+
+async function saveSetting(env: Env, actor: Actor, body: Record<string, unknown>) {
   administrator(actor);
   const type = requiredText(body, 'type', 80);
   const settingKey = type === 'neighborhood' ? 'neighborhoods' : type;
@@ -36,14 +87,17 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
     storesJson || editsCatalog
       ? await settingJson(env, editsCatalog ? 'catalog_rules' : settingKey)
       : null;
-  const current = await settings(env, actor);
   const statements: D1PreparedStatement[] = [];
   let next: unknown;
   let previous: unknown = null;
   switch (type) {
     case 'director_schedule': {
       const directorId = requiredText(body, 'directorId', 80);
-      const person = current.staff.find((p) => p.id === directorId && p.role === 'director');
+      const person = await first<{ hiredOn: string | null }>(
+        env,
+        "SELECT hired_on AS hiredOn FROM staff WHERE id=? AND role='director'",
+        directorId,
+      );
       if (!person || !Array.isArray(body.windows) || body.windows.length > 90)
         throw new DomainError('INVALID_AVAILABILITY', '디렉터와 근무 가능 시간을 확인해주세요.');
       const hiredOn = body.hiredOn === null ? null : requiredText(body, 'hiredOn', 10);
@@ -71,7 +125,11 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
         throw new DomainError('INVALID_AVAILABILITY', '겹치는 근무 구간을 합쳐주세요.');
       previous = {
         hiredOn: person.hiredOn,
-        windows: current.directorAvailability?.filter((w) => w.directorId === directorId),
+        windows: await rows(
+          env,
+          'SELECT director_id AS directorId,starts_at AS startsAt,ends_at AS endsAt FROM director_availability WHERE director_id=? ORDER BY starts_at',
+          directorId,
+        ),
       };
       next = { directorId, hiredOn, windows };
       statements.push(
@@ -91,6 +149,7 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
       break;
     }
     case 'package_items': {
+      const current = await catalog(env, { includeInactive: true });
       const packageId = requiredText(body, 'packageId', 80);
       if (!current.packages.some((pack) => pack.id === packageId) || !Array.isArray(body.items))
         throw new DomainError('INVALID_PACKAGE', '패키지 구성을 확인해주세요.');
@@ -131,7 +190,7 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
     }
     case 'operations_policy': {
       next = validateOperationsPolicy(body.value);
-      previous = current.policy;
+      previous = validateOperationsPolicy(parseJSON(snapshot, DEFAULT_OPERATIONS_POLICY));
       break;
     }
     case 'payment_instructions': {
@@ -141,7 +200,7 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
         accountNumber: requiredText(data, 'accountNumber', 100),
         accountHolder: requiredText(data, 'accountHolder', 100),
       };
-      previous = current.paymentInstructions;
+      previous = parseJSON(snapshot, null);
       break;
     }
     case 'neighborhood': {
@@ -158,9 +217,9 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
         curriculum: optionalText(data.curriculum),
         active: data.active === true,
       };
-      const places = [...current.neighborhoods.filter((place) => place.id !== value.id), value];
-      next = places;
-      previous = current.neighborhoods;
+      const places = parseJSON<OperationsSettingsDTO['neighborhoods']>(snapshot, []);
+      next = [...places.filter((place) => place.id !== value.id), value];
+      previous = places;
       statements.push(
         statement(
           env,
@@ -178,7 +237,7 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
         guides: body.guides,
       });
       next = validated.guides;
-      previous = current.preparationGuides;
+      previous = parseJSON(snapshot, []);
       break;
     }
     case 'day_off': {
@@ -237,10 +296,11 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
           ),
         );
       next = { directorId: person, date, unavailable: body.unavailable };
-      previous = current.daysOff;
+      previous = await directorDaysOff(env);
       break;
     }
     case 'package': {
+      const current = await catalog(env, { includeInactive: true });
       const data = objectValue(body.value);
       const packageId = requiredText(data, 'id', 80);
       const existing = current.packages.find((pack) => pack.id === packageId);
@@ -281,6 +341,7 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
       break;
     }
     case 'addon': {
+      const current = await catalog(env, { includeInactive: true });
       const data = objectValue(body.value);
       const addonId = requiredText(data, 'id', 80);
       if (data.active !== undefined && typeof data.active !== 'boolean')
@@ -361,16 +422,23 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
           value.active,
         ),
       );
-      previous = current.campaigns.find((campaign) => campaign.id === value.id) ?? null;
+      previous = await first(
+        env,
+        'SELECT id,name,amount,active FROM campaigns WHERE id=?',
+        value.id,
+      );
       next = value;
       break;
     }
     case 'director_skills': {
+      const current = await catalog(env, { includeInactive: true });
       const directorId = requiredText(body, 'directorId', 100);
       if (
-        !current.staff.some(
-          (person) => person.id === directorId && person.role === 'director' && person.active === 1,
-        )
+        !(await first(
+          env,
+          "SELECT 1 FROM staff WHERE id=? AND role='director' AND active=1",
+          directorId,
+        ))
       )
         throw new DomainError('INVALID_ASSIGNEE', '활성 디렉터를 선택해주세요.');
       if (
@@ -423,12 +491,20 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
         );
       }
       previous = {
-        addonIds: current.directorSkills
-          .filter((skill) => skill.directorId === directorId)
-          .map((skill) => skill.addonId),
-        packageIds: current.directorPackageSkills
-          .filter((skill) => skill.directorId === directorId)
-          .map((skill) => skill.packageId),
+        addonIds: (
+          await rows<{ id: string }>(
+            env,
+            'SELECT addon_id AS id FROM director_skills WHERE director_id=? ORDER BY addon_id',
+            directorId,
+          )
+        ).map((s) => s.id),
+        packageIds: (
+          await rows<{ id: string }>(
+            env,
+            'SELECT package_id AS id FROM director_package_skills WHERE director_id=? ORDER BY package_id',
+            directorId,
+          )
+        ).map((s) => s.id),
       };
       next = { directorId, addonIds, ...(packageIds !== undefined && { packageIds }) };
       break;
@@ -447,5 +523,5 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
     }),
   );
   await batch(env, statements);
-  return settings(env, actor);
+  return next;
 }

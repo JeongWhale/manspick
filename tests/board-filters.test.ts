@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { LocalD1, LocalStatement } from './helpers/local-d1.ts';
 import test from 'node:test';
 import { SHOOT_SELECT } from '../apps/server/src/shoots/access.ts';
+import { assignmentOptions } from '../apps/server/src/shoots/assignment.ts';
+import { assignBooking } from '../apps/server/src/shoots/booking-resources.ts';
 import { listBoardShoots, listShoots } from '../apps/server/src/shoots/queries.ts';
 import { hash } from '../apps/server/src/security/crypto.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
@@ -11,6 +13,99 @@ import {
   defaultBoardFilters,
   restoreBoardFilters,
 } from '../apps/frontend-admin-page/src/features/board/board-filters.ts';
+
+test('list search and director groups filter all scoped bookings before paging', async (t) => {
+  const { env, database } = setup();
+  t.after(() => database.close());
+  database.exec(`
+    WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<4001)
+    INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,created_at)
+    SELECT 'large-'||n,customer_id,'large-hash-'||n,'follow_up',package_id,package_snapshot,total_amount,'2030-01-01'
+    FROM seq CROSS JOIN shoots WHERE id='demo-preparation';
+    UPDATE shoots SET starts_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id='demo-preparation';
+    INSERT INTO shoot_workspace(shoot_id,profile_json) VALUES('large-1','{"bookingName":"옛 예약 이름"}')
+    ON CONFLICT(shoot_id) DO UPDATE SET profile_json=excluded.profile_json;
+  `);
+  const employee = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+  const result = await listShoots(env, employee, false, { search: '옛 예약', pageSize: 20 });
+  assert.deepEqual(
+    result.shoots.map((s) => s.id),
+    ['large-1'],
+  );
+  assert.equal(result.nextCursor, undefined);
+  const directorId = database
+    .prepare('SELECT director_id FROM shoots WHERE id=?')
+    .get('demo-preparation')!.director_id as string;
+  const director = { kind: 'staff', role: 'director', id: directorId, name: '담당자' } as const;
+  assert.equal((await listShoots(env, director, false, { search: '옛 예약' })).shoots.length, 0);
+  const page = await listShoots(env, director, false, { group: 'today', pageSize: 1 });
+  assert.equal(page.shoots.length, 1);
+  assert.ok(page.groupCounts!.today >= 1);
+  assert.ok(page.groupCounts!.week >= page.groupCounts!.today);
+});
+
+test('only operators can read a booking’s assignment choices without loading the weekly schedule', async (t) => {
+  const { env, database } = setup();
+  t.after(() => database.close());
+  const employee = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+  const options = await assignmentOptions(env, employee, 'demo-preparation');
+  assert.ok(options.candidates.length > 0);
+  assert.ok(options.operators.some((p) => p.id === employee.id));
+  assert.deepEqual(Object.keys(options).sort(), [
+    'candidates',
+    'directorId',
+    'operators',
+    'revision',
+  ]);
+  await assert.rejects(
+    assignmentOptions(env, { ...employee, role: 'director' }, 'demo-preparation'),
+    { code: 'FORBIDDEN' },
+  );
+  await assert.rejects(assignmentOptions(env, employee, 'missing'), { code: 'NOT_FOUND' });
+});
+
+test('assignment writes return the committed timeline event and refresh candidates only on request', async (t) => {
+  const { env, database } = setup();
+  t.after(() => database.close());
+  const employee = { kind: 'staff', id: 'demo-admin', name: '대표', role: 'admin' } as const;
+  const revision = (await assignmentOptions(env, employee, 'demo-preparation')).revision;
+  const body = { csId: 'demo-admin', reason: '고객 문의 담당', revision };
+  await assert.rejects(
+    assignBooking(env, { ...employee, role: 'director' }, 'demo-preparation', body),
+    { code: 'FORBIDDEN' },
+  );
+  const [changed, simultaneous] = await Promise.all([
+    assignBooking(env, employee, 'demo-preparation', body),
+    assignBooking(env, employee, 'demo-preparation', body),
+  ]);
+  assert.deepEqual(simultaneous, changed);
+  const replayed = await assignBooking(env, employee, 'demo-preparation', body);
+  assert.deepEqual(replayed, changed);
+  await assert.rejects(
+    assignBooking(env, employee, 'demo-preparation', { ...body, reason: '오래된 화면' }),
+    { code: 'ASSIGNMENT_CONFLICT' },
+  );
+  assert.deepEqual(Object.keys(changed).sort(), [
+    'directorId',
+    'directorName',
+    'event',
+    'revision',
+  ]);
+  assert.match(changed.event.reason, /고객 문의 담당/);
+  assert.equal(
+    database.prepare('SELECT reason FROM timeline WHERE id=?').get(changed.event.id)?.reason,
+    changed.event.reason,
+  );
+  const withCandidates = await assignBooking(
+    env,
+    employee,
+    'demo-preparation',
+    { ...body, revision: changed.revision, reason: '직원 교대 확인' },
+    true,
+  );
+  assert.ok(withCandidates.assignmentCandidates?.length);
+  assert.equal(withCandidates.revision, changed.revision + 1);
+});
 
 test('legacy saved filters retain existing values and default the new addon condition to all', () => {
   const legacy = restoreBoardFilters(
@@ -229,7 +324,7 @@ test('kanban stages follow payment, confirmed Seoul schedule, shoot, delivery an
   assert.equal(list.shoots.find((s) => s.id === 'demo-result')?.boardStage, null);
 });
 
-test('HTTP board requires an operator while the legacy list remains assigned to each role', async () => {
+test('HTTP list, assignment and settings routes enforce roles and return scoped data', async () => {
   const { database, env } = setup();
   try {
     const session = async (staffId: string) => {
@@ -248,10 +343,17 @@ test('HTTP board requires an operator while the legacy list remains assigned to 
         );
       return `manspick_staff=${token}`;
     };
-    const request = (path: string, cookie = '') =>
+    const request = (path: string, cookie = '', body?: object) =>
       handleRequest(
         new Request(`http://localhost:8787/api${path}`, {
-          headers: { Cookie: cookie, 'X-Manspick-Surface': 'admin' },
+          method: body ? 'POST' : 'GET',
+          headers: {
+            Cookie: cookie,
+            'X-Manspick-Surface': 'admin',
+            Origin: 'http://localhost:8787',
+            'Content-Type': 'application/json',
+          },
+          ...(body && { body: JSON.stringify(body) }),
         }),
         env,
       );
@@ -261,6 +363,38 @@ test('HTTP board requires an operator while the legacy list remains assigned to 
     assert.equal((await request('/shoots', director)).status, 200);
     const staff = await session('demo-staff');
     assert.equal((await request('/shoots/board', staff)).status, 200);
+    const assignmentPath = '/bookings/demo-payment/assignments';
+
+    async function responseData<T extends object = Record<string, unknown>>(response: Response) {
+      const result = (await response.json()) as { data: T };
+      return result.data;
+    }
+
+    const options = await request('/shoots/demo-payment/assignment-options', staff);
+    const body = {
+      csId: 'demo-staff',
+      reason: '고객 응대 배정',
+      revision: (await responseData<{ revision: number }>(options)).revision,
+    };
+    assert.equal((await request(assignmentPath, director, body)).status, 403);
+    const saved = await request(assignmentPath, staff, body);
+    assert.equal(saved.status, 200);
+    assert.deepEqual(Object.keys(await responseData(saved)).sort(), [
+      'directorId',
+      'directorName',
+      'event',
+      'revision',
+    ]);
+    assert.equal((await request('/settings/operations', staff)).status, 403);
+    const campaigns = await request('/campaigns', staff);
+    assert.deepEqual(Object.keys(await responseData(campaigns)), ['campaigns']);
+    const admin = await session('demo-admin');
+    const value = { bankName: '은행', accountNumber: '1234', accountHolder: '관리팀' };
+    const policySave = await request('/settings/operations', admin, {
+      type: 'payment_instructions',
+      value,
+    });
+    assert.deepEqual(await responseData(policySave), { paymentInstructions: value });
   } finally {
     database.close();
   }

@@ -1,7 +1,8 @@
 // 고객이 신청한 희망 일정과 디렉터가 확정한 촬영 안내, 다음 할 일을 보여줍니다.
-import type { ShootDetail } from '@manspick/contracts';
+import type { BookingOverviewDTO } from '@manspick/contracts';
 import { Button, Panel } from '@manspick/design-system/components';
 import { InfoRow } from '@manspick/design-system/patterns';
+import { ReplaceTimeOptions } from './replace-time-options';
 import { resolveJourney, type CustomerScene } from './journey';
 import { packageSummary, prepaidPlatform, shootSchedule } from './presentation';
 import layout from '../shell/customer-shell.module.css';
@@ -11,10 +12,12 @@ export function CustomerHome({
   shoot,
   onNavigate,
   onHelp,
+  onScheduleSaved,
 }: {
-  shoot: ShootDetail;
+  shoot: BookingOverviewDTO;
   onNavigate: (scene: CustomerScene) => void;
   onHelp: () => void;
+  onScheduleSaved: () => Promise<void>;
 }) {
   const { state, scene } = resolveJourney(shoot);
   const labels = {
@@ -71,6 +74,14 @@ export function CustomerHome({
                 </li>
               ))}
             </ul>
+            {options.every((option) => option.available === false) && (
+              <ReplaceTimeOptions
+                key={options.map((option) => option.id).join(',')}
+                shootId={shoot.id}
+                previousOptionIds={options.map((option) => option.id)}
+                onSaved={onScheduleSaved}
+              />
+            )}
           </>
         )}
       </Panel>

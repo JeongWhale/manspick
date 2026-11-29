@@ -47,7 +47,7 @@ export async function prepareLifecycle(
         statement(
           env,
           'INSERT INTO notes(id,shoot_id,text,author_id) VALUES(?,?,?,?)',
-          id(),
+          context.noteId ?? id(),
           shootId,
           text,
           actor.id,

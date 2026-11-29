@@ -26,6 +26,7 @@ import type {
 import { api } from '@manspick/web/client';
 import { PageHeading } from '../workspace/page-heading';
 import { useShootList } from '../workspace/use-shoot-list';
+import { ShootListControls } from '../workspace/shoot-list-controls';
 import { templateMatches } from './template-model';
 import styles from './management.module.css';
 import templateStyles from './template-conditions.module.css';
@@ -79,7 +80,7 @@ export function Templates({ role }: { role: StaffRole }) {
   const [busy, setBusy] = useState(false);
   const [add, setAdd] = useState(false);
   const [key, setKey] = useState('');
-  const [customer, setCustomer] = useState('');
+  const [customer, setCustomer] = useState<Pick<ShootDetail, 'id' | 'customerName'>>();
   const [detail, setDetail] = useState<ShootDetail>();
   const [revision, setRevision] = useState(0);
   const [customerPicker, setCustomerPicker] = useState(false);
@@ -87,7 +88,13 @@ export function Templates({ role }: { role: StaffRole }) {
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const previewList = useShootList(previewStarted ? 'template-preview' : undefined);
   const shoots = previewList.shoots ?? [];
-  const shoot = shoots.find((item) => item.id === customer) ?? shoots[0];
+  const shoot = customer ?? detail ?? shoots[0];
+  const previewChoices =
+    shoot && !shoots.some((item) => item.id === shoot.id) ? [shoot, ...shoots] : shoots;
+  function selectCustomer(id: string) {
+    setCustomer(previewChoices.find((item) => item.id === id));
+  }
+
   const previewShootId = shoot?.id;
   useEffect(() => {
     let active = true;
@@ -110,7 +117,7 @@ export function Templates({ role }: { role: StaffRole }) {
   useEffect(() => {
     if (!previewShootId) return;
     let active = true;
-    api<ShootDetail>(`/shoots/${encodeURIComponent(previewShootId)}`)
+    api<ShootDetail>(`/shoots/${encodeURIComponent(previewShootId)}?assignment=deferred`)
       .then((value) => {
         if (active) {
           setDetail(value);
@@ -366,10 +373,10 @@ export function Templates({ role }: { role: StaffRole }) {
             <SelectField
               label={`카카오채널 미리보기 · ${shoot?.customerName ?? '고객 선택'}`}
               value={shoot?.id ?? ''}
-              onValueChange={setCustomer}
+              onValueChange={selectCustomer}
               options={
-                shoots.length
-                  ? shoots.map((item) => ({ value: item.id, label: item.customerName }))
+                previewChoices.length
+                  ? previewChoices.map((item) => ({ value: item.id, label: item.customerName }))
                   : [{ value: '', label: '등록된 고객 없음' }]
               }
             />
@@ -429,6 +436,7 @@ export function Templates({ role }: { role: StaffRole }) {
         />
       </Dialog>
       <Dialog open={customerPicker} onOpenChange={setCustomerPicker} title="미리보기 고객 선택">
+        <ShootListControls list={previewList} />
         {previewList.error ? (
           <Notice tone="error">
             {previewList.error}
@@ -441,17 +449,20 @@ export function Templates({ role }: { role: StaffRole }) {
         ) : (
           <SelectField
             label="고객"
-            value={shoot?.id ?? ''}
+            value=""
             onValueChange={(value) => {
-              setCustomer(value);
+              selectCustomer(value);
               setCustomerPicker(false);
             }}
             options={
               shoots.length
-                ? shoots.map((item) => ({
-                    value: item.id,
-                    label: `${item.customerName} · ${item.packageName}`,
-                  }))
+                ? [
+                    { value: '', label: '고객 선택' },
+                    ...shoots.map((item) => ({
+                      value: item.id,
+                      label: `${item.customerName} · ${item.packageName}`,
+                    })),
+                  ]
                 : [{ value: '', label: '등록된 고객 없음' }]
             }
           />

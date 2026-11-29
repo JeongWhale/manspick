@@ -1,8 +1,8 @@
 // 현재 스킬과 일정에 맞는 담당자를 선택하고 변경 사유를 저장합니다.
 import { useEffect, useState } from 'react';
-import { Button, Notice } from '@manspick/design-system/components';
+import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { Dialog, TextArea } from '@manspick/design-system/patterns';
-import type { ScheduleDTO, ShootDetail } from '@manspick/contracts';
+import type { AssignmentOptionsDTO, ShootDetail } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import type { PerformAction } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
@@ -11,29 +11,51 @@ export function AssignmentDialog({
   shoot,
   busy,
   perform,
+  operators,
 }: {
   shoot: ShootDetail;
   busy: boolean;
   perform: PerformAction;
+  operators?: AssignmentOptionsDTO['operators'];
 }) {
   const [open, setOpen] = useState(false);
   const [director, setDirector] = useState(shoot.directorId ?? '');
   const [reason, setReason] = useState('');
   const [cs, setCs] = useState('');
-  const [operators, setOperators] = useState<{ id: string; name: string }[]>([]);
+  const [loaded, setLoaded] = useState<AssignmentOptionsDTO>();
   const [error, setError] = useState('');
+  const options = operators
+    ? {
+        candidates: shoot.assignmentCandidates,
+        operators,
+        revision: shoot.revision,
+        directorId: shoot.directorId,
+      }
+    : loaded;
   useEffect(() => {
-    if (open)
-      api<ScheduleDTO>('/schedule')
-        .then((data) => setOperators(data.operators ?? []))
-        .catch((cause) => setError(cause.message));
-  }, [open]);
+    if (!open || operators) return;
+    const controller = new AbortController();
+    api<AssignmentOptionsDTO>(`/shoots/${encodeURIComponent(shoot.id)}/assignment-options`, {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setLoaded(data);
+          setDirector(data.directorId ?? '');
+        }
+      })
+      .catch((cause: Error) => {
+        if (!controller.signal.aborted) setError(cause.message);
+      });
+    return () => controller.abort();
+  }, [open, shoot.id, operators]);
 
   async function save() {
     if (
       await perform({
         type: 'assign_staff',
-        ...(director && director !== shoot.directorId ? { directorId: director } : {}),
+        revision: options?.revision,
+        ...(director && director !== options?.directorId ? { directorId: director } : {}),
         ...(cs ? { csId: cs } : {}),
         reason,
       })
@@ -46,7 +68,14 @@ export function AssignmentDialog({
       <Button
         variant="secondary"
         disabled={busy || !shoot.capabilities.includes('assign_staff')}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setLoaded(undefined);
+          setDirector(shoot.directorId ?? '');
+          setCs('');
+          setReason('');
+          setError('');
+          setOpen(true);
+        }}
       >
         담당자 변경
       </Button>
@@ -58,7 +87,10 @@ export function AssignmentDialog({
         actions={
           <Button
             disabled={
-              !reason.trim() || busy || (!cs && (!director || director === shoot.directorId))
+              !options ||
+              !reason.trim() ||
+              busy ||
+              (!cs && (!director || director === options?.directorId))
             }
             loading={busy}
             onClick={save}
@@ -69,11 +101,12 @@ export function AssignmentDialog({
       >
         <div className={styles.stackSmall}>
           {error && <Notice tone="error">{error}</Notice>}
+          {!options && !error && <Loading />}
           <label className={styles.selectField}>
             디렉터
             <select value={director} onChange={(e) => setDirector(e.target.value)}>
               <option value="">변경하지 않음</option>
-              {shoot.assignmentCandidates.map((candidate) => (
+              {options?.candidates.map((candidate) => (
                 <option
                   key={candidate.directorId}
                   value={candidate.directorId}
@@ -95,7 +128,7 @@ export function AssignmentDialog({
             고객 응대 담당자
             <select value={cs} onChange={(e) => setCs(e.target.value)}>
               <option value="">변경하지 않음</option>
-              {operators.map((p) => (
+              {options?.operators.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>

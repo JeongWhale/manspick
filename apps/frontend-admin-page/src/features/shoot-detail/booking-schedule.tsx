@@ -20,6 +20,7 @@ export function BookingSchedule({
   const confirmed = shoot.confirmedSchedule;
   const [optionId, setOptionId] = useState('');
   const [location, setLocation] = useState('');
+  const canSelect = options.some((option) => option.id === optionId && option.available !== false);
   const [editingOptionId, setEditingOptionId] = useState<string>();
   const editable = perform && shoot.capabilities.includes('confirm_schedule') && options.length > 0;
   const selected = options.find((option) => option.id === confirmed?.optionId);
@@ -43,10 +44,18 @@ export function BookingSchedule({
       {options.length > 0 && (
         <>
           <h3>고객 희망 일정</h3>
+          {!confirmed && !shoot.survey?.submittedAt && !editable && (
+            <p>고객이 설문을 제출하면 담당 디렉터가 일정을 확정할 수 있습니다.</p>
+          )}
           <ul>
             {options.map((option) => (
               <li key={option.id}>
                 {option.date} {option.time}
+                {option.id === confirmed?.optionId
+                  ? ' · 확정'
+                  : option.available === false
+                    ? ' · 현재 선택 불가'
+                    : ''}
               </li>
             ))}
           </ul>
@@ -72,7 +81,7 @@ export function BookingSchedule({
             event.preventDefault();
             if (
               !busy &&
-              optionId &&
+              canSelect &&
               location.trim() &&
               (await perform({
                 type: 'confirm_schedule',
@@ -93,10 +102,14 @@ export function BookingSchedule({
               { value: '', label: '희망 일정을 선택하세요' },
               ...options.map((option) => ({
                 value: option.id,
-                label: `${option.date} ${option.time}`,
+                label: `${option.date} ${option.time}${option.available === false ? ' · 현재 선택 불가' : ''}`,
+                disabled: option.available === false,
               })),
             ]}
           />
+          {options.every((option) => option.available === false) && (
+            <p>현재 확정할 수 있는 희망 일정이 없습니다. 고객과 일정을 다시 조율해주세요.</p>
+          )}
           <TextField
             label="확정 촬영 장소"
             value={location}
@@ -108,7 +121,7 @@ export function BookingSchedule({
             type="submit"
             loading={busy}
             disabled={
-              !optionId ||
+              !canSelect ||
               !location.trim() ||
               (confirmed != null &&
                 optionId === confirmed.optionId &&
