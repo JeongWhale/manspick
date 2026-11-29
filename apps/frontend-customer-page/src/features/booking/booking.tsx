@@ -319,7 +319,7 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
               <Icon name="solar/check-circle-bold" size={36} />
             </span>
             <h1 id="receipt-title">예약이 접수되었어요.</h1>
-            <p>내 촬영 페이지로 이동하려면 로그인해주세요.</p>
+            <p>내 페이지에 접속하여 정보를 마저 입력해주세요.</p>
           </header>
           <div className={styles.receiptActions}>
             <Link className={styles.primaryLink} href="/user/login">

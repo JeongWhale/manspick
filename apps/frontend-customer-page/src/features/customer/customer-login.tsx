@@ -129,7 +129,7 @@ export function CustomerLogin({ demoEnabled }: { demoEnabled: boolean }) {
         title={provider ? `${providers[provider]} 로그인 안내` : '로그인 안내'}
         description={
           demoEnabled
-            ? '아직 소셜 로그인이 연동되지 않았어요. 테스트할 계정의 전화번호 뒤 4자리를 눌러주세요.'
+            ? '아직 소셜 로그인이 연동되지 않았어요. 테스트할 계정의 전화번호 뒤 4자리를 눌러주세요. 다른 분과 함께 쓰는 계정이니 예시 정보만 입력해주세요.'
             : '아직 소셜 로그인이 연동되지 않았어요. 테스트 계정은 테스트 환경에서 이용할 수 있어요.'
         }
       >

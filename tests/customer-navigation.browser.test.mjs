@@ -676,6 +676,9 @@ test(
             await page.getByRole('heading', { name: '예약이 접수되었어요.' }).waitFor();
             assert.equal(await page.evaluate(() => history.state.manspickReceipt), true);
             await page.reload();
+            await page
+              .getByText('내 페이지에 접속하여 정보를 마저 입력해주세요.', { exact: true })
+              .waitFor();
             const continueLink = page.getByRole('link', { name: '고객 로그인' });
             assert.equal(await continueLink.getAttribute('href'), '/user/login');
             await page.screenshot({
