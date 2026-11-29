@@ -4,6 +4,7 @@ export interface Env {
   DB: D1Database;
   BUCKET: R2Bucket;
   LOCAL_DEMO?: string;
+  BOOKING_TEST_CHECKOUT?: string;
   EMAIL?: {
     send(message: { to: string; from: string; subject: string; text: string }): Promise<unknown>;
   };
@@ -55,14 +56,21 @@ export function isAdminTestRequest(request: Request, env: Env) {
   );
 }
 
-export function isCustomerTestRequest(request: Request, env: Env) {
+function isSecureCustomerRequest(request: Request) {
   return (
-    env.CUSTOMER_TEST === true &&
     request.headers.get('X-Manspick-Surface') === 'user' &&
     new URL(request.url).protocol === 'https:'
   );
 }
 
+export function isCustomerTestRequest(request: Request, env: Env) {
+  return env.CUSTOMER_TEST === true && isSecureCustomerRequest(request);
+}
+
 export function testCheckoutEnabled(request: Request, env: Env) {
-  return localDemo(request, env) || isCustomerTestRequest(request, env);
+  return (
+    localDemo(request, env) ||
+    ((env.CUSTOMER_TEST === true || env.BOOKING_TEST_CHECKOUT === 'true') &&
+      isSecureCustomerRequest(request))
+  );
 }

@@ -35,6 +35,8 @@ const landingOrigin =
   process.env.NEXT_PUBLIC_LANDING_APP_ORIGIN?.trim().replace(/\/+$/, '') ||
   (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : '');
 
+const bookingStepLabels = ['촬영 옵션 선택', '기본정보 입력', '촬영 일정 선택'] as const;
+
 const addonIcons: Record<string, IconName> = {
   hair: 'solar/magic-stick-3-bold',
   rental: 'solar/hanger-bold',
@@ -310,7 +312,8 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
           window.location.assign(root === '/order' ? '/' : landingOrigin || '/');
         else back(bookingPath(root, step - 1));
       }}
-      step={complete ? undefined : 1}
+      step={complete ? undefined : step}
+      stepLabels={bookingStepLabels}
     >
       {complete ? (
         <Panel className={styles.receipt} aria-labelledby="receipt-title">
@@ -333,7 +336,6 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
       ) : (
         <>
           <header className={layout.stack}>
-            <p className={layout.overline}>STEP {step === 3 ? 2 : 1}</p>
             <h1>
               {step === 1
                 ? '촬영 옵션을 골라주세요'
@@ -553,7 +555,7 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                   {channel === 'pg' && (
                     <p>
                       {catalog.testCheckoutEnabled
-                        ? '희망 일정을 고른 뒤 테스트 결제창에서 승인하면 예약이 완료돼요.'
+                        ? '희망 일정을 고른 뒤 테스트 결제를 승인하면 실제 청구 없이 예약이 완료돼요.'
                         : '직접결제는 결제사 연동을 준비하고 있어요.'}
                     </p>
                   )}

@@ -407,7 +407,7 @@ test(
             assert.equal(brand?.x, shellLeft + (width <= 360 ? 16 : 24));
             if (width === 390) {
               const track = await page
-                .getByRole('progressbar', { name: '예약 및 결제' })
+                .getByRole('progressbar', { name: '촬영 옵션 선택' })
                 .boundingBox();
               assert.deepEqual(track, { x: 24, y: 96, width: 342, height: 4 });
               const helpRowHeight = await page
@@ -447,11 +447,20 @@ test(
       );
 
       await scenario(
-        'booking consent labels and previous/next routes retain entered details',
+        'booking progress follows previous/next routes and retains entered details',
         async (page) => {
+          const { expect } = await import('playwright/test');
+          async function expectProgress(title, current) {
+            const progress = page.getByRole('progressbar', { name: title, exact: true });
+            await expect(progress).toHaveAttribute('aria-valuenow', String(current));
+            await expect(progress).toHaveAttribute('aria-valuemax', '3');
+            await expect(page.getByText(`${current} / 3`, { exact: true })).toBeVisible();
+          }
           await page.goto(`${appUrl}/start`);
+          await expectProgress('촬영 옵션 선택', 1);
           await page.getByRole('button', { name: '다음: 기본정보 입력' }).click();
           await expectPath(page, '/start/details');
+          await expectProgress('기본정보 입력', 2);
           const direct = page.getByRole('radio', { name: '맨즈픽 직접결제', exact: true });
           assert.equal(await direct.isChecked(), true);
           await page.getByText('숨고', { exact: true }).click();
@@ -539,8 +548,10 @@ test(
           await fillBookingDetails(page);
           await page.getByRole('button', { name: '다음: 촬영 날짜 고르기' }).click();
           await expectPath(page, '/start/schedule');
+          await expectProgress('촬영 일정 선택', 3);
           await page.goBack();
           await expectPath(page, '/start/details');
+          await expectProgress('기본정보 입력', 2);
           assert.equal(
             await page.getByRole('textbox', { name: '이름', exact: true }).inputValue(),
             '예약 테스트',
@@ -551,6 +562,7 @@ test(
           );
           await page.goForward();
           await expectPath(page, '/start/schedule');
+          await expectProgress('촬영 일정 선택', 3);
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
           await expectPath(page, '/start/details');
           assert.equal(

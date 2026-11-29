@@ -1,4 +1,4 @@
-// 고객 원본의 상단바·다섯 단계 표시·하단 행동 영역을 배치합니다.
+// 고객 화면의 상단바·현재 단계 표시·하단 행동 영역을 배치합니다.
 'use client';
 
 import type { ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { customerLogo } from '@manspick/design-system/assets';
 import { AppBar, Button, StepHeader } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { StickyActionBar } from '@manspick/design-system/patterns';
-import { customerStages, type CustomerStage } from '../customer/journey';
+import { customerStages } from '../customer/journey';
 import styles from './customer-shell.module.css';
 
 export const kakaoChannelUrl = 'https://pf.kakao.com/_kNxoMn';
@@ -21,6 +21,7 @@ export function CustomerShell({
   onBack,
   backLabel = '뒤로가기',
   step,
+  stepLabels = customerStages,
   footer,
   onHome,
 }: {
@@ -30,7 +31,8 @@ export function CustomerShell({
   accountAction?: ReactNode;
   onBack?: () => void;
   backLabel?: string;
-  step?: CustomerStage;
+  step?: number;
+  stepLabels?: readonly string[];
   footer?: ReactNode;
   onHome?: () => void;
 }) {
@@ -80,12 +82,12 @@ export function CustomerShell({
           )
         }
       />
-      {step && (
+      {step !== undefined && stepLabels[step - 1] && (
         <StepHeader
           className={styles.stepHeader}
-          title={customerStages[step - 1]!}
+          title={stepLabels[step - 1]!}
           current={step}
-          total={customerStages.length}
+          total={stepLabels.length}
         />
       )}
       <main id="main" className={styles.main}>

@@ -17,6 +17,8 @@
   "vars": {
     "STAFF_APP_ORIGIN": "https://admin.example.com",
     "CUSTOMER_APP_ORIGIN": "https://customer.example.com",
+    // PG 연동 전, 고객 주문에서 실제 청구 없이 테스트 결제를 승인합니다.
+    "BOOKING_TEST_CHECKOUT": "true",
     "STAFF_EMAIL_DOMAIN": "example.com",
     "STAFF_EMAIL_FROM": "login@example.com",
     // 직원 알림 운영 시작 시각을 UTC로 지정합니다. 이 시각 이후의 새 알림만 발송합니다.
