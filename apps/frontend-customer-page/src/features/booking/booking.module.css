@@ -395,9 +395,10 @@ section:has(> .addonList) + div {
     align-items: center;
     height: 52px;
     pointer-events: none;
+    font-variant-numeric: tabular-nums;
     font-weight: var(--mp-type-caption-weight);
   }
-  .amountEntry:not(:focus-within) input.amountField {
+  .amountEntry:not(:focus-within):has(.formattedAmount) input.amountField {
     color: transparent;
   }
 }
@@ -416,6 +417,8 @@ div:has(> input.amountField) > label {
   min-height: 52px;
   padding-block: 12px;
   padding-left: 112px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--mp-type-caption-weight);
   text-align: right;
   background: var(--mp-color-bg-elevated);
 }

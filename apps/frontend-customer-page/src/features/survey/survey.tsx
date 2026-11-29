@@ -221,14 +221,26 @@ export function Survey({
     }
   }
 
-  function text(key: string, label: string, type = 'text', required = false) {
+  function text(
+    key: string,
+    label: string,
+    required: boolean,
+    inputMode: 'text' | 'numeric' | 'decimal' = 'text',
+  ) {
     return (
       <TextField
         key={key}
         label={label}
-        type={type}
+        inputMode={inputMode}
         value={value(key)}
-        onValueChange={(next) => put(key, next)}
+        onValueChange={(next) => {
+          if (inputMode === 'numeric' && !/^\d*$/.test(next)) return;
+          if (inputMode === 'decimal') {
+            next = next.replace(',', '.').replace(/^\./, '0.');
+            if (next && !/^\d+(?:\.\d*)?$/.test(next)) return;
+          }
+          put(key, next);
+        }}
         required={required}
       />
     );
@@ -283,7 +295,7 @@ export function Survey({
                 ),
               }))}
             />
-            {text('age', '나이', 'number', true)}
+            {text('age', '나이', true, 'numeric')}
             <TextField
               className={styles.optionalField}
               label="직업"
@@ -374,8 +386,8 @@ export function Survey({
                 </span>
               </h2>
               <div className={layout.gridTwo}>
-                {text('height', '키 (cm)', 'number', wardrobe)}
-                {text('weight', '몸무게 (kg)', 'number', wardrobe)}
+                {text('height', '키 (cm)', wardrobe, 'decimal')}
+                {text('weight', '몸무게 (kg)', wardrobe, 'decimal')}
               </div>
             </section>
             <section className={layout.stack}>
@@ -386,9 +398,9 @@ export function Survey({
                 </span>
               </h2>
               <div className={styles.sizes}>
-                {text('topSize', '상의', 'text', wardrobe)}
-                {text('bottomSize', '하의', 'text', wardrobe)}
-                {text('shoeSize', '신발', 'number', wardrobe)}
+                {text('topSize', '상의', wardrobe)}
+                {text('bottomSize', '하의', wardrobe)}
+                {text('shoeSize', '신발', wardrobe, 'decimal')}
               </div>
             </section>
             <TextArea

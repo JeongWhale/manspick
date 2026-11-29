@@ -463,6 +463,62 @@ test(
       );
 
       await scenario(
+        'external payment amount supports direct entry, clearing and formatted paste',
+        async (page) => {
+          await page.goto(`${appUrl}/start`);
+          await page.getByRole('button', { name: '다음: 기본정보 입력' }).click();
+          await page.getByText('크몽', { exact: true }).click();
+          await fillBookingDetails(page);
+          await page.getByRole('textbox', { name: '결제한 플랫폼 닉네임' }).fill('플랫폼고객');
+          const next = page.getByRole('button', { name: '다음: 촬영 날짜 고르기' });
+          const amount = page.getByRole('textbox', { name: '결제 금액 (원)' });
+          assert.equal(await amount.inputValue(), '190000');
+          assert.equal(await amount.getAttribute('inputmode'), 'numeric');
+          for (const width of [390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await amount.scrollIntoViewIfNeeded();
+            assert.equal(
+              await amount.evaluate((input) => input.scrollWidth <= input.clientWidth),
+              true,
+            );
+            await page.screenshot({ path: `${screenshots}/booking-amount-${width}.png` });
+          }
+          await amount.fill('');
+          await next.click();
+          await expectPath(page, '/start/details');
+          assert.equal(await amount.inputValue(), '');
+          for (const invalid of ['100000001', '-1', '1.5', '2e4']) {
+            await amount.fill(invalid);
+            await next.click();
+            await expectPath(page, '/start/details');
+            assert.equal(await amount.getAttribute('aria-invalid'), 'true');
+          }
+          await amount.fill('0');
+          await amount.press('Tab');
+          assert.equal(await amount.inputValue(), '0');
+          assert.equal(await amount.getAttribute('aria-invalid'), null);
+          await amount.fill('100000000');
+          await amount.press('Tab');
+          assert.equal(await page.getByText('100,000,000', { exact: true }).isVisible(), true);
+          await amount.fill('175,000');
+          await amount.press('ArrowUp');
+          assert.equal(await amount.inputValue(), '175000');
+          await amount.press('ArrowDown');
+          await amount.press('Tab');
+          assert.equal(await page.getByText('175,000', { exact: true }).isVisible(), true);
+          await next.click();
+          await expectPath(page, '/start/schedule');
+          await page.getByRole('button', { name: /2099년 12월 20일 예약 가능/ }).click();
+          await page.getByRole('button', { name: '13:00', exact: true }).click();
+          const booking = page.waitForRequest(
+            (req) => req.url().endsWith('/api/bookings') && req.method() === 'POST',
+          );
+          await page.getByRole('button', { name: '예약 신청 완료하기' }).click();
+          assert.equal((await booking).postDataJSON().paymentAmount, 175000);
+        },
+      );
+
+      await scenario(
         'external payment requires the platform nickname and never requests another transfer',
         async (page, requests) => {
           requests.bookingResult = {
@@ -703,7 +759,11 @@ test(
           await page.getByRole('textbox', { name: '직업' }).fill('입력 유지 테스트');
           await page.getByRole('button', { name: '다음', exact: true }).click();
           await expectPath(page, '/s/demo-token/survey/2');
-          await page.getByRole('spinbutton', { name: '키 (cm)' }).fill('181');
+          const height = page.getByRole('textbox', { name: '키 (cm)' });
+          assert.equal(await height.getAttribute('inputmode'), 'decimal');
+          await height.fill('181.5');
+          await height.press('ArrowUp');
+          assert.equal(await height.inputValue(), '181.5');
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
           await expectPath(page, '/s/demo-token/survey/1');
           assert.equal(
@@ -712,7 +772,7 @@ test(
           );
           await page.goForward();
           await expectPath(page, '/s/demo-token/survey/2');
-          assert.equal(await page.getByRole('spinbutton', { name: '키 (cm)' }).inputValue(), '181');
+          assert.equal(await height.inputValue(), '181.5');
           await page.getByRole('button', { name: '다음', exact: true }).click();
           await expectPath(page, '/s/demo-token/survey/3');
           await page.getByRole('button', { name: '다음', exact: true }).click();

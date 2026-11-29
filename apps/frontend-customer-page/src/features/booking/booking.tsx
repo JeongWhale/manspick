@@ -63,7 +63,7 @@ export function Booking() {
   const [phone, setPhone] = useState('');
   const [nickname, setNickname] = useState('');
   const [platformNickname, setPlatformNickname] = useState('');
-  const [reportedAmount, setReportedAmount] = useState('');
+  const [reportedAmount, setReportedAmount] = useState<string>();
   const [channel, setChannel] = useState('pg');
   const [privacy, setPrivacy] = useState(false);
   const [notifications, setNotifications] = useState(false);
@@ -78,12 +78,20 @@ export function Booking() {
   const [result, setResult] = useState<BookingResultDTO>();
   const bookingToken = result?.bookingAccess?.token ?? result?.localAccess?.token;
   const completed = result?.bookingStatus === 'complete';
+  const pkg = catalog?.packages.find((entry) => entry.id === packageId);
+  const total =
+    (pkg?.price ?? 0) +
+    (catalog?.addons.reduce((sum, addon) => sum + addon.price * (extras[addon.id] ?? 0), 0) ?? 0);
+  const amountText = reportedAmount ?? String(total);
+  const paymentAmount = Number(amountText);
+  const amountValid = /^\d+$/.test(amountText) && paymentAmount <= 100_000_000;
   const detailsReady = Boolean(
     name.trim() &&
     phone.replace(/\D/g, '').length >= 10 &&
     privacy &&
     notifications &&
-    (!prepaidPlatform(channel) || platformNickname.trim()),
+    (!prepaidPlatform(channel) || platformNickname.trim()) &&
+    (channel === 'pg' || amountValid),
   );
 
   useEffect(() => {
@@ -142,10 +150,6 @@ export function Booking() {
     };
   }, [packageId, calendarOptions]);
 
-  const pkg = catalog?.packages.find((entry) => entry.id === packageId);
-  const total =
-    (pkg?.price ?? 0) +
-    (catalog?.addons.reduce((sum, addon) => sum + addon.price * (extras[addon.id] ?? 0), 0) ?? 0);
   const summary = [
     packageName(packageId, pkg?.name),
     ...(catalog?.addons
@@ -258,7 +262,7 @@ export function Booking() {
           platformNickname: prepaidPlatform(channel) ? platformNickname.trim() : undefined,
           paymentChannel: channel,
           ...(channel === 'pg' && { testCheckoutApproved: true, testCheckoutAmountKrw: total }),
-          paymentAmount: channel === 'pg' ? total : Number(reportedAmount || total),
+          paymentAmount: channel === 'pg' ? total : paymentAmount,
           kakaoNickname: nickname,
           privacyConsent: privacy,
           serviceNotificationConsent: notifications,
@@ -519,6 +523,12 @@ export function Booking() {
                   className={`${layout.stack} ${styles.detailsForm}`}
                   onSubmit={(event) => {
                     event.preventDefault();
+                    if (channel !== 'pg' && !amountValid) {
+                      event.currentTarget
+                        .querySelector<HTMLInputElement>('[name="paymentAmount"]')
+                        ?.focus();
+                      return;
+                    }
                     next();
                   }}
                 >
@@ -565,16 +575,27 @@ export function Booking() {
                       <TextField
                         className={styles.amountField}
                         label="결제 금액 (원)"
-                        value={reportedAmount || String(total)}
-                        onValueChange={setReportedAmount}
-                        type="number"
-                        min={0}
-                        max={100000000}
+                        name="paymentAmount"
+                        inputMode="numeric"
+                        required
+                        value={amountText}
+                        onValueChange={(value) =>
+                          setReportedAmount(
+                            /^\d{1,3}(,\d{3})+$/.test(value) ? value.replaceAll(',', '') : value,
+                          )
+                        }
+                        error={
+                          amountText && !amountValid
+                            ? '0원에서 1억 원 사이의 금액을 원 단위로 입력해주세요.'
+                            : undefined
+                        }
                         hint="외부 플랫폼에서 이미 결제한 금액을 입력해주세요. 맨즈픽에서 추가 결제 없이 예약을 신청해요."
                       />
-                      <span className={styles.formattedAmount} aria-hidden="true">
-                        {Number(reportedAmount || total).toLocaleString('ko-KR')}
-                      </span>
+                      {amountValid && (
+                        <span className={styles.formattedAmount} aria-hidden="true">
+                          {paymentAmount.toLocaleString('ko-KR')}
+                        </span>
+                      )}
                     </div>
                   )}
                   <TextField
