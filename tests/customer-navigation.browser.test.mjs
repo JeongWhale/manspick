@@ -492,8 +492,40 @@ test(
           );
           await page.keyboard.press('Tab');
           assert.equal(await guide.evaluate((link) => link === document.activeElement), true);
-          for (const width of [390, 1440]) {
+          const consents = page.locator('section').filter({ has: guide }).last();
+          await page.getByRole('textbox', { name: '이름', exact: true }).focus();
+          await page.mouse.move(0, 0);
+          await page.evaluate(() => document.fonts.ready);
+          for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
+            const centers = await consents.getByRole('checkbox').evaluateAll((inputs) =>
+              inputs.map((input) => {
+                const box = input.getBoundingClientRect();
+                return box.top + box.height / 2;
+              }),
+            );
+            assert.equal(centers.length, 3);
+            const firstGap = centers[1] - centers[0];
+            const secondGap = centers[2] - centers[1];
+            assert.ok(
+              Math.abs(firstGap - secondGap) <= 1,
+              `Expected evenly spaced checkboxes at ${width}px; got ${firstGap}px and ${secondGap}px`,
+            );
+            const labelEnd = await privacy.evaluate((input) => {
+              const range = document.createRange();
+              range.selectNodeContents(input.labels[0].lastElementChild);
+              return range.getBoundingClientRect().toJSON();
+            });
+            const linkBox = await guide.boundingBox();
+            assert.ok(linkBox);
+            const linkGap = linkBox.x - labelEnd.right;
+            assert.ok(
+              linkGap >= 4 &&
+                linkGap <= 12 &&
+                linkBox.y < labelEnd.bottom &&
+                labelEnd.top < linkBox.y + linkBox.height,
+              `Expected the guide next to the privacy label at ${width}px; gap was ${linkGap}px`,
+            );
             await page.screenshot({
               path: `${screenshots}/booking-details-${width}.png`,
               fullPage: true,
