@@ -17,7 +17,7 @@ test('pending payment stays before survey and opens the deposit scene', () => {
   );
   assert.equal(journey.state, 'payment');
   assert.equal(journey.scene, 'payment');
-  assert.equal(journey.stage, 2);
+  assert.equal(journey.stage, 1);
 });
 
 test('unsubmitted survey and submitted preparation use separate customer tasks', () => {
@@ -32,7 +32,7 @@ test('unsubmitted survey and submitted preparation use separate customer tasks',
   );
   assert.equal(submitted.state, 'preparation');
   assert.equal(submitted.scene, 'preparation');
-  assert.equal(submitted.stage, 4);
+  assert.equal(submitted.stage, 3);
 });
 
 test('sharing a plan early never completes an unsubmitted customer survey', () => {
@@ -40,7 +40,7 @@ test('sharing a plan early never completes an unsubmitted customer survey', () =
     const journey = resolveJourney({ ...base, status }, now);
     assert.equal(journey.state, 'survey');
     assert.equal(journey.scene, 'survey');
-    assert.equal(journey.stage, 3);
+    assert.equal(journey.stage, 2);
   }
   assert.equal(
     resolveJourney({ ...base, status: 'preparing', startsAt: now.toISOString() }, now).state,
@@ -50,7 +50,11 @@ test('sharing a plan early never completes an unsubmitted customer survey', () =
     resolveJourney({ ...base, status: 'preparing', paymentState: 'pending' }, now).state,
     'payment',
   );
-  assert.equal(resolveJourney({ ...base, status: 'arrived' }, now).state, 'shoot-day');
+  assert.deepEqual(resolveJourney({ ...base, status: 'arrived' }, now), {
+    state: 'shoot-day',
+    stage: 4,
+    scene: 'shoot-day',
+  });
 });
 
 test('shoot-day home begins at Seoul midnight and does not replace completed shooting', () => {
@@ -64,19 +68,24 @@ test('shoot-day home begins at Seoul midnight and does not replace completed sho
   assert.equal(resolveJourney(shoot, new Date('2026-11-05T15:00:00Z')).state, 'shoot-day');
   assert.equal(resolveJourney({ ...shoot, startsAt: null }, now).state, 'preparation');
   assert.equal(resolveJourney({ ...shoot, startsAt: 'invalid' }, now).state, 'preparation');
-  assert.equal(resolveJourney({ ...shoot, status: 'shoot_complete' }, now).state, 'complete');
+  assert.deepEqual(resolveJourney({ ...shoot, status: 'shoot_complete' }, now), {
+    state: 'results',
+    stage: 5,
+    scene: null,
+  });
 });
 
-test('delivery and review states display the completed shooting without post-delivery actions', () => {
-  for (const status of [
-    'shoot_complete',
-    'delivered',
-    'review_pending',
-    'originals_delivered',
-    'follow_up',
-  ] as const) {
+test('post-shoot statuses show the results step and explicit delivery completes it', () => {
+  for (const status of ['review_pending', 'originals_pending', 'follow_up'] as const) {
     const journey = resolveJourney({ ...base, status }, now);
-    assert.deepEqual(journey, { state: 'complete', stage: 5, scene: 'shoot-day' });
+    assert.deepEqual(journey, { state: 'results', stage: 5, scene: null });
+  }
+  for (const status of ['delivered', 'originals_delivered'] as const) {
+    assert.deepEqual(resolveJourney({ ...base, status }, now), {
+      state: 'complete',
+      stage: 5,
+      scene: null,
+    });
   }
 });
 

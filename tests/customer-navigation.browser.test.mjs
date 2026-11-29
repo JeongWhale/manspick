@@ -138,6 +138,7 @@ async function mockApi(page) {
       }
       shoot.id = last4 === '1001' ? 'demo-page-survey' : 'demo-page-prep';
       shoot.customerName = last4 === '1001' ? '정test' : '강test';
+      shoot.survey.submittedAt = last4 === '1002' ? '2026-11-16T03:00:00Z' : null;
       requests.demoSession = { shootId: shoot.id, actor: { kind: 'customer', shootId: shoot.id } };
       data = requests.demoSession;
     } else if (path === '/api/session') {
@@ -370,6 +371,12 @@ test(
             await expectPath(page, '/user/home');
             const heading = page.getByRole('heading', { name: name + '님의 촬영' });
             await expect(heading).toBeVisible();
+            const activeStage = page
+              .getByRole('list', { name: '진행 단계' })
+              .locator('[aria-current="step"]');
+            await expect(activeStage).toContainText(
+              digits === '1001' ? '내 정보 입력' : '촬영 준비',
+            );
             await page.reload();
             await expect(heading).toBeVisible();
             await page.getByRole('button', { name: '안전하게 로그아웃' }).click();
@@ -400,7 +407,7 @@ test(
             assert.equal(brand?.x, shellLeft + (width <= 360 ? 16 : 24));
             if (width === 390) {
               const track = await page
-                .getByRole('progressbar', { name: '촬영 옵션 선택' })
+                .getByRole('progressbar', { name: '예약 및 결제' })
                 .boundingBox();
               assert.deepEqual(track, { x: 24, y: 96, width: 342, height: 4 });
               const helpRowHeight = await page
@@ -830,10 +837,7 @@ test(
         async (page) => {
           await page.goto(`${appUrl}/s/demo-token`);
           await signIn(page);
-          await page
-            .getByRole('navigation', { name: '나의 촬영 여정' })
-            .getByRole('button', { name: /설문 작성/ })
-            .click();
+          await page.getByRole('button', { name: /내 정보 (이어서 )?작성하기/ }).click();
           await expectPath(page, '/user/demo-token/survey/1');
           await page.getByRole('textbox', { name: '직업' }).fill('입력 유지 테스트');
           await page.getByRole('button', { name: '다음', exact: true }).click();
@@ -888,10 +892,7 @@ test(
           requests.shoot.survey.pageDone = [1, 2];
           await page.goto(`${appUrl}/s/demo-token`);
           await signIn(page);
-          await page
-            .getByRole('navigation', { name: '나의 촬영 여정' })
-            .getByRole('button', { name: /설문 작성/ })
-            .click();
+          await page.getByRole('button', { name: /내 정보 (이어서 )?작성하기/ }).click();
           await expectPath(page, '/user/demo-token/survey/3');
           await page.getByRole('button', { name: '이전', exact: true }).click();
           await expectPath(page, '/user/demo-token/survey/2');
@@ -904,9 +905,7 @@ test(
         async (page) => {
           await page.goto(`${appUrl}/s/demo-token`);
           await signIn(page);
-          const survey = page
-            .getByRole('navigation', { name: '나의 촬영 여정' })
-            .getByRole('button', { name: /설문 작성/ });
+          const survey = page.getByRole('button', { name: /내 정보 (이어서 )?작성하기/ });
           await survey.click();
           await expectPath(page, '/user/demo-token/survey/1');
           await page.getByRole('textbox', { name: '직업' }).fill('아직 자동 저장 전인 입력');
@@ -926,10 +925,7 @@ test(
         async (page, requests) => {
           await page.goto(`${appUrl}/s/demo-token`);
           await signIn(page);
-          await page
-            .getByRole('navigation', { name: '나의 촬영 여정' })
-            .getByRole('button', { name: /설문 작성/ })
-            .click();
+          await page.getByRole('button', { name: /내 정보 (이어서 )?작성하기/ }).click();
           await expectPath(page, '/user/demo-token/survey/1');
           let releaseSave;
           requests.pendingSave = new Promise((resolve) => {
@@ -1124,7 +1120,7 @@ test(
           );
           await page.evaluate(() => window.dispatchEvent(new Event('focus')));
           await refreshed;
-          await page.getByRole('button', { name: '설문 작성하기', exact: true }).click();
+          await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).click();
           await expectPath(page, '/user/demo-token/survey/1');
           assert.equal(
             await page.getByRole('textbox', { name: '직업' }).inputValue(),
@@ -1197,7 +1193,7 @@ test(
         async (page, requests) => {
           await page.goto(appUrl + '/s/demo-token');
           await signIn(page);
-          await page.getByRole('button', { name: '설문 작성하기', exact: true }).click();
+          await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).click();
           const saved = page.waitForResponse(
             (response) =>
               response.url().endsWith('/survey') && response.request().method() === 'PUT',
@@ -1268,18 +1264,29 @@ test(
           await page
             .getByRole('button', { name: '희망 일정 다시 선택' })
             .waitFor({ state: 'detached' });
-          await page.getByText('2099-12-21 13:00', { exact: true }).waitFor();
+          await page.locator('time[datetime="2099-12-21T13:00+09:00"]').waitFor();
           assert.equal(changes, 1);
         },
       );
 
-      for (const state of ['partial-survey', 'prepared', 'confirmed', 'legacy-complete']) {
+      for (const state of [
+        'partial-survey',
+        'prepared',
+        'confirmed',
+        'awaiting-results',
+        'delivered',
+      ]) {
         await scenario(`home shows the booking state: ${state}`, async (page, { shoot }) => {
           shoot.startsAt = null;
           shoot.timeOptions = [
+            { id: 'morning', date: '2099-12-20', time: '11:00' },
             { id: 'one', date: '2099-12-20', time: '13:00' },
+            { id: 'later', date: '2099-12-20', time: '15:00' },
             { id: 'two', date: '2099-12-21', time: '11:00' },
+            { id: 'afternoon', date: '2099-12-21', time: '13:00' },
+            { id: 'last', date: '2099-12-21', time: '15:00' },
           ];
+          shoot.addons = [{ id: 'hair', name: '헤어&메이크업', quantity: 1, unitPrice: 30000 }];
           if (state === 'partial-survey') shoot.survey.pageDone = [1, 2];
           else shoot.survey.submittedAt = '2026-11-16T03:00:00Z';
           if (state === 'confirmed')
@@ -1288,30 +1295,93 @@ test(
               location: '성수역 1번 출구',
               confirmedAt: '2099-12-01T10:00:00Z',
             };
-          if (state === 'legacy-complete')
-            Object.assign(shoot, { status: 'review_pending', stage: 7 });
+          if (state === 'prepared') {
+            shoot.directorName = null;
+            shoot.preparation.location.meetingPlace = '';
+          }
+          if (state === 'awaiting-results') shoot.status = 'shoot_complete';
+          if (state === 'delivered') shoot.status = 'originals_delivered';
           await page.goto(`${appUrl}/s/demo-token`);
           await signIn(page);
-          if (state === 'confirmed')
-            await page.getByText('성수역 1번 출구', { exact: true }).waitFor();
-          else await page.getByText('제출한 희망 일정', { exact: true }).waitFor();
-          await page.getByText('2099-12-21 11:00', { exact: true }).waitFor();
+          const schedule = page
+            .getByRole('heading', { name: '촬영 일정', exact: true })
+            .locator('..');
+          await schedule.getByText('하이브리드 + 헤어&메이크업', { exact: true }).waitFor();
+          await schedule
+            .getByText(state === 'prepared' ? '담당 디렉터 배정 중' : '담당 디렉터 테스트 디렉터', {
+              exact: true,
+            })
+            .waitFor();
+          if (state === 'confirmed') {
+            await schedule.getByText('성수역 1번 출구', { exact: true }).waitFor();
+            await schedule.getByText(/11:00 – 13:00/).waitFor();
+            assert.equal(await schedule.getByText('제출한 희망 일정').count(), 0);
+          } else await schedule.getByText('제출한 희망 일정', { exact: true }).waitFor();
+          if (state === 'prepared') await schedule.getByText(/촬영 장소는 정해지면/).waitFor();
+          await page.locator('time[datetime="2099-12-21T11:00+09:00"]').waitFor();
+          const steps = page.getByRole('list', { name: '진행 단계' });
+          assert.equal(
+            await page.getByRole('heading', { name: '다음 할 일', exact: true }).count(),
+            0,
+          );
+          const names = ['예약 및 결제', '내 정보 입력', '촬영 준비', '촬영', '결과물 수령'];
+          assert.deepEqual(await steps.locator('strong').allTextContents(), names);
+          const current = steps.locator('[aria-current="step"]');
+          if (state === 'delivered') assert.equal(await current.count(), 0);
+          else
+            assert.equal(
+              await current.locator('strong').textContent(),
+              state === 'partial-survey'
+                ? names[1]
+                : state === 'awaiting-results'
+                  ? names[4]
+                  : names[2],
+            );
+          if (state === 'partial-survey') {
+            const firstDay = page
+              .getByRole('listitem')
+              .filter({ has: page.locator('time[datetime="2099-12-20"]') });
+            assert.equal(await firstDay.count(), 1);
+            assert.equal(await firstDay.locator('time[datetime*="T"]').count(), 3);
+            assert.equal(await page.getByRole('button', { name: /내 정보.*작성/ }).count(), 1);
+          }
           for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
+            const scheduleBox = await schedule.boundingBox();
+            const progressBox = await steps.boundingBox();
+            assert.ok(
+              progressBox.y + progressBox.height <= scheduleBox.y,
+              'progress precedes schedule',
+            );
             assert.ok(
               await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            );
+            const centers = await steps.locator('li > span').evaluateAll((markers) =>
+              markers.map((marker) => {
+                const { top, left, width, height } = marker.getBoundingClientRect();
+                return { y: top + height / 2, x: left + width / 2 };
+              }),
+            );
+            assert.ok(
+              centers.every(
+                (point, i) =>
+                  Math.abs(point.y - centers[0].y) < 1 && (i === 0 || point.x > centers[i - 1].x),
+              ),
             );
             await page.screenshot({
               path: `${screenshots}/home-${state}-${width}.png`,
               fullPage: true,
             });
           }
-          if (state === 'legacy-complete') {
-            await page.getByRole('heading', { name: '촬영 완료', exact: true }).waitFor();
+          if (state === 'delivered') {
+            await page.getByRole('heading', { name: '결과물 전달 완료', exact: true }).waitFor();
+          } else if (state === 'awaiting-results') {
+            await page.getByText(/사진은 네이버 클라우드로 전달/).waitFor();
           } else {
             await page
               .getByRole('button', {
-                name: state === 'partial-survey' ? '설문 이어서 작성하기' : '촬영 준비 안내 보기',
+                name:
+                  state === 'partial-survey' ? '내 정보 이어서 작성하기' : '촬영 준비 안내 보기',
                 exact: true,
               })
               .click();
@@ -1322,6 +1392,11 @@ test(
                 : '/user/demo-token/preparation',
             );
           }
+          if (state === 'delivered' || state === 'awaiting-results')
+            assert.equal(
+              await page.getByRole('button', { name: /보정|셀렉|사진 선택/ }).count(),
+              0,
+            );
         });
       }
 

@@ -31,7 +31,7 @@
   display: grid;
   gap: 28px;
 }
-.fields > fieldset:has(> div > label input[type='radio']):not(.selectorGroup) > legend {
+.fields > fieldset:has(> div > label input[type='radio']) > legend {
   margin-bottom: 12px;
 }
 .fields + div:has(button),
@@ -102,14 +102,14 @@
   min-height: 88px;
   background: var(--mp-color-bg-elevated);
 }
-.fields > fieldset:not(.starRating, .strength) > div > label:not(.purposeChoice) {
+.fields > fieldset:not(.starRating) > div > label:not(.purposeChoice) {
   padding-inline: 14px;
 }
-.fields > fieldset:not(.starRating, .strength) > div > label:not(:has(input:checked)),
+.fields > fieldset:not(.starRating) > div > label:not(:has(input:checked)),
 .purposePills > label.purposeChoice:not([data-checked]) {
   background: var(--mp-color-bg-elevated);
 }
-.fields > fieldset:not(.starRating, .strength) > div > label:has(> input[type='radio']:checked),
+.fields > fieldset:not(.starRating) > div > label:has(> input[type='radio']:checked),
 .purposePills > .purposeChoice[data-checked] {
   background: rgb(from var(--mp-color-action-primary) r g b / 18%);
   color: var(--mp-color-text-accent);
@@ -337,40 +337,6 @@ div.notice {
   outline: 2px solid var(--mp-color-text-accent);
   outline-offset: 3px;
 }
-.selectorGroup {
-  display: grid;
-  gap: 12px;
-}
-.selectorGroup > label {
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-}
-.selectorGroup > label[data-checked] {
-  background: rgb(from var(--mp-color-action-primary) r g b / 10%);
-}
-.selectorGroup > label > span > span[id] {
-  color: var(--mp-color-text-tertiary);
-}
-.selectorGroup > label > input[type='radio'] {
-  appearance: none;
-  border: 1px solid var(--mp-color-border-strong);
-  border-radius: 50%;
-  background: transparent;
-}
-.selectorGroup > label > input[type='radio']:checked {
-  border: 6px solid var(--mp-color-action-primary);
-}
-@media (forced-colors: active) {
-  .selectorGroup > label > input[type='radio'] {
-    appearance: auto;
-  }
-}
-.selectorGroup > label > span > span:first-child {
-  font-size: var(--mp-type-body-m-size);
-  line-height: 19px;
-  font-weight: var(--mp-type-caption-weight);
-}
 .inquiryChip {
   padding: 0;
   border: 0;
@@ -379,34 +345,6 @@ div.notice {
   font-size: var(--mp-type-caption-size);
   text-decoration: underline;
   cursor: pointer;
-}
-.strength > div:has(input) {
-  display: flex;
-  gap: 0;
-  padding: 4px;
-  border-radius: var(--mp-radius-12);
-  background: var(--mp-color-bg-elevated);
-}
-.fields .strength > div > label {
-  flex: 1;
-  min-height: 38px;
-  padding-inline: 2px;
-  min-width: 0;
-  border: 0;
-  border-radius: var(--mp-radius-8);
-  background: transparent;
-}
-.fields .strength > div > label:has(input:checked) {
-  background: var(--mp-color-action-primary);
-  color: var(--mp-color-text-on-accent);
-}
-.strengthHint {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.strength > div:has(.strengthHint) {
-  margin-top: 12px;
 }
 .consentCard {
   display: flex;
@@ -633,15 +571,15 @@ div.notice {
   min-height: 40px;
   padding: 6px 12px;
 }
-.fields > fieldset:has(> div > label > input[type='radio']):not(.strength) {
+.fields > fieldset:has(> div > label > input[type='radio']) {
   display: flex;
   flex-direction: column;
 }
-.fields > fieldset:has(> div > label > input[type='radio']):not(.strength) > div:has(> label) {
+.fields > fieldset:has(> div > label > input[type='radio']) > div:has(> label) {
   order: 1;
   margin-top: 0;
 }
-.fields > fieldset:has(> div > label > input[type='radio']):not(.strength) > div[id] {
+.fields > fieldset:has(> div > label > input[type='radio']) > div[id] {
   margin: 0 0 12px;
   line-height: 17px;
 }
@@ -692,7 +630,4 @@ div.notice {
 .fields > fieldset > p,
 .fields.photoQuestions div[id$='-hint'] {
   line-height: 17px;
-}
-.fields.photoQuestions > .selectorGroup > p {
-  line-height: var(--mp-type-caption-line-height);
 }

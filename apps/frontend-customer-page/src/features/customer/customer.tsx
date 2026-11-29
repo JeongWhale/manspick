@@ -21,19 +21,19 @@ import { CustomerHome } from './customer-home';
 import { PreparationView, PlanView, ShootDayView } from './preparation';
 import { SocialAccess } from './social-access';
 import { PaymentView } from './payment';
-import type { CustomerScene } from './journey';
+import type { CustomerScene, CustomerStage } from './journey';
 import { customerPath, customerParent, customerRoute } from './routes';
 import { useFlowNavigation } from '../shell/flow-navigation';
 import layout from '../shell/customer-shell.module.css';
 import styles from './customer.module.css';
 
-const sceneSteps: Partial<Record<CustomerScene, { title: string; current: number }>> = {
-  payment: { title: '촬영 일정 선택', current: 2 },
-  survey: { title: '설문 작성', current: 3 },
-  'survey-complete': { title: '설문 작성', current: 3 },
-  preparation: { title: '촬영 준비 확인', current: 4 },
-  plan: { title: '촬영 준비 확인', current: 4 },
-  'shoot-day': { title: '촬영 진행', current: 5 },
+const sceneSteps: Partial<Record<CustomerScene, CustomerStage>> = {
+  payment: 1,
+  survey: 2,
+  'survey-complete': 2,
+  preparation: 3,
+  plan: 3,
+  'shoot-day': 4,
 };
 
 const uploadKeys = new WeakMap<File, Map<string, string>>();

@@ -172,31 +172,6 @@ section:has(> .addonList) {
   font-size: var(--mp-type-caption-size);
   line-height: 17px;
 }
-.commonCard {
-  display: grid;
-  gap: 3px;
-  padding: 14px;
-  border: 1px solid var(--mp-color-border-subtle);
-  border-radius: var(--mp-radius-12);
-  background: rgb(from var(--mp-color-text-on-accent) r g b / 4%);
-}
-.commonCard h2,
-.commonCard p {
-  font-size: var(--mp-type-caption-size);
-  line-height: var(--mp-type-caption-line-height);
-}
-.commonCard h2 {
-  color: rgb(from var(--mp-color-text-on-accent) r g b / 90%);
-  font-size: var(--mp-type-label-s-size);
-  font-weight: var(--mp-type-caption-weight);
-  letter-spacing: 0;
-}
-.commonCard p {
-  color: rgb(from var(--mp-color-text-on-accent) r g b / 65%);
-}
-.commonCard p:last-child {
-  color: rgb(from var(--mp-color-text-on-accent) r g b / 50%);
-}
 .addonWrap {
   border: 1px solid var(--mp-color-border-subtle);
   border-radius: var(--mp-radius-12);

@@ -310,11 +310,7 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
           window.location.assign(root === '/order' ? '/' : landingOrigin || '/');
         else back(bookingPath(root, step - 1));
       }}
-      step={
-        !complete
-          ? { title: step === 3 ? '촬영 일정 선택' : '촬영 옵션 선택', current: step === 3 ? 2 : 1 }
-          : undefined
-      }
+      step={complete ? undefined : 1}
     >
       {complete ? (
         <Panel className={styles.receipt} aria-labelledby="receipt-title">

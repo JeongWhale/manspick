@@ -7,6 +7,8 @@ import Image from 'next/image';
 import { customerLogo } from '@manspick/design-system/assets';
 import { AppBar, Button, StepHeader } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
+import { StickyActionBar } from '@manspick/design-system/patterns';
+import { customerStages, type CustomerStage } from '../customer/journey';
 import styles from './customer-shell.module.css';
 
 export const kakaoChannelUrl = 'https://pf.kakao.com/_kNxoMn';
@@ -28,7 +30,7 @@ export function CustomerShell({
   accountAction?: ReactNode;
   onBack?: () => void;
   backLabel?: string;
-  step?: { title: string; current: number };
+  step?: CustomerStage;
   footer?: ReactNode;
   onHome?: () => void;
 }) {
@@ -78,11 +80,18 @@ export function CustomerShell({
           )
         }
       />
-      {step && <StepHeader className={styles.stepHeader} total={5} {...step} />}
+      {step && (
+        <StepHeader
+          className={styles.stepHeader}
+          title={customerStages[step - 1]!}
+          current={step}
+          total={customerStages.length}
+        />
+      )}
       <main id="main" className={styles.main}>
         {children}
       </main>
-      {footer && <footer className={styles.footer}>{footer}</footer>}
+      {footer && <StickyActionBar className={styles.footer}>{footer}</StickyActionBar>}
     </div>
   );
 }

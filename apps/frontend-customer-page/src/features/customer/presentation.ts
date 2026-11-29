@@ -13,11 +13,14 @@ export function prepaidPlatform(channel: string | undefined): string | undefined
   return channel && Object.hasOwn(prepaidChannels, channel) ? prepaidChannels[channel] : undefined;
 }
 
-export function shootSchedule(shoot: Pick<BookingOverviewDTO, 'startsAt' | 'package'>) {
-  if (!shoot.startsAt) return '일정 확인 중';
-  const start = dateTime(shoot.startsAt, 'compact');
+export function shootSchedule(
+  shoot: Pick<BookingOverviewDTO, 'startsAt' | 'package'>,
+  startsAt = shoot.startsAt,
+) {
+  if (!startsAt) return '일정 확인 중';
+  const start = dateTime(startsAt, 'compact');
   if (!shoot.package.duration) return start;
-  const end = new Date(Date.parse(shoot.startsAt) + shoot.package.duration * 60000);
+  const end = new Date(Date.parse(startsAt) + shoot.package.duration * 60000);
   const endTime = end.toLocaleTimeString('ko-KR', {
     timeZone: 'Asia/Seoul',
     hourCycle: 'h23',

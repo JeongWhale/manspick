@@ -119,13 +119,34 @@ export const LoadingStatus: Story = {
   },
 };
 
+const journey = ['예약 및 결제', '내 정보 입력', '촬영 준비', '촬영', '결과물 수령'];
+
 export const CurrentStep: Story = {
-  render: () => <Steps active={2} labels={['예약', '설문', '촬영']} />,
+  render: () => (
+    <div style={{ width: 'min(100%, 240px)' }}>
+      <Steps active={3} labels={journey} />
+    </div>
+  ),
 
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
-    await expect(canvas.getByText('설문').closest('li')).toHaveAttribute('aria-current', 'step');
-    await expect(canvas.getByText('예약').closest('li')).not.toHaveAttribute('aria-current');
+    const list = canvas.getByRole('list', { name: '진행 단계' });
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    await expect(canvas.getAllByRole('img', { name: '완료' })).toHaveLength(2);
+    await expect(canvas.getByText('촬영 준비').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  },
+};
+
+export const AllStepsComplete: Story = {
+  render: () => <Steps active={journey.length + 1} labels={journey} />,
+
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('img', { name: '완료' })).toHaveLength(5);
+    await expect(canvas.queryByRole('listitem', { current: 'step' })).toBeNull();
   },
 };

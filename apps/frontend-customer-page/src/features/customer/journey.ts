@@ -5,8 +5,24 @@ import type { ShootStatus } from '@manspick/domain';
 export type CustomerScene =
   'home' | 'payment' | 'survey' | 'survey-complete' | 'preparation' | 'plan' | 'shoot-day';
 
+export const customerStages = [
+  '예약 및 결제',
+  '내 정보 입력',
+  '촬영 준비',
+  '촬영',
+  '결과물 수령',
+] as const;
+export type CustomerStage = 1 | 2 | 3 | 4 | 5;
+
 export type JourneyState =
-  'options' | 'payment' | 'survey' | 'preparation' | 'shoot-day' | 'complete' | 'cancelled';
+  | 'options'
+  | 'payment'
+  | 'survey'
+  | 'preparation'
+  | 'shoot-day'
+  | 'results'
+  | 'complete'
+  | 'cancelled';
 
 type JourneyInput = {
   status: ShootStatus;
@@ -15,7 +31,7 @@ type JourneyInput = {
   survey?: { submittedAt: string | null; answers?: Record<string, unknown> } | null;
 };
 
-type Journey = { state: JourneyState; stage: number; scene: CustomerScene | null };
+type Journey = { state: JourneyState; stage: CustomerStage | 0; scene: CustomerScene | null };
 
 export function isShootToday(startsAt: string | null, now = new Date()) {
   if (!startsAt) return false;
@@ -28,13 +44,15 @@ export function resolveJourney(shoot: JourneyInput, now = new Date()): Journey {
   if (shoot.status === 'cancelled') return { state: 'cancelled', stage: 0, scene: null };
   if (status.stage === 1) return { state: 'options', stage: 1, scene: 'home' };
   if (status.stage <= 4 && shoot.paymentState !== 'confirmed')
-    return { state: 'payment', stage: 2, scene: 'payment' };
+    return { state: 'payment', stage: 1, scene: 'payment' };
   if (status.stage <= 4 && !shoot.survey?.submittedAt)
-    return { state: 'survey', stage: 3, scene: 'survey' };
+    return { state: 'survey', stage: 2, scene: 'survey' };
+  if (shoot.status === 'delivered' || shoot.status === 'originals_delivered')
+    return { state: 'complete', stage: 5, scene: null };
   if (status.stage >= 6 || shoot.status === 'shoot_complete')
-    return { state: 'complete', stage: 5, scene: 'shoot-day' };
+    return { state: 'results', stage: 5, scene: null };
   if (status.stage === 5 || shoot.status === 'shoot_day' || isShootToday(shoot.startsAt, now))
-    return { state: 'shoot-day', stage: 5, scene: 'shoot-day' };
-  if (shoot.survey?.submittedAt) return { state: 'preparation', stage: 4, scene: 'preparation' };
-  return { state: 'survey', stage: 3, scene: 'survey' };
+    return { state: 'shoot-day', stage: 4, scene: 'shoot-day' };
+  if (shoot.survey?.submittedAt) return { state: 'preparation', stage: 3, scene: 'preparation' };
+  return { state: 'survey', stage: 2, scene: 'survey' };
 }

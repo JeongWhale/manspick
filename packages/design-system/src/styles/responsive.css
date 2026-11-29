@@ -9,15 +9,6 @@
   .grid-two {
     grid-template-columns: 1fr;
   }
-  .steps {
-    gap: 8px;
-  }
-  .steps li {
-    gap: 4px;
-  }
-  .steps li strong {
-    font-size: 10px;
-  }
   .photo-grid {
     gap: 8px;
   }
