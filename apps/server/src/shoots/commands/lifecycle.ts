@@ -8,6 +8,25 @@ import { id } from '../../security/crypto.ts';
 import { operator, director } from '../../security/permissions.ts';
 import type { CommandContext, PreparedCommand } from './types.ts';
 
+export function prepareBoardAdvance(context: CommandContext) {
+  operator(context.actor);
+  const { fromStage } = context.body;
+  if (fromStage !== 4 && fromStage !== 5)
+    throw new DomainError('INVALID_INPUT', '완료할 촬영 단계를 확인해주세요.');
+  const delivery = fromStage === 4;
+  const status = delivery ? 'delivered' : 'review_confirmed';
+  const source = delivery
+    ? ['shoot_complete']
+    : ['delivered', 'review_requested', 'review_pending'];
+  if (context.shoot.status === status) return null;
+  if (!source.includes(context.shoot.status))
+    throw new DomainError('CONFLICT', '촬영 단계가 변경되었습니다. 보드를 새로고침해주세요.', 409);
+  return prepareLifecycle('change_status', {
+    ...context,
+    body: { status, reason: delivery ? '보정 전달 완료' : '후기 및 설문 완료' },
+  });
+}
+
 export async function prepareLifecycle(
   type: string,
   context: CommandContext,

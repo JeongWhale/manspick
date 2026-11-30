@@ -1,0 +1,97 @@
+// 고객 요약 아래에 현재 단계에서 가능한 동작을 표시합니다.
+import { useState, type ReactNode } from 'react';
+import type { ShootBoardRowDTO } from '@manspick/contracts';
+import { Button } from '@manspick/design-system/components';
+import { Icon } from '@manspick/design-system/icons';
+import { Dialog } from '@manspick/design-system/patterns';
+import { advanceBoardStage } from './advance-board-stage';
+import styles from './customer-board.module.css';
+
+export function BoardCustomerCard({
+  shoot,
+  onRefresh,
+  children,
+}: {
+  shoot: ShootBoardRowDTO;
+  onRefresh?: () => void;
+  children: ReactNode;
+}) {
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const stage = shoot.boardStage;
+  const preparing = stage === 1 || stage === 2;
+  const needsSchedule = preparing && (!shoot.startsAt || !shoot.directorName);
+  const needsReminder = preparing && !shoot.profileSubmitted;
+  const milestone = stage === 4 || stage === 5;
+
+  async function advance() {
+    if (!milestone || !onRefresh || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await advanceBoardStage(shoot.id, stage);
+      onRefresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '단계를 변경하지 못했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <article
+      aria-label={shoot.customerName}
+      className={styles.customerCard}
+      data-attention={shoot.pendingRequests > 0 || undefined}
+    >
+      {children}
+      {(needsSchedule || needsReminder || (milestone && onRefresh)) && (
+        <div className={styles.cardActions}>
+          {needsSchedule && (
+            <Button variant="secondary" size="sm" onClick={() => setNoticeOpen(true)}>
+              일정 선택
+            </Button>
+          )}
+          {needsReminder && (
+            <Button variant="ghost" size="sm" onClick={() => setNoticeOpen(true)}>
+              내정보 입력 알림
+            </Button>
+          )}
+          {milestone && onRefresh && (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={saving}
+              trailingIcon={<Icon name="solar/arrow-right-linear" size={14} />}
+              onClick={advance}
+            >
+              {stage === 4 ? '보정 전달 완료' : '후기 및 설문 완료'}
+            </Button>
+          )}
+          {error && (
+            <>
+              <p role="alert" className={styles.actionError}>
+                {error}
+              </p>
+              <Button variant="ghost" size="sm" onClick={onRefresh}>
+                보드 새로고침
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {(needsSchedule || needsReminder) && (
+        <Dialog
+          open={noticeOpen}
+          onOpenChange={setNoticeOpen}
+          title="개발중입니다."
+          closeLabel="확인"
+          className={styles.boardDialog}
+        >
+          {null}
+        </Dialog>
+      )}
+    </article>
+  );
+}

@@ -352,6 +352,7 @@ export type ShootAction =
   | { type: 'enter_campaign'; campaignId: string }
   | { type: 'confirm_schedule'; optionId: string; location: string; previousOptionId?: string }
   | { type: 'change_status'; status: ShootStatus; reason?: string }
+  | { type: 'advance_board_stage'; fromStage: 4 | 5 }
   | { type: 'confirm_payment'; paymentId: string }
   | { type: 'save_survey'; answers: Record<string, unknown>; pageDone: number[]; submit?: boolean }
   | { type: 'share_plan'; concept: string; outfits: string; note: string }

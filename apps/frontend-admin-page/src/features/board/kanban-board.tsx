@@ -3,6 +3,7 @@ import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
 import { KanbanCard, StageBadge } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
+import { BoardCustomerCard } from './board-customer-card';
 import styles from './customer-board.module.css';
 
 const boardStages = [
@@ -24,15 +25,22 @@ function scheduleClass({ boardStage, startsAt }: ShootBoardRowDTO, today: string
 export function KanbanBoard({
   shoots,
   matchesByStage,
+  today,
+  onRefresh,
   showPendingNotifications = false,
-}: Pick<ShootBoardDTO, 'shoots' | 'matchesByStage'> & { showPendingNotifications?: boolean }) {
-  const today = koreaDate();
+}: Pick<ShootBoardDTO, 'shoots' | 'matchesByStage'> & {
+  today: string;
+  onRefresh: () => void;
+  showPendingNotifications?: boolean;
+}) {
+  const [, month, day] = today.split('-');
   return (
     <div className={styles.kanban} role="region" aria-label="6단계 촬영 보드" tabIndex={0}>
       {boardStages.map(({ stage, tone }) => {
         const items = shoots.filter((shoot) => shoot.boardStage === stage);
         if (stage === null && !items.length) return null;
         const label = stage === null ? '단계 외 촬영' : BOARD_STAGE_LABELS[stage - 1];
+        const [title, timing] = label.split(' (');
         const count = stage === null ? items.length : (matchesByStage[stage - 1] ?? items.length);
         return (
           <section
@@ -42,63 +50,72 @@ export function KanbanBoard({
             aria-label={stage === null ? label : `${label} 검색 결과 ${count}건`}
           >
             <header className={styles.columnHeader}>
-              {stage === null ? (
-                <strong>{label}</strong>
-              ) : (
-                <StageBadge
-                  stage={stage}
-                  tone={tone}
-                  label={label.replace(' (', '\n(')}
-                  className={styles.stage}
-                />
-              )}
+              <div className={styles.stageHeading}>
+                <h3>
+                  {stage === null ? (
+                    title
+                  ) : (
+                    <StageBadge stage={stage} tone={tone} label={title} className={styles.stage} />
+                  )}
+                </h3>
+                {stage === 3 ? (
+                  <small>
+                    <time dateTime={today}>
+                      {Number(month)}월 {Number(day)}일
+                    </time>
+                  </small>
+                ) : (
+                  timing && <small>{timing.slice(0, -1)}</small>
+                )}
+              </div>
               <span>{stage === null ? `이 페이지 ${count}건` : count}</span>
             </header>
             <div className={styles.cards}>
               {items.map((shoot) => (
-                <KanbanCard
-                  key={shoot.id}
-                  href={`/shoots/${encodeURIComponent(shoot.id)}`}
-                  title={shoot.customerName}
-                  packageLabel={shoot.packageName}
-                  status={
-                    <>
-                      {stage === null && shoot.statusLabel}
-                      {showPendingNotifications && shoot.pendingNotifications > 0 && (
-                        <span className={styles.pendingNotice}>
-                          미발송 안내 {shoot.pendingNotifications}건
+                <BoardCustomerCard key={shoot.id} shoot={shoot} onRefresh={onRefresh}>
+                  <KanbanCard
+                    href={`/shoots/${encodeURIComponent(shoot.id)}`}
+                    title={shoot.customerName}
+                    packageLabel={shoot.packageName}
+                    status={
+                      <>
+                        {stage === null && shoot.statusLabel}
+                        {showPendingNotifications && shoot.pendingNotifications > 0 && (
+                          <span className={styles.pendingNotice}>
+                            미발송 안내 {shoot.pendingNotifications}건
+                          </span>
+                        )}
+                      </>
+                    }
+                    surveyLabel={
+                      stage !== null &&
+                      stage <= 3 && (
+                        <span>
+                          설문입력{' '}
+                          <span
+                            className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
+                          >
+                            {shoot.profileSubmitted ? '완료' : '미완료'}
+                          </span>
                         </span>
-                      )}
-                    </>
-                  }
-                  surveyLabel={
-                    stage !== null &&
-                    stage <= 3 && (
-                      <span>
-                        설문입력{' '}
-                        <span
-                          className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
-                        >
-                          {shoot.profileSubmitted ? '완료' : '미완료'}
-                        </span>
+                      )
+                    }
+                    dateLabel={
+                      <span className={scheduleClass(shoot, today)}>
+                        {dateTime(shoot.startsAt, 'compact')}
                       </span>
-                    )
-                  }
-                  dateLabel={
-                    <span className={scheduleClass(shoot, today)}>
-                      {dateTime(shoot.startsAt, 'compact')}
-                    </span>
-                  }
-                  assignee={
-                    <span
-                      className={styles.director}
-                      data-state={shoot.directorName ? 'assigned' : 'unassigned'}
-                    >
-                      {shoot.directorName ?? '디렉터 미정'}
-                    </span>
-                  }
-                  className={`${styles.card} ${shoot.pendingRequests > 0 ? styles.attention : ''}`}
-                />
+                    }
+                    assignee={
+                      <span
+                        className={styles.director}
+                        data-state={shoot.directorName ? 'assigned' : 'unassigned'}
+                      >
+                        {shoot.directorName ?? '디렉터 미정'}
+                      </span>
+                    }
+                    className={styles.card}
+                  />
+                </BoardCustomerCard>
               ))}
               {!items.length && (
                 <p className={styles.emptyColumn}>

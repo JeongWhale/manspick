@@ -1,5 +1,6 @@
 // 고객 보드의 촬영을 검색·필터링하고 단계별 카드로 표시합니다.
 import { useEffect, useId, useState } from 'react';
+import { datePlusDays, koreaDate } from '@manspick/domain';
 import type { ShootBoardDTO } from '@manspick/contracts';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
@@ -23,6 +24,17 @@ const defaultBoardFilters = {
 type BoardFilters = typeof defaultBoardFilters;
 
 export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean }) {
+  const [today, setToday] = useState(() => koreaDate());
+  useEffect(() => {
+    const update = () => setToday(koreaDate());
+    const midnight = Date.parse(datePlusDays(today, 1) + 'T00:00:00+09:00');
+    const timer = window.setTimeout(update, Math.max(0, midnight - Date.now()));
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [today]);
   const [filters, setFilters] = useState(defaultBoardFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
@@ -46,7 +58,7 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
     requests: String(requestsSelected),
     page: String(page),
   }).toString();
-  const requestKey = `${query}:${revision}`;
+  const requestKey = `${query}:${today}:${revision}`;
   useEffect(() => {
     const controller = new AbortController();
     const delay = setTimeout(() => {
@@ -231,6 +243,8 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
       ) : (
         <>
           <KanbanBoard
+            today={today}
+            onRefresh={() => setRevision((value) => value + 1)}
             shoots={board.shoots}
             matchesByStage={board.matchesByStage}
             showPendingNotifications={filters.pending}

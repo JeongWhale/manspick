@@ -8,7 +8,7 @@ import { requiredText } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 import { accessibleShoot } from './access.ts';
 import { shootDetail } from './queries.ts';
-import { prepareLifecycle } from './commands/lifecycle.ts';
+import { prepareBoardAdvance, prepareLifecycle } from './commands/lifecycle.ts';
 import { preparePayment } from './commands/payments.ts';
 import { preparePreparation } from './commands/preparation.ts';
 import { prepareFollowUp } from './commands/follow-up.ts';
@@ -52,6 +52,9 @@ export async function writeShootAction(
       break;
     case 'confirm_schedule':
       prepared = await prepareScheduleConfirmation(context);
+      break;
+    case 'advance_board_stage':
+      prepared = await prepareBoardAdvance(context);
       break;
     case 'change_status':
     case 'note':

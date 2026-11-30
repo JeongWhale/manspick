@@ -119,36 +119,115 @@
 }
 .columnHeader {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mp-space-8);
+  min-height: 72px;
   padding: var(--mp-space-16) var(--mp-space-12) var(--mp-space-12);
-  min-height: 54px;
 }
-.columnHeader .stage {
-  color: var(--mp-color-text-secondary);
-  background: var(--mp-color-bg-elevated);
-  font-size: var(--mp-type-caption-size);
-  padding: 5px 9px;
-  white-space: pre-line;
+.stageHeading {
+  display: grid;
+  gap: var(--mp-space-4);
+  min-width: 0;
+}
+.stageHeading h3 {
+  margin: 0;
+  font-size: var(--mp-type-label-s-size);
+  line-height: 1.4;
+}
+.stageHeading .stage {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mp-color-text-primary);
+  font: inherit;
+  white-space: normal;
   word-break: keep-all;
 }
-.column[data-stage='3'] .stage {
-  color: var(--mp-color-text-primary);
+.stageHeading small,
+.columnHeader > span {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  line-height: 1.4;
 }
-.columnHeader > span:last-child {
-  color: var(--mp-color-text-tertiary);
+.stageHeading small {
+  padding-inline-start: var(--mp-space-12);
+}
+.columnHeader > span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.customerCard {
+  background: var(--mp-color-bg-elevated);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-12);
+}
+.customerCard[data-attention] {
+  border-color: color-mix(in srgb, var(--mp-color-status-danger) 72%, var(--mp-color-bg-elevated));
+}
+.customerCard[data-attention]:is(:hover, :focus-within) {
+  border-color: var(--mp-color-status-danger);
+}
+.cardActions {
+  display: grid;
+  gap: var(--mp-space-4);
+  padding: 0 var(--mp-space-12) var(--mp-space-12);
+}
+.cardActions button[data-size] {
+  justify-content: space-between;
+  padding-inline: var(--mp-space-8);
+  font-size: var(--mp-type-caption-size);
+  line-height: 1.4;
+  text-align: start;
+  word-break: keep-all;
+}
+.cardActions button[data-variant='secondary'] {
+  background: var(--mp-color-bg-glass);
+  border-color: var(--mp-color-border-strong);
+}
+.cardActions button[data-variant='ghost'] {
+  border-color: var(--mp-color-border-subtle);
+  color: var(--mp-color-text-secondary);
+}
+.cardActions button[data-variant]:hover:not(:disabled) {
+  color: var(--mp-color-text-primary);
+  background: var(--mp-color-border-subtle);
+}
+.actionError {
+  margin: 0;
+  color: var(--mp-color-text-danger);
   font-size: var(--mp-type-caption-size);
 }
+.boardDialog[data-presentation='modal'] {
+  max-width: 360px;
+  border-radius: var(--mp-radius-16);
+  background: var(--mp-color-bg-elevated);
+}
+.boardDialog > div:first-child {
+  display: grid;
+  gap: var(--mp-space-24);
+  margin: 0;
+}
+.boardDialog button {
+  justify-self: end;
+  padding-inline: var(--mp-space-16);
+}
+
 .cards {
   display: grid;
   gap: var(--mp-space-8);
   padding: 0 var(--mp-space-12) var(--mp-space-12);
 }
-.card {
-  border-radius: 16px;
+.customerCard .card {
   padding: var(--mp-space-12);
   gap: var(--mp-space-8);
-  background: var(--mp-color-bg-surface);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.customerCard .card[href]:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .card > div:first-child {
   gap: 4px;

@@ -1,0 +1,214 @@
+// 운영 보드의 카드별 버튼, 단계 이동과 서울 기준 날짜를 가상 API에서 검증합니다.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const appUrl = process.env.ADMIN_APP_URL;
+const schedule = '일정 선택';
+const remind = '내정보 입력 알림';
+const deliver = '보정 전달 완료';
+const review = '후기 및 설문 완료';
+
+function makeShoot(id, boardStage, overrides = {}) {
+  return {
+    id,
+    customerName: id,
+    boardStage,
+    status: [
+      'booking_confirmed',
+      'preparing',
+      'shoot_day',
+      'shoot_complete',
+      'delivered',
+      'review_confirmed',
+    ][boardStage - 1],
+    packageName: '원',
+    profileSubmitted: true,
+    startsAt: '2026-11-30T04:00:00Z',
+    directorName: '정디렉터',
+    pendingRequests: 0,
+    pendingNotifications: 0,
+    ...overrides,
+  };
+}
+
+async function checkSurface(card) {
+  const colors = await card.evaluate((node) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const color = (element) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = getComputedStyle(element).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    };
+    let cardFill = color(node);
+    if (!cardFill[3]) cardFill = color(node.querySelector('a'));
+    return {
+      column: color(node.closest('[data-stage]')),
+      card: cardFill,
+      buttons: Array.from(node.querySelectorAll('button'), color),
+    };
+  });
+  const brightness = ([r, g, b]) => r * 0.2126 + g * 0.7152 + b * 0.0722;
+  assert.ok(colors.card[3] > 0 && brightness(colors.card) > brightness(colors.column));
+  for (const [r, g, b, alpha] of colors.buttons) {
+    assert.ok(((Math.max(r, g, b) - Math.min(r, g, b)) * alpha) / 255 < 48, '버튼 배경 채도');
+  }
+}
+
+test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', { skip: !appUrl }, async (t) => {
+  process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
+    new URL('../.local/playwright', import.meta.url),
+  );
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+
+  for (const width of [1440, 390]) {
+    await t.test(`${width}px 운영 보드`, async (t) => {
+      const page = await browser.newPage({
+        viewport: { width, height: 900 },
+        timezoneId: 'UTC',
+        serviceWorkers: 'block',
+      });
+      t.after(() => page.close());
+      await page.clock.install({ time: new Date('2026-11-30T14:55:00Z') });
+      const shots = [
+        makeShoot('복수', 1, { startsAt: null, directorName: null, profileSubmitted: false }),
+        makeShoot('일정미정', 1, { startsAt: null }),
+        makeShoot('담당미정', 2, { directorName: null }),
+        makeShoot('입력대기', 2, { profileSubmitted: false }),
+        makeShoot('준비완료', 2),
+        makeShoot('촬영당일', 3, { directorName: null, profileSubmitted: false }),
+        makeShoot('전달대상', 4),
+        makeShoot('설문완료', 6),
+      ];
+      const moving = shots.find((shot) => shot.id === '전달대상');
+      const requests = [];
+      const writes = [];
+      await page.route('**/api/**', async (route) => {
+        const request = route.request();
+        const path = decodeURIComponent(new URL(request.url()).pathname);
+        requests.push(`${request.method()} ${path}`);
+        const respond = (data) => route.fulfill({ json: { data } });
+        if (path === '/api/session' && request.method() === 'GET')
+          return respond({
+            actor: { kind: 'staff', role: 'staff', id: 'operator', name: '운영자' },
+          });
+        if (path === '/api/shoots/board' && request.method() === 'GET')
+          return respond({
+            shoots: shots,
+            matchesByStage: Array.from(
+              { length: 6 },
+              (_, i) => shots.filter((shot) => shot.boardStage === i + 1).length,
+            ),
+            counts: {
+              total: shots.length,
+              today: 1,
+              requests: 0,
+              depositRequests: 0,
+              pendingTemplates: 0,
+              pendingTemplateShoots: 0,
+            },
+            facets: { directors: [], packages: [], addons: [] },
+            totalMatches: shots.length,
+            pageSize: 20,
+            page: 1,
+          });
+        if (path === '/api/shoots/전달대상/actions' && request.method() === 'POST') {
+          const body = request.postDataJSON();
+          writes.push(body);
+          if (writes.length === 1)
+            return route.fulfill({
+              status: 503,
+              json: { error: { code: 'UNAVAILABLE', message: '저장 실패, 다시 시도해주세요.' } },
+            });
+          if (body.type !== 'advance_board_stage' || body.fromStage !== moving.boardStage)
+            return route.fulfill({
+              status: 409,
+              json: { error: { code: 'CONFLICT', message: '단계 불일치' } },
+            });
+          moving.boardStage++;
+          moving.status = moving.boardStage === 5 ? 'delivered' : 'review_confirmed';
+          return respond(moving);
+        }
+        return route.fulfill({
+          status: 404,
+          json: { error: { code: 'NOT_FOUND', message: '가상 경로 없음' } },
+        });
+      });
+
+      await page.goto(new URL('/?view=board', appUrl).href);
+      const board = page.getByRole('region', { name: '6단계 촬영 보드' });
+      const card = (name) => board.getByRole('article', { name, exact: true });
+      await card('복수').waitFor();
+      for (const [name, labels] of [
+        ['복수', [schedule, remind]],
+        ['일정미정', [schedule]],
+        ['담당미정', [schedule]],
+        ['입력대기', [remind]],
+        ['준비완료', []],
+        ['촬영당일', []],
+        ['전달대상', [deliver]],
+        ['설문완료', []],
+      ]) {
+        assert.equal(await card(name).getByRole('button').count(), labels.length, name);
+        for (const label of labels)
+          assert.equal(
+            await card(name).getByRole('button', { name: label, exact: true }).count(),
+            1,
+            name,
+          );
+        assert.equal(await card(name).locator('a button').count(), 0);
+      }
+      await checkSurface(card('복수'));
+      const top = await card('복수').getByRole('button', { name: schedule }).boundingBox();
+      const bottom = await card('복수').getByRole('button', { name: remind }).boundingBox();
+      assert.ok(top.y + top.height <= bottom.y && Math.abs(top.x - bottom.x) < 2);
+
+      const url = page.url();
+      const beforeModal = [...requests];
+      for (const label of [schedule, remind]) {
+        await card('복수').getByRole('button', { name: label, exact: true }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByText('개발중입니다.', { exact: true }).waitFor();
+        if (label === schedule) await page.keyboard.press('Escape');
+        else await dialog.getByRole('button', { name: '확인', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+      }
+      assert.equal(page.url(), url);
+      assert.deepEqual(requests, beforeModal, '안내 모달은 API를 호출하지 않음');
+      const inside = (stage) =>
+        board
+          .locator(`[data-stage="${stage}"]`)
+          .getByRole('article', { name: '전달대상', exact: true });
+      await inside(4).getByRole('button', { name: deliver, exact: true }).click();
+      await page.getByText('저장 실패, 다시 시도해주세요.', { exact: true }).waitFor();
+      await inside(4).getByRole('button', { name: deliver, exact: true }).click();
+      await inside(5).getByRole('button', { name: review, exact: true }).click();
+      await inside(6).waitFor();
+      assert.equal(await inside(6).getByRole('button').count(), 0);
+      assert.deepEqual(
+        writes,
+        [4, 4, 5].map((fromStage) => ({ type: 'advance_board_stage', fromStage })),
+      );
+      const operations = requests.filter(
+        (entry) => entry.startsWith('POST') || entry === 'GET /api/shoots/board',
+      );
+      assert.deepEqual(operations.slice(-4), [
+        'POST /api/shoots/전달대상/actions',
+        'GET /api/shoots/board',
+        'POST /api/shoots/전달대상/actions',
+        'GET /api/shoots/board',
+      ]);
+      assert.equal(page.url(), url);
+
+      const time = board.locator('[data-stage="3"] header time');
+      assert.equal(await time.getAttribute('datetime'), '2026-11-30');
+      assert.equal(await time.innerText(), '11월 30일');
+      await page.clock.fastForward(6 * 60 * 1000);
+      await board.locator('[data-stage="3"] header time[datetime="2026-12-01"]').waitFor();
+      assert.equal(await time.innerText(), '12월 1일');
+    });
+  }
+});
