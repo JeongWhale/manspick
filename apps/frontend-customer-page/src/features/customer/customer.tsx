@@ -470,30 +470,34 @@ export function CustomerApp({ token }: { token?: string }) {
           <span className={styles.screenReaderOnly} role="status">
             {announcement}
           </span>
-          <div hidden={waitingForData || !['home', 'survey', 'survey-complete'].includes(scene)}>
-            <SocialAccess token={token}>
-              {scene === 'home' && overview && (
+          <div
+            className={layout.sceneContent}
+            hidden={waitingForData || !['home', 'survey', 'survey-complete'].includes(scene)}
+          >
+            {scene === 'home' && overview && (
+              <>
                 <CustomerHome
                   shoot={overview}
                   onNavigate={navigate}
                   onHelp={onHelp}
                   onScheduleSaved={checkStatus}
                 />
-              )}
-              {surveyView && (
-                <Survey
-                  {...viewProps}
-                  shoot={surveyView}
-                  onSaveSurvey={saveSurvey}
-                  active={scene === 'survey'}
-                  page={surveyPage}
-                  onPageChange={(page) => navigatePath(customerPath(token, 'survey', page))}
-                />
-              )}
-              {scene === 'survey-complete' && surveyView?.survey.submittedAt && (
-                <SurveyComplete {...viewProps} shoot={surveyView} />
-              )}
-            </SocialAccess>
+                {token && <SocialAccess token={token} />}
+              </>
+            )}
+            {surveyView && (
+              <Survey
+                {...viewProps}
+                shoot={surveyView}
+                onSaveSurvey={saveSurvey}
+                active={scene === 'survey'}
+                page={surveyPage}
+                onPageChange={(page) => navigatePath(customerPath(token, 'survey', page))}
+              />
+            )}
+            {scene === 'survey-complete' && surveyView?.survey.submittedAt && (
+              <SurveyComplete {...viewProps} shoot={surveyView} />
+            )}
           </div>
           {scene === 'payment' && shoot && (
             <PaymentView {...viewProps} refreshing={refreshing} onRefresh={checkStatus} />

@@ -81,6 +81,10 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
   const [notifications, setNotifications] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [days, setDays] = useState<CalendarDay[]>([]);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [calendarFailed, setCalendarFailed] = useState(false);
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  const [calendarRevision, setCalendarRevision] = useState(0);
   const [date, setDate] = useState('');
   const [timeOptions, setTimeOptions] = useState<{ date: string; time: string }[]>([]);
   const [error, setError] = useState('');
@@ -141,10 +145,24 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
     api<NonNullable<typeof catalog>>('/catalog')
-      .then(applyCatalog)
-      .catch((failure: Error) => setError(failure.message));
-  }, [applyCatalog]);
+      .then((updated) => {
+        if (active) applyCatalog(updated);
+      })
+      .catch(() => {
+        if (active) setCatalogFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyCatalog, catalogRevision]);
+
+  function reloadCatalog() {
+    setCatalog(undefined);
+    setCatalogFailed(false);
+    setCatalogRevision((revision) => revision + 1);
+  }
 
   useEffect(() => {
     let active = true;
@@ -155,15 +173,16 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
         if (active) {
           setDays(response.days);
           setPolicy(response.policy);
+          setCalendarFailed(false);
         }
       })
-      .catch((failure: Error) => {
-        if (active) setError(failure.message);
+      .catch(() => {
+        if (active) setCalendarFailed(true);
       });
     return () => {
       active = false;
     };
-  }, [packageId, calendarOptions]);
+  }, [packageId, calendarOptions, calendarRevision]);
 
   const summary = [
     packageName(packageId, pkg?.name),
@@ -211,6 +230,7 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
     });
     setDate('');
     setTimeOptions([]);
+    setCalendarFailed(false);
     setDays([]);
   }
 
@@ -233,6 +253,7 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
     if (Boolean(quantity) !== Boolean(extras[id])) {
       setDate('');
       setTimeOptions([]);
+      setCalendarFailed(false);
       setDays([]);
     }
   }
@@ -292,11 +313,11 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
         setExtras({});
         setTimeOptions([]);
         setStep(1);
-        try {
-          applyCatalog(await api<NonNullable<typeof catalog>>('/catalog'));
-        } catch (refreshError) {
-          setError((refreshError as Error).message);
-        }
+        reloadCatalog();
+      } else if (failure instanceof ApiError && failure.code === 'SLOT_UNAVAILABLE') {
+        setDays([]);
+        setTimeOptions([]);
+        setCalendarRevision((revision) => revision + 1);
       }
       window.scrollTo({ top: 0 });
     } finally {
@@ -345,20 +366,38 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
             </h1>
             <p>
               {step === 1 ? (
-                '패키지와 부가서비스를 고르면 바로 촬영 날짜를 잡을 수 있어요.'
+                '패키지와 부가서비스를 고른 뒤 원하는 촬영 일정을 알려주세요.'
               ) : step === 2 ? (
                 '촬영 일정과 진행 안내를 받을 연락처를 입력해주세요.'
               ) : (
                 <>
-                  가능한 날짜와 시간만 보여드려요.
+                  날짜를 누르고 원하는 시간을 모두 골라주세요. 다른 날짜도 추가할 수 있어요.
                   <br />
-                  여러 날짜와 시간을 고를 수 있어요. 담당 디렉터가 그중 한 일정을 확정해요.
+                  자동 배정된 디렉터가 설문 제출 후 희망 일정 중 하나를 확정해요.
                 </>
               )}
             </p>
           </header>
           {error && <Notice tone="error">{error}</Notice>}
-          {!catalog ? (
+          {catalogFailed || (catalog && step === 3 && calendarFailed) ? (
+            <Notice tone="error" className={layout.stack}>
+              {catalogFailed ? '촬영 상품을 불러오지 못했어요.' : '촬영 일정을 불러오지 못했어요.'}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={
+                  catalogFailed
+                    ? reloadCatalog
+                    : () => {
+                        setCalendarFailed(false);
+                        setCalendarRevision((revision) => revision + 1);
+                      }
+                }
+              >
+                {catalogFailed ? '상품 다시 불러오기' : '일정 다시 불러오기'}
+              </Button>
+            </Notice>
+          ) : !catalog ? (
             <Loading />
           ) : (
             <>
@@ -408,7 +447,9 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                                     const addon = catalog.addons.find(
                                       (candidate) => candidate.id === item.itemId,
                                     );
-                                    return addon ? `${addon.name} × ${item.quantity}` : '';
+                                    return addon
+                                      ? `${addon.name} × ${item.quantity} 기본 포함`
+                                      : '';
                                   }),
                               ]
                                 .filter(Boolean)
@@ -690,9 +731,8 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                     days={days}
                     horizonWeeks={policy?.bookingHorizonWeeks ?? 8}
                     value={date}
-                    onValueChange={(value) => {
-                      setDate(value);
-                    }}
+                    timeOptions={timeOptions}
+                    onValueChange={setDate}
                   />
                   <section className={layout.stack}>
                     <h2 className={styles.sectionTitle}>
@@ -704,11 +744,12 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                           <TimeSlot
                             key={slot.time}
                             label={slot.time}
-                            availability={slot.available ? 'available' : 'booked'}
+                            availability={slot.available ? 'available' : 'unavailable'}
                             selected={timeOptions.some(
                               (entry) => entry.date === date && entry.time === slot.time,
                             )}
-                            onClick={() =>
+                            onClick={() => {
+                              setError('');
                               setTimeOptions((current) => {
                                 const selected = current.some(
                                   (entry) => entry.date === date && entry.time === slot.time,
@@ -718,8 +759,8 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                                       (entry) => entry.date !== date || entry.time !== slot.time,
                                     )
                                   : [...current, { date, time: slot.time }];
-                              })
-                            }
+                              });
+                            }}
                           />
                         ))}
                       </div>
@@ -764,7 +805,7 @@ export function Booking({ root = '/start' }: { root?: BookingRoot }) {
                         <span>선택한 희망 일정</span>
                         <strong>{timeOptions.length}개</strong>
                       </div>
-                      <span className={layout.small}>디렉터는 확정 후 안내</span>
+                      <span className={layout.small}>설문 제출 후 일정 확정</span>
                     </div>
                     <Button
                       fullWidth

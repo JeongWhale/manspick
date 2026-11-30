@@ -1,5 +1,5 @@
 // 촬영 일정과 패키지 이름을 고객 원본의 짧은 문구로 표시합니다.
-import type { BookingOverviewDTO } from '@manspick/contracts';
+import type { ShootDetail } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
 
 const prepaidChannels: Record<string, string> = {
@@ -14,7 +14,7 @@ export function prepaidPlatform(channel: string | undefined): string | undefined
 }
 
 export function shootSchedule(
-  shoot: Pick<BookingOverviewDTO, 'startsAt' | 'package'>,
+  shoot: { startsAt: string | null; package: { duration: number } },
   startsAt = shoot.startsAt,
 ) {
   if (!startsAt) return '일정 확인 중';
@@ -62,10 +62,11 @@ export function packageName(id: string, snapshotName?: string) {
   );
 }
 
-export function packageSummary(
-  shoot: Pick<BookingOverviewDTO, 'packageId' | 'addons'> &
-    Partial<Pick<BookingOverviewDTO, 'package'>>,
-) {
+export function packageSummary(shoot: {
+  packageId: string;
+  addons: Pick<ShootDetail['addons'][number], 'quantity' | 'name'>[];
+  package?: { name: string };
+}) {
   return [
     packageName(shoot.packageId, shoot.package?.name),
     ...shoot.addons.filter((a) => a.quantity > 0).map((a) => a.name),

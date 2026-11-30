@@ -39,7 +39,7 @@ export function CustomerShell({
   return (
     <div className={`${styles.shell} ${className}`}>
       <AppBar
-        className={styles.appBar}
+        variant="customer"
         onBack={onBack}
         backLabel={backLabel}
         brand={
@@ -92,7 +92,7 @@ export function CustomerShell({
       <main id="main" className={styles.main}>
         {children}
       </main>
-      {footer && <StickyActionBar className={styles.footer}>{footer}</StickyActionBar>}
+      {footer && <StickyActionBar className={styles.stickyFooter}>{footer}</StickyActionBar>}
     </div>
   );
 }
@@ -116,6 +116,19 @@ export function KakaoButton({
   );
 }
 
-export function SceneFooter({ children }: { children: ReactNode }) {
+export function SceneFooter({
+  children,
+  sticky = false,
+}: {
+  children: ReactNode;
+  sticky?: boolean;
+}) {
+  if (sticky) {
+    return (
+      <StickyActionBar className={`${styles.stickyFooter} ${styles.sceneFooter}`}>
+        {children}
+      </StickyActionBar>
+    );
+  }
   return <div className={`${styles.footer} ${styles.sceneFooter}`}>{children}</div>;
 }

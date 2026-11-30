@@ -539,6 +539,21 @@ main:has(> .schedule) {
   min-height: 48px;
   padding-block: 4px 10px;
 }
+.dateGrid > button[data-choice-count] {
+  border-color: var(--mp-color-border-accent);
+  padding-bottom: 16px;
+}
+.dateGrid > button[data-choice-count]::after {
+  content: attr(data-choice-count);
+  position: absolute;
+  bottom: 2px;
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-caption-size);
+  line-height: 1;
+}
+.dateGrid > button[data-selected][data-choice-count]::after {
+  color: var(--mp-color-text-on-accent);
+}
 .dateGrid > button > span[aria-hidden='true'] {
   bottom: 9px;
 }

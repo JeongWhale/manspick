@@ -9,6 +9,14 @@
   padding: 0 var(--mp-space-8);
   background: var(--mp-color-bg-base);
 }
+.appBar[data-variant='customer'] {
+  padding-inline: var(--mp-customer-page-gutter);
+  border-bottom: 1px solid var(--mp-color-border-subtle);
+}
+.appBar[data-variant='customer']:has(.appBarIdentity > .appBarBack) {
+  /* 버튼 안쪽 12px와 SVG 획 앞의 3.25px를 빼서 화살표 끝을 본문과 맞춥니다. */
+  padding-inline-start: calc(var(--mp-customer-page-gutter) - 12px - 3.25px);
+}
 .appBarIdentity,
 .appBarActions,
 .appBrand {

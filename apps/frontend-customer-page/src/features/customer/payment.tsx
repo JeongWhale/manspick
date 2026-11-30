@@ -95,7 +95,6 @@ export function PaymentView({
     return (
       <>
         <header className={layout.stack}>
-          <p className={layout.overline}>STEP 2 · 결제</p>
           <h1>{platform ? `${platform}에서 결제한 예약이에요` : '결제가 확인됐어요'}</h1>
           <p>
             {needsSurvey
@@ -123,7 +122,7 @@ export function PaymentView({
         <SceneFooter>
           {needsSurvey && (
             <Button fullWidth onClick={() => onNavigate('survey')}>
-              {shoot.survey?.pageDone.length ? '설문 이어서 작성하기' : '설문 작성하기'}
+              {shoot.survey?.pageDone.length ? '내 정보 이어서 작성하기' : '내 정보 작성하기'}
             </Button>
           )}
           <Button
@@ -141,7 +140,6 @@ export function PaymentView({
   return (
     <>
       <header className={layout.stack}>
-        <p className={layout.overline}>STEP 2 · 결제</p>
         <h1>
           {awaitingStaff
             ? '결제 확인을 기다리고 있어요'

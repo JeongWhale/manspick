@@ -5,6 +5,7 @@ import { Button } from '../button';
 import styles from './app-bar.module.css';
 
 export type AppBarProps = HTMLAttributes<HTMLElement> & {
+  variant?: 'default' | 'customer';
   brand?: ReactNode;
   leading?: ReactNode;
   actions?: ReactNode;
@@ -24,6 +25,7 @@ export function AppBarBrand() {
 }
 
 export function AppBar({
+  variant = 'default',
   brand,
   leading,
   actions,
@@ -33,7 +35,7 @@ export function AppBar({
   ...props
 }: AppBarProps) {
   return (
-    <header {...props} className={`${styles.appBar} ${className}`}>
+    <header {...props} data-variant={variant} className={`${styles.appBar} ${className}`}>
       <div className={styles.appBarIdentity}>
         {onBack && (
           <Button

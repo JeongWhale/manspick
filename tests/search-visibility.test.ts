@@ -28,15 +28,17 @@ test('admin and customer routes exclude every response from indexing', async () 
 
 test('customer private links retain no-referrer and no-store protection', async () => {
   const rules = await customerConfig.headers?.();
-  const privateHeaders = rules?.find((rule) => rule.source === '/s/:path*')?.headers;
-  assert.equal(
-    privateHeaders?.find((header) => header.key === 'Referrer-Policy')?.value,
-    'no-referrer',
-  );
-  assert.equal(
-    privateHeaders?.find((header) => header.key === 'Cache-Control')?.value,
-    'private, no-store',
-  );
+  for (const source of ['/user/:path*', '/s/:path*']) {
+    const privateHeaders = rules?.find((rule) => rule.source === source)?.headers;
+    assert.equal(
+      privateHeaders?.find((header) => header.key === 'Referrer-Policy')?.value,
+      'no-referrer',
+    );
+    assert.equal(
+      privateHeaders?.find((header) => header.key === 'Cache-Control')?.value,
+      'private, no-store',
+    );
+  }
 });
 
 test('all static hosts exclude assets while allowing crawlers to read the exclusion', async () => {

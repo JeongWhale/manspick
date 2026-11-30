@@ -15,6 +15,7 @@ import {
 } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { api } from '@manspick/web/client';
+import { money } from '@manspick/web/format';
 import { canEditSurvey, surveyIssues } from '@manspick/domain';
 import type { AddonDTO, BookingOverviewDTO, ShootAction, ShootDetail } from '@manspick/contracts';
 import { SceneFooter, KakaoButton } from '../shell';
@@ -32,7 +33,7 @@ const pageTitles = [
   '거의 다 왔어요',
 ];
 const pageDescriptions = [
-  '약 10분이면 끝나요. 성실히 적어주실수록 결과물이 좋아져요.',
+  '약 10분 정도 걸려요. 답변을 바탕으로 촬영을 준비해요.',
   '디렉터가 코디북과 촬영 장소를 고르는 데 써요.',
   '답변은 촬영 컨셉과 장소에 그대로 반영돼요.',
   '추가 옵션과 동의만 확인하면 끝나요.',
@@ -44,13 +45,20 @@ const purposes = [
   { value: '추억', label: '추억' },
   { value: '비즈니스', label: '비즈니스 프로필' },
 ];
+const saveFeedback = {
+  idle: { icon: 'customer/clock', label: '자동 저장돼요' },
+  saving: { icon: 'customer/clock', label: '저장 중이에요' },
+  saved: { icon: 'solar/check-circle-bold', label: '저장했어요' },
+  error: { icon: 'customer/warning', label: '저장하지 못했어요. 다시 시도해주세요.' },
+  closed: { icon: 'solar/document-text-bold', label: '제출한 답변을 확인하는 화면이에요' },
+} as const;
 
 function pillLabel(label: string, checked: boolean) {
   return (
-    <>
+    <span className={styles.pillLabel}>
       {checked && <Icon name="solar/check-circle-bold" size={14} />}
       {label}
-    </>
+    </span>
   );
 }
 
@@ -103,6 +111,8 @@ export function Survey({
     (addon) => ['rental', 'outfit', 'shopping'].includes(addon.id) && addon.quantity > 0,
   );
   const closed = !canEditSurvey(shoot, now);
+  const feedback = saveFeedback[closed ? 'closed' : saveState];
+  const surveyPhotos = shoot.uploads.filter((asset) => asset.kind === 'survey');
 
   useEffect(() => {
     currentView.current = { active, page };
@@ -179,7 +189,7 @@ export function Survey({
     setValidation('');
     const issues = surveyIssues(answers, {
       wardrobe,
-      hasFacePhoto: shoot.uploads.some((asset) => asset.kind === 'survey'),
+      hasFacePhoto: surveyPhotos.length > 0,
     });
     const invalid = issues.find((issue) => page === 4 || issue.page === page);
     const unread = page === 4 ? [1, 2, 3].find((number) => !done.includes(number)) : undefined;
@@ -252,26 +262,25 @@ export function Survey({
   return (
     <>
       <header className={layout.stack}>
-        <p className={layout.overline}>STEP 3 · 설문 {page}/4</p>
+        <p className={layout.overline}>설문 {page}/4</p>
         <h1>{pageTitles[page - 1]}</h1>
         <p>{pageDescriptions[page - 1]}</p>
       </header>
-      <div className={styles.pageProgress} aria-label={`설문 ${page}/4`}>
+      <ol className={styles.pageProgress} aria-label={`설문 ${page}/4`}>
         {pageLabels.map((label, index) => (
-          <span
+          <li
             key={label}
             data-active={index < page || undefined}
             aria-current={index + 1 === page ? 'step' : undefined}
           >
-            <i />
             {label}
-          </span>
+          </li>
         ))}
-      </div>
+      </ol>
       {validation && <Notice tone="error">{validation}</Notice>}
       {closed && <Notice>설문 편집이 종료됐어요. 변경이 필요하면 담당자에게 알려주세요.</Notice>}
       <fieldset
-        className={`${layout.fieldSet} ${styles.fields} ${page === 3 ? styles.photoQuestions : ''}`}
+        className={`${layout.fieldSet} ${styles.fields}`}
         disabled={busy || closed || savingPage}
       >
         {page === 1 && (
@@ -287,7 +296,9 @@ export function Survey({
                 value: String(number),
                 label: (
                   <span
+                    role="img"
                     aria-label={`${number}점`}
+                    className={styles.star}
                     data-filled={Number(answers.firstImpression) >= number || undefined}
                   >
                     <Icon name="solar/star-bold" size={27} />
@@ -311,36 +322,37 @@ export function Survey({
               <p className={layout.small}>
                 정면 얼굴 1장 이상 · 전신 사진이 있으면 더 좋아요 · 장당 10MB까지
               </p>
-              <div className={styles.uploadGrid}>
-                {shoot.uploads
-                  .filter((asset) => asset.kind === 'survey')
-                  .map((asset) => (
-                    <a key={asset.id} href={asset.url} target="_blank" rel="noreferrer">
-                      <span className={styles.photoPreview}>
-                        <Icon name="image" size={20} />
-                        {asset.url && (
-                          <Image
-                            key={asset.url}
-                            unoptimized
-                            src={asset.url}
-                            alt=""
-                            width={108}
-                            height={72}
-                            onError={(event) => {
-                              event.currentTarget.hidden = true;
-                            }}
-                          />
-                        )}
-                      </span>
-                      <span>{asset.name}</span>
-                    </a>
-                  ))}
+              <div
+                className={styles.uploadGrid}
+                data-empty={surveyPhotos.length === 0 || undefined}
+              >
+                {surveyPhotos.map((asset) => (
+                  <a key={asset.id} href={asset.url} target="_blank" rel="noreferrer">
+                    <span className={styles.photoPreview}>
+                      <Icon name="image" size={20} />
+                      {asset.url && (
+                        <Image
+                          key={asset.url}
+                          unoptimized
+                          src={asset.url}
+                          alt=""
+                          width={108}
+                          height={72}
+                          onError={(event) => {
+                            event.currentTarget.hidden = true;
+                          }}
+                        />
+                      )}
+                    </span>
+                    <span>{asset.name}</span>
+                  </a>
+                ))}
                 <div className={styles.addPhoto}>
                   <Icon name="solar/camera-bold" size={20} />
                   <UploadDropzone
                     multiple={false}
                     className={styles.uploadTile}
-                    label="추가"
+                    label="사진 추가"
                     accept="image/jpeg,image/png,image/webp"
                     disabled={busy || closed || savingPage}
                     onFilesSelected={(files) => {
@@ -375,7 +387,7 @@ export function Survey({
             {wardrobe && (
               <Notice className={styles.notice}>
                 <strong>의류 대여 · 1코디 제작 · 동행쇼핑을 신청하셨네요</strong>
-                <p>아래 체형 · 사이즈 정보가 꼭 필요해요. 신청하지 않으셨다면 선택 항목이에요.</p>
+                <p>잘 맞는 옷을 준비할 수 있도록 체형과 사이즈를 알려주세요.</p>
               </Notice>
             )}
             <section className={layout.stack}>
@@ -433,6 +445,7 @@ export function Survey({
           <>
             <TextArea
               label="촬영하게 된 계기를 알려주세요"
+              placeholder="예: 소개팅 앱에 쓸 새 프로필 사진이 필요해요."
               required
               value={value('motivation')}
               onValueChange={(next) => put('motivation', next)}
@@ -471,6 +484,7 @@ export function Survey({
             </fieldset>
             <TextArea
               label="촬영하면서 걱정되는 점이 있나요? (선택)"
+              placeholder="표정이나 포즈 등 미리 알려주고 싶은 점을 적어주세요."
               value={value('concerns')}
               onValueChange={(next) => put('concerns', next)}
             />
@@ -506,7 +520,7 @@ export function Survey({
                     className={styles.purposeChoice}
                     key={addon.id}
                     type="checkbox"
-                    title={`${addon.name} +${addon.price.toLocaleString('ko-KR')}${addon.quantityMode === 'outfit' ? '/벌' : ''}`}
+                    title={`${addon.name} +${money(addon.price)}${addon.quantityMode === 'outfit' ? '/벌' : ''}`}
                     checked={interests?.includes(addon.id) ?? false}
                     leadingIcon={
                       interests?.includes(addon.id) ? (
@@ -574,9 +588,11 @@ export function Survey({
               <h2 className={styles.fieldTitle}>
                 <Icon name="shield" size={18} /> 촬영 전 주의사항 (필독)
               </h2>
-              <p>· 촬영 전날은 음주 · 과식 · 무리한 운동을 피하고 충분히 주무세요.</p>
-              <p>· 촬영 장소는 코디와 설문을 보고 정해지면 바로 안내드려요.</p>
-              <p>· 상담은 오전 11시~오후 8시, 촬영 중에는 답변이 늦을 수 있어요.</p>
+              <ul className={styles.safetyNotes}>
+                <li>촬영 전날은 음주 · 과식 · 무리한 운동을 피하고 충분히 주무세요.</li>
+                <li>촬영 장소는 코디와 설문을 보고 정해지면 바로 안내드려요.</li>
+                <li>상담은 오전 11시~오후 8시, 촬영 중에는 답변이 늦을 수 있어요.</li>
+              </ul>
               <label className={styles.consentCard}>
                 <input
                   type="checkbox"
@@ -584,13 +600,12 @@ export function Survey({
                   onChange={(event) => put('safetyRead', event.target.checked)}
                 />
                 <span>주의사항을 모두 확인했어요</span>
-                <Icon name="customer/chevron" size={18} />
               </label>
             </section>
           </>
         )}
       </fieldset>
-      <SceneFooter>
+      <SceneFooter sticky>
         {closed ? (
           <Button fullWidth onClick={() => onNavigate('home')}>
             나의 촬영 홈으로
@@ -611,22 +626,13 @@ export function Survey({
             </Button>
           </div>
         )}
-        {(page < 4 || (saveState !== 'idle' && saveState !== 'saved')) && (
-          <p className={styles.saveStatus} role="status">
-            <Icon name="solar/check-circle-bold" size={12} />
-            {closed
-              ? '제출한 답변을 확인하는 화면이에요'
-              : saveState === 'saving'
-                ? '저장 중이에요'
-                : saveState === 'error'
-                  ? '저장하지 못했어요. 다시 시도해주세요.'
-                  : saveState === 'saved'
-                    ? '저장했어요'
-                    : '자동 저장돼요'}{' '}
-            ·{' '}
-            {shoot.survey?.dueAt
-              ? `${shootDate(shoot.survey.dueAt)}까지 제출`
-              : '촬영 3일 전까지 제출'}
+        {(closed || page < 4 || saveState === 'saving' || saveState === 'error') && (
+          <p className={styles.saveStatus} data-state={closed ? 'closed' : saveState} role="status">
+            <Icon name={feedback.icon} size={14} />
+            {feedback.label}
+            {!closed &&
+              saveState !== 'error' &&
+              ` · ${shoot.survey?.dueAt ? shootDate(shoot.survey.dueAt) : '촬영 3일 전'}까지 제출`}
           </p>
         )}
       </SceneFooter>
@@ -657,24 +663,26 @@ export function SurveyComplete({ shoot, onNavigate, onHelp }: SurveyViewProps) {
           장소와 코디가 정해지면 바로 알려드릴게요.
         </p>
       </header>
-      <section className={`${layout.card} ${styles.completeSteps}`}>
-        <p className={styles.completeRow}>
+      <ol className={`${layout.card} ${styles.completeSteps}`} aria-label="제출 후 진행 순서">
+        <li className={styles.completeRow}>
           <Icon name="solar/check-circle-bold" size={17} />
           설문 제출 완료
-        </p>
-        <p className={styles.completeRow}>
+        </li>
+        <li className={styles.completeRow}>
           <Icon name="solar/magic-stick-3-bold" size={17} />
           디렉터가 코디 · 촬영 장소 설계 중
-        </p>
-        <p className={styles.completeRow}>
+        </li>
+        <li className={styles.completeRow}>
           <Icon name="calendar" size={17} />
           장소 · 코디가 정해지면 바로 안내
-        </p>
-      </section>
+        </li>
+      </ol>
       <section className={`${layout.card} ${styles.completeSummary}`}>
         <div className={styles.completeLinks}>
-          <p className={layout.small}>제출한 내용</p>
-          <button onClick={() => onNavigate('home')}>나의 촬영 홈으로</button>
+          <h2 className={styles.fieldTitle}>제출한 내용</h2>
+          <Button variant="ghost" size="sm" onClick={() => onNavigate('home')}>
+            나의 촬영 홈으로
+          </Button>
         </div>
         <InfoRow label="촬영 계기" value={String(answer.motivation ?? '')} />
         <InfoRow
@@ -698,10 +706,14 @@ export function SurveyComplete({ shoot, onNavigate, onHelp }: SurveyViewProps) {
                 ? `${shootDate(shoot.survey.dueAt)}까지 다시 열어 고칠 수 있어요`
                 : '편집 기한은 담당자에게 확인해주세요'}
           </p>
-          {editable && <button onClick={() => onNavigate('survey')}>제출한 내용 수정하기</button>}
+          {editable && (
+            <Button variant="ghost" size="sm" onClick={() => onNavigate('survey')}>
+              제출한 내용 수정하기
+            </Button>
+          )}
         </div>
       </section>
-      <SceneFooter>
+      <SceneFooter sticky>
         <Button variant="secondary" fullWidth onClick={() => onNavigate('preparation')}>
           촬영 준비 안내 보기
         </Button>

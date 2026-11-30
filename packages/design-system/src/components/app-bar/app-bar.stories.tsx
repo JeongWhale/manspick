@@ -31,6 +31,7 @@ export const Default: Story = {
 
 export const WithBackButton: Story = {
   args: {
+    variant: 'customer',
     onBack: fn(),
     brand: (
       <a href="#home" aria-label="MANSPICK 홈">

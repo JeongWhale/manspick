@@ -3,8 +3,6 @@ import { CustomerLogin } from '../../../features/customer/customer-login';
 
 export default function Page() {
   const demoEnabled =
-    process.env.NODE_ENV === 'development' ||
-    process.env.MANSPICK_PUBLIC_TEST === 'true' ||
-    process.env.MANSPICK_PRODUCTION_DEMO_LOGIN === 'true';
+    process.env.NODE_ENV === 'development' || process.env.MANSPICK_PRODUCTION_DEMO_LOGIN === 'true';
   return <CustomerLogin demoEnabled={demoEnabled} />;
 }

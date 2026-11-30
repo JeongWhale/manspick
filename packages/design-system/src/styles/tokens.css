@@ -167,6 +167,8 @@
   --mp-panel-border: var(--mp-color-border-subtle);
   --mp-panel-radius: var(--mp-radius-16);
   --mp-panel-padding: var(--mp-space-24);
+  /* 고객 예약·설문·개인 화면에서 상단바와 본문을 같은 선에 맞춥니다. */
+  --mp-customer-page-gutter: var(--mp-space-24);
   --mp-date-cell-selected-bg: var(--mp-button-primary-bg);
   --mp-date-cell-selected-border: var(--mp-color-border-accent);
   --mp-date-cell-radius: var(--mp-radius-12);
@@ -191,4 +193,9 @@
   --border-strong: var(--mp-color-border-strong);
   --font: var(--mp-font-body);
   --radius: var(--mp-radius-16);
+}
+@media (max-width: 360px) {
+  :root {
+    --mp-customer-page-gutter: var(--mp-space-16);
+  }
 }

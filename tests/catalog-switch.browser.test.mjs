@@ -49,7 +49,18 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
       },
     ],
     resolve: { dedupe: ['react', 'react-dom'] },
-    optimizeDeps: { entries: [], include: ['react', 'react-dom/client'] },
+    optimizeDeps: {
+      entries: [],
+      include: [
+        'react',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        '@manspick/design-system/components',
+        '@manspick/design-system/icons',
+        '@manspick/design-system/patterns',
+      ],
+    },
     server: {
       host: '127.0.0.1',
       port: 0,
@@ -85,7 +96,6 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
         { id: 'r1', name: '운영 직원 A', role: 'staff', active: true },
       ],
       directorSkills: [],
-      directorPackageSkills: [],
       policy: {
         holdHours: 24,
         holdCutoffHours: 2,
@@ -120,7 +130,17 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
           status: 409,
           json: { error: { code: 'CONFLICT', message: '이미 등록된 이메일입니다.' } },
         });
-      const account = { ...body, id: 'new-staff', active: true, version: 0 };
+      const { name, email, role, username } = body;
+      const account = {
+        name,
+        email,
+        role,
+        username,
+        isCeo: false,
+        id: 'new-staff',
+        active: true,
+        version: 0,
+      };
       staff.push(account);
       await route.fulfill({ status: 201, json: { data: account } });
     });
@@ -209,7 +229,7 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
     assert.equal(await draftSwitch.isChecked(), true);
     assert.equal(submissions.length, 3);
     await page.getByRole('button', { name: '닫기', exact: true }).click();
-    await page.getByText('디렉터 배정 기준', { exact: true }).click();
+    await page.getByRole('tab', { name: '디렉터 배정 기준', exact: true }).click();
     const director = page.getByRole('combobox', { name: '디렉터', exact: true });
     await director.selectOption('d2');
     assert.equal(await director.inputValue(), 'd2');
@@ -264,13 +284,21 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
       true,
     );
 
-    await page.goto(`${server.resolvedUrls.local[0]}switch-test?settings`);
+    await page.goto(`${server.resolvedUrls.local[0]}switch-test?settings`, {
+      waitUntil: 'domcontentloaded',
+    });
     await page.getByRole('tab', { name: '운영자', exact: true }).click();
     await page.getByRole('tabpanel').getByText('디렉터 A', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: '디렉터 A 편집', exact: true }).count(), 0);
     await page.getByRole('button', { name: '직원 추가', exact: true }).click();
     const create = page.getByRole('dialog', { name: '직원 계정 등록', exact: true });
+    assert.deepEqual(
+      await create.getByRole('combobox', { name: '역할' }).locator('option').allTextContents(),
+      ['운영 직원', '디렉터'],
+    );
     await create.getByRole('textbox', { name: '이름', exact: true }).fill('신규 직원');
+    await create.getByLabel('로그인 아이디').fill('new-staff');
+    await create.getByLabel('초기 비밀번호').fill('test-password');
     const email = create.getByRole('textbox', { name: '회사 이메일', exact: true });
     await email.fill('duplicate@example.test');
     await create.getByRole('button', { name: '계정 저장', exact: true }).click();
@@ -282,6 +310,8 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
     assert.deepEqual(staffSubmissions[1], {
       name: '신규 직원',
       email: 'new@example.test',
+      username: 'new-staff',
+      password: 'test-password',
       role: 'staff',
     });
 

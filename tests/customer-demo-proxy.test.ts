@@ -1,10 +1,10 @@
-// 운영 화면의 테스트 로그인과 쿠키·예약·파일의 환경 격리를 확인합니다.
+// 운영 API에서 체험 로그인의 쿠키·예약·파일이 지정된 가상 고객에게만 연결되는지 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { customerApiRequest } from '../apps/frontend-customer-page/src/server/customer-demo-proxy';
 
 const production = 'https://manspick-user.manspick.workers.dev';
-const staging = 'https://manspick-customer-test.winningant8.workers.dev';
+const otherOrigin = 'https://other-customer.example';
 const token = '3'.repeat(64);
 const demo = '__Host-manspick_demo=' + token;
 const real = 'manspick_customer=real-customer; manspick_staff=real-staff';
@@ -42,8 +42,8 @@ test('explicit production demo login creates only the isolated fixture session',
     });
     const res = await customerApiRequest(incoming, true, unexpected, async (url, init) => {
       const out = new Request(url, init);
-      assert.equal(out.url, staging + '/api/auth/customer/demo');
-      assert.equal(out.headers.get('origin'), staging);
+      assert.equal(out.url, production + '/api/auth/customer/demo');
+      assert.equal(out.headers.get('origin'), production);
       assert.equal(out.headers.get('cookie'), null);
       assert.equal(out.headers.get('authorization'), null);
       assert.deepEqual(await out.json(), { last4 });
@@ -61,7 +61,7 @@ test('explicit production demo login creates only the isolated fixture session',
 });
 
 test('production and non-production modes retain their own API, even with a demo cookie', async () => {
-  for (const origin of [staging, 'http://localhost:3001']) {
+  for (const origin of [otherOrigin, 'http://localhost:3001']) {
     const req = new Request(origin + '/api/auth/customer/demo', { method: 'POST' });
     assert.equal(
       (
@@ -79,20 +79,7 @@ test('production and non-production modes retain their own API, even with a demo
     );
   }
   const disabled = new Request(production + '/api/auth/customer/demo', { method: 'POST' });
-  assert.equal(
-    (
-      await customerApiRequest(
-        disabled,
-        false,
-        async (got) => {
-          assert.equal(got, disabled);
-          return new Response(null, { status: 404 });
-        },
-        unexpected,
-      )
-    ).status,
-    404,
-  );
+  assert.equal((await customerApiRequest(disabled, false, unexpected, unexpected)).status, 404);
   for (const [path, method] of [
     ['catalog', 'GET'],
     ['bookings', 'POST'],
@@ -154,7 +141,7 @@ test('checks same origin and fixture ownership before forwarding session traffic
     'bookings/' + id + '/overview?unknown=1',
   ]) {
     const res = await customerApiRequest(request(path), true, unexpected, async (url, init) => {
-      assert.equal(url, staging + '/api/session');
+      assert.equal(url, production + '/api/session');
       assert.equal(new Headers(init?.headers).get('cookie'), 'manspick_customer=' + token);
       return Response.json(session(id));
     });
@@ -181,8 +168,8 @@ test('authenticated survey updates and logout only carry the test customer cooki
       const out = new Request(url, init);
       assert.equal(out.headers.get('cookie'), 'manspick_customer=' + token);
       assert.equal(out.headers.get('authorization'), null);
-      if (out.url === staging + '/api/session') return Response.json(session(id));
-      assert.equal(out.url, staging + survey);
+      if (out.url === production + '/api/session') return Response.json(session(id));
+      assert.equal(out.url, production + survey);
       assert.deepEqual(await out.json(), data);
       return Response.json(
         { data: { saved: true } },
@@ -198,8 +185,8 @@ test('authenticated survey updates and logout only carry the test customer cooki
     true,
     unexpected,
     async (url, init) => {
-      if (url === staging + '/api/session') return Response.json(session(id));
-      assert.equal(url, staging + '/api/auth/logout');
+      if (url === production + '/api/session') return Response.json(session(id));
+      assert.equal(url, production + '/api/auth/logout');
       assert.equal(init?.method, 'POST');
       return Response.json(
         { data: { ok: true } },
@@ -213,7 +200,7 @@ test('authenticated survey updates and logout only carry the test customer cooki
   ]);
 });
 
-test('only the fixture upload and its visible files can cross into the test environment', async () => {
+test('only the fixture upload and its visible files are accessible through the production binding', async () => {
   for (const uploadShootId of [id, 'private-production-shoot']) {
     const form = new FormData();
     form.set('shootId', uploadShootId);
@@ -224,9 +211,9 @@ test('only the fixture upload and its visible files can cross into the test envi
       true,
       unexpected,
       async (url, init) => {
-        if (url === staging + '/api/session') return Response.json(session(id));
+        if (url === production + '/api/session') return Response.json(session(id));
         assert.equal(uploadShootId, id);
-        assert.equal(url, staging + '/api/uploads');
+        assert.equal(url, production + '/api/uploads');
         const req = new Request(url, init);
         assert.equal(req.headers.get('Idempotency-Key'), 'abc');
         const body = await req.formData();
@@ -243,10 +230,10 @@ test('only the fixture upload and its visible files can cross into the test envi
       true,
       unexpected,
       async (url) => {
-        if (url === staging + '/api/session') return Response.json(session(id));
-        if (url === staging + '/api/uploads?shootId=' + id)
+        if (url === production + '/api/session') return Response.json(session(id));
+        if (url === production + '/api/uploads?shootId=' + id)
           return Response.json({ data: { items: [{ id: 'visible', shootId: id }] } });
-        assert.equal(url, staging + '/api/uploads/visible/blob');
+        assert.equal(url, production + '/api/uploads/visible/blob');
         return new Response('image', {
           headers: { 'Content-Type': 'image/png', 'Content-Security-Policy': 'sandbox' },
         });

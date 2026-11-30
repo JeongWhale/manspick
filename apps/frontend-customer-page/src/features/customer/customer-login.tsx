@@ -4,7 +4,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { googleSignInLogo, sourceImages } from '@manspick/design-system/assets';
-import { Button, Notice } from '@manspick/design-system/components';
+import { Badge, Button, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { Dialog, SectionHeader } from '@manspick/design-system/patterns';
 import { api } from '@manspick/web/client';
@@ -83,39 +83,40 @@ export function CustomerLogin({ demoEnabled }: { demoEnabled: boolean }) {
         <div className={styles.form}>
           <SectionHeader
             className={styles.heading}
-            title="내 촬영 로그인"
+            title="맨즈픽 로그인"
             description="촬영 일정과 준비 사항을 확인하세요."
           />
           <div className={styles.methods}>
             {(['kakao', 'google'] as const).map((method) => (
-              <div key={method}>
-                <Button
-                  fullWidth
-                  variant={method === 'kakao' ? 'kakao' : 'secondary'}
-                  className={method === 'google' ? styles.google : undefined}
-                  leadingIcon={
-                    method === 'kakao' ? (
-                      <Icon name="ri/kakao-talk-fill" size={20} />
-                    ) : (
-                      <Image src={googleSignInLogo} width={20} height={20} alt="" unoptimized />
-                    )
-                  }
-                  aria-describedby={recent === method ? 'recent-provider' : undefined}
-                  disabled={recent === undefined || Boolean(pending)}
-                  onClick={() => {
-                    setError('');
-                    setProvider(method);
-                  }}
-                >
-                  {providers[method]} 로그인
-                </Button>
-                {recent === method && (
-                  <p id="recent-provider" className={styles.recentProvider}>
-                    <Icon name="customer/clock" size={14} />
-                    최근 로그인한 방법
-                  </p>
-                )}
-              </div>
+              <Button
+                key={method}
+                fullWidth
+                variant={method === 'kakao' ? 'kakao' : 'secondary'}
+                className={method === 'google' ? styles.google : undefined}
+                leadingIcon={
+                  method === 'kakao' ? (
+                    <Icon name="ri/kakao-talk-fill" size={20} />
+                  ) : (
+                    <Image src={googleSignInLogo} width={20} height={20} alt="" unoptimized />
+                  )
+                }
+                trailingIcon={
+                  recent === method && (
+                    <Badge>
+                      <span id="recent-provider">최근 로그인</span>
+                    </Badge>
+                  )
+                }
+                aria-labelledby={`login-${method}`}
+                aria-describedby={recent === method ? 'recent-provider' : undefined}
+                disabled={recent === undefined || Boolean(pending)}
+                onClick={() => {
+                  setError('');
+                  setProvider(method);
+                }}
+              >
+                <span id={`login-${method}`}>{providers[method]} 로그인</span>
+              </Button>
             ))}
           </div>
         </div>

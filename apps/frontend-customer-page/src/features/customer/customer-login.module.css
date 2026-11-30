@@ -70,8 +70,14 @@
   display: grid;
   gap: var(--mp-space-12);
 }
-.methods button {
+.methods button[data-variant] {
+  flex-wrap: wrap;
+  padding-inline: var(--mp-space-12);
   border-radius: var(--mp-radius-12);
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h2-weight);
+  line-height: var(--mp-type-h3-line-height);
+  letter-spacing: -0.025em;
 }
 .methods .google[data-variant] {
   background: var(--mp-color-brand-google-button);
@@ -80,13 +86,10 @@
 .methods .google:hover:not(:disabled) {
   background: color-mix(in srgb, var(--mp-color-brand-google-button) 92%, var(--mp-color-bg-base));
 }
-.recentProvider {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--mp-space-4);
-  margin: var(--mp-space-8) 0 0;
-  color: var(--mp-color-text-secondary);
+.methods :global(.badge) {
+  border-radius: var(--mp-radius-full);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: inherit;
   font-size: var(--mp-type-caption-size);
   line-height: var(--mp-type-caption-line-height);
 }

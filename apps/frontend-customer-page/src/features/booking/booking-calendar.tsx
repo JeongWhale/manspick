@@ -12,11 +12,13 @@ export function BookingCalendar({
   days,
   horizonWeeks,
   value,
+  timeOptions,
   onValueChange,
 }: {
   days: CalendarDay[];
   horizonWeeks: number;
   value: string;
+  timeOptions: { date: string; time: string }[];
   onValueChange: (value: string) => void;
 }) {
   const months = [...new Set(days.map((day) => day.date.slice(0, 7)))];
@@ -28,6 +30,9 @@ export function BookingCalendar({
   const [year, monthNumber] = month.split('-').map(Number);
   const offset = new Date(year, monthNumber - 1, 1).getDay();
   const count = new Date(year, monthNumber, 0).getDate();
+  const counts = new Map<string, number>();
+  for (const option of timeOptions) counts.set(option.date, (counts.get(option.date) ?? 0) + 1);
+
   function changeMonth(index: number) {
     setMonthIndex(index);
     onValueChange('');
@@ -70,6 +75,7 @@ export function BookingCalendar({
         {Array.from({ length: count }, (_, index) => {
           const day = index + 1;
           const date = `${month}-${String(day).padStart(2, '0')}`;
+          const chosen = counts.get(date) ?? 0;
           const available =
             days.find((entry) => entry.date === date)?.slots.some((slot) => slot.available) ??
             false;
@@ -77,9 +83,10 @@ export function BookingCalendar({
             <DateCell
               key={date}
               day={day}
-              aria-label={`${year}년 ${monthNumber}월 ${day}일${available ? ' 예약 가능' : ' 마감'}`}
+              aria-label={`${year}년 ${monthNumber}월 ${day}일${available ? ' 예약 가능' : ' 마감'}${chosen ? `, 희망 시간 ${chosen}개 선택됨` : ''}`}
               selected={date === value}
-              marker={available}
+              data-choice-count={chosen ? `${chosen}개` : undefined}
+              marker={available && !chosen}
               disabled={!available}
               onClick={() => onValueChange(date)}
             />
@@ -87,7 +94,13 @@ export function BookingCalendar({
         })}
       </div>
       <p className={styles.legend}>
-        <span>예약 가능</span> 흐린 날짜는 마감 · {horizonWeeks}주 앞까지 예약
+        {days.some((day) => day.slots.some((slot) => slot.available)) ? (
+          <>
+            <span>예약 가능</span> 흐린 날짜는 선택 불가 · {horizonWeeks}주 앞까지 예약
+          </>
+        ) : (
+          <>선택한 촬영 구성으로 예약할 수 있는 일정이 없어요.</>
+        )}
       </p>
     </section>
   );

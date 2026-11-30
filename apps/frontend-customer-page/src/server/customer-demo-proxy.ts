@@ -1,9 +1,8 @@
-// 운영 고객 앱의 체험 세션은 공개 테스트의 지정된 두 촬영에만 연결합니다.
+// 운영 고객 앱의 체험 세션은 운영 API의 지정된 두 가상 촬영에만 연결합니다.
 import type { SessionDTO } from '@manspick/contracts';
 import { proxyRequest } from '@manspick/web/proxy';
 
 const productionOrigin = 'https://manspick-user.manspick.workers.dev';
-const demoOrigin = 'https://manspick-customer-test.winningant8.workers.dev';
 const demoCookie = '__Host-manspick_demo';
 const sessionCookie = 'manspick_customer';
 const loginPath = '/api/auth/customer/demo';
@@ -77,7 +76,7 @@ async function verifiedFixture(response: Response) {
 }
 
 function demoFetch(send: typeof fetch, path: string, token?: string, request?: Request) {
-  const headers = new Headers({ Origin: demoOrigin });
+  const headers = new Headers({ Origin: productionOrigin });
   if (token) headers.set('Cookie', `${sessionCookie}=${token}`);
   const body = request?.body;
   if (body) {
@@ -94,7 +93,7 @@ function demoFetch(send: typeof fetch, path: string, token?: string, request?: R
     credentials: 'omit',
     cache: 'no-store',
   };
-  return send(demoOrigin + path, init);
+  return send(productionOrigin + path, init);
 }
 
 async function login(request: Request, send: typeof fetch) {
@@ -110,7 +109,7 @@ async function login(request: Request, send: typeof fetch) {
     send,
     loginPath,
     undefined,
-    new Request(demoOrigin, {
+    new Request(productionOrigin, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ last4 }),
@@ -150,7 +149,7 @@ async function upload(request: Request, send: typeof fetch, token: string, id: s
     send,
     '/api/uploads',
     token,
-    new Request(demoOrigin, { method: 'POST', body: data, headers }),
+    new Request(productionOrigin, { method: 'POST', body: data, headers }),
   );
 }
 
@@ -199,14 +198,16 @@ export async function customerApiRequest(
   request: Request,
   enabled: boolean,
   production = (req: Request) => proxyRequest(req, 'user'),
-  send: typeof fetch = fetch,
+  send: typeof fetch = (url, init) =>
+    proxyRequest(new Request(url, init), 'user', { customerFixture: true }),
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.origin !== productionOrigin) return production(request);
   const cookies = (request.headers.get('Cookie') ?? '').split(';').map((part) => part.trim());
   const entry = cookies.find((part) => part.startsWith(demoCookie + '='));
   const route = request.method + ' ' + url.pathname;
-  const signingIn = enabled && url.pathname === loginPath;
+  const signingIn = url.pathname === loginPath;
+  if (signingIn && !enabled) return error(404, 'NOT_FOUND', '요청한 경로를 찾을 수 없습니다.');
   if (!entry && !signingIn) return production(request);
   if (publicProductionRoutes.has(route) || productionLoginRoutes.has(route)) {
     const headers = new Headers(request.headers);
@@ -242,7 +243,7 @@ export async function customerApiRequest(
         send,
         '/api/auth/logout',
         token,
-        new Request(demoOrigin, { method: 'POST' }),
+        new Request(productionOrigin, { method: 'POST' }),
       );
       return clearDemo(passthrough(response));
     }

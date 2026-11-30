@@ -13,18 +13,20 @@
 .shell :where(input[type='checkbox'], input[type='radio']) {
   padding: 0;
 }
-.shell:has(> .footer) {
+.shell:has(.stickyFooter) {
   display: flex;
   flex-direction: column;
 }
-.shell:has(> .footer) .main {
+.shell:has(.stickyFooter) .main {
   display: flex;
   flex-direction: column;
   flex: 1;
 }
-.shell .appBar {
-  padding-inline: var(--mp-space-24);
-  border-bottom: 1px solid var(--mp-color-border-subtle);
+.sceneContent:not([hidden]) {
+  display: contents;
+}
+.main:has(.stickyFooter) {
+  padding-bottom: 0;
 }
 .logo {
   display: block;
@@ -33,13 +35,13 @@
   background-color: var(--mp-color-bg-warning-on-base);
 }
 .main {
-  padding: 24px;
+  padding: var(--mp-space-24) var(--mp-customer-page-gutter);
   display: grid;
   gap: var(--mp-space-20);
   min-width: 0;
 }
 .shell .stepHeader {
-  padding: 14px 24px 16px;
+  padding: 14px var(--mp-customer-page-gutter) 16px;
 }
 .stepHeader > div:first-child {
   position: relative;
@@ -80,24 +82,33 @@
   background: transparent;
   color: var(--mp-color-text-tertiary);
 }
-.shell .footer {
+.footer,
+.shell .stickyFooter {
   display: grid;
   gap: 12px;
-  padding: 16px 24px max(32px, env(safe-area-inset-bottom));
+  padding: 16px var(--mp-customer-page-gutter) max(32px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--mp-color-border-subtle);
   background: var(--mp-color-bg-surface);
 }
-.footer p {
+.shell .stickyFooter {
+  margin-top: auto;
+}
+.footer p,
+.stickyFooter p {
   font-size: var(--mp-type-caption-size);
   color: var(--mp-color-text-secondary);
   line-height: 1.6;
   text-align: center;
 }
 .sceneFooter {
-  margin-inline: -24px;
+  margin-inline: calc(0px - var(--mp-customer-page-gutter));
   margin-bottom: -24px;
 }
-.footer button {
+.stickyFooter.sceneFooter {
+  margin-bottom: 0;
+}
+.footer button,
+.stickyFooter button {
   width: 100%;
 }
 :where(.shell) button[data-variant] {
@@ -213,15 +224,9 @@
 }
 @media (max-width: 360px) {
   .main {
-    padding: 20px 16px;
-  }
-  .shell .stepHeader,
-  .shell .appBar,
-  .shell .footer {
-    padding-inline: 16px;
+    padding-block: var(--mp-space-20);
   }
   .sceneFooter {
-    margin-inline: -16px;
     margin-bottom: -20px;
   }
   :where(.card) {

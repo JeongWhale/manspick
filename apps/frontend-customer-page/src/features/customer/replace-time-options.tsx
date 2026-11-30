@@ -102,40 +102,37 @@ export function ReplaceTimeOptions({
             </Notice>
           )}
           {!data && busy && <Loading />}
-          {data && !data.days.some((day) => day.slots.some((slot) => slot.available)) ? (
-            <Notice>현재 담당 디렉터가 촬영할 수 있는 시간이 없습니다.</Notice>
-          ) : (
-            data && (
-              <>
-                <BookingCalendar
-                  days={data.days}
-                  horizonWeeks={data.horizonWeeks}
-                  value={date}
-                  onValueChange={setDate}
-                />
-                <div className={styles.times} aria-label="가능한 촬영 시간">
-                  {data.days
-                    .find((day) => day.date === date)
-                    ?.slots.map((slot) => (
-                      <TimeSlot
-                        key={slot.time}
-                        label={slot.time}
-                        availability={slot.available ? 'available' : 'unavailable'}
-                        selected={choices.some(
-                          (choice) => choice.date === date && choice.time === slot.time,
-                        )}
-                        onClick={() => toggle(slot.time)}
-                      />
-                    ))}
-                </div>
-                {choices.length > 0 && (
-                  <p aria-live="polite">
-                    선택한 일정 ·{' '}
-                    {choices.map((choice) => `${choice.date} ${choice.time}`).join(', ')}
-                  </p>
-                )}
-              </>
-            )
+          {data && (
+            <>
+              <BookingCalendar
+                days={data.days}
+                horizonWeeks={data.horizonWeeks}
+                value={date}
+                timeOptions={choices}
+                onValueChange={setDate}
+              />
+              <div className={styles.times} aria-label="가능한 촬영 시간">
+                {data.days
+                  .find((day) => day.date === date)
+                  ?.slots.map((slot) => (
+                    <TimeSlot
+                      key={slot.time}
+                      label={slot.time}
+                      availability={slot.available ? 'available' : 'unavailable'}
+                      selected={choices.some(
+                        (choice) => choice.date === date && choice.time === slot.time,
+                      )}
+                      onClick={() => toggle(slot.time)}
+                    />
+                  ))}
+              </div>
+              {choices.length > 0 && (
+                <p aria-live="polite">
+                  선택한 일정 ·{' '}
+                  {choices.map((choice) => `${choice.date} ${choice.time}`).join(', ')}
+                </p>
+              )}
+            </>
           )}
         </div>
       </Dialog>

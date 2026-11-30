@@ -2,16 +2,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Button, Loading, Notice } from '@manspick/design-system/components';
+import { Button, Notice } from '@manspick/design-system/components';
 import { api } from '@manspick/web/client';
 
-export function SocialAccess({ token, children }: { token?: string; children: ReactNode }) {
+export function SocialAccess({ token }: { token: string }) {
   const [options, setOptions] = useState<{ providers: string[]; verified: boolean }>();
   const [error, setError] = useState('');
   const [recent, setRecent] = useState('');
   useEffect(() => {
-    if (!token) return;
     let active = true;
     api<{ providers: string[]; verified: boolean }>('/auth/customer/social')
       .then((value) => {
@@ -29,7 +27,6 @@ export function SocialAccess({ token, children }: { token?: string; children: Re
     };
   }, [token]);
   async function signIn(provider: string) {
-    if (!token) return;
     try {
       const { url } = await api<{ url: string }>('/auth/customer/social/' + provider + '/start', {
         method: 'POST',
@@ -41,11 +38,10 @@ export function SocialAccess({ token, children }: { token?: string; children: Re
       setError((e as Error).message);
     }
   }
-  if (!token || (options && (!options.providers.length || options.verified))) return children;
-  if (!options && !error) return <Loading />;
+  if (!options || !options.providers.length || options.verified) return null;
   return (
     <section>
-      <h2>예약에 사용할 계정으로 로그인</h2>
+      <h2>예약에 계정 연결하기</h2>
       {error && <Notice>{error}</Notice>}
       {options?.providers.map((p) => (
         <Button key={p} onClick={() => void signIn(p)}>
