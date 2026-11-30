@@ -1,7 +1,7 @@
 // 실제 디렉터 배정 결과와 주간 시간표를 원본의 좌우 패널에 표시합니다.
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { datePlusDays, koreaDate, SLOT_TIMES } from '@manspick/domain';
+import { datePlusDays, koreaDate } from '@manspick/domain';
 import {
   Button,
   EmptyState,
@@ -41,7 +41,11 @@ function indexWeek(slots: ScheduleDTO['slots']) {
     if (!week.byTime.has(start)) week.byTime.set(start, slot);
     if (slot.shootId) week.shootIds.add(slot.shootId);
   }
-  return { days: [...dates].sort(), directors };
+  return {
+    days: [...dates].sort(),
+    times: [...new Set(slots.map((slot) => slot.time))].sort(),
+    directors,
+  };
 }
 
 export function Schedule() {
@@ -73,7 +77,7 @@ export function Schedule() {
   }, [week, revision]);
   const current =
     data?.recentAssignments.find((s) => s.id === selected) ?? data?.recentAssignments[0];
-  const { days, directors } = useMemo(() => indexWeek(data?.slots ?? []), [data]);
+  const { days, times, directors } = useMemo(() => indexWeek(data?.slots ?? []), [data]);
 
   async function saveHoliday() {
     setBusy(true);
@@ -96,7 +100,7 @@ export function Schedule() {
     <div className={styles.screen}>
       <PageHeading
         title="디렉터 배정 · 스케줄"
-        description="고객이 일정을 고르는 순간 자동 배정 · 즉시 확정 → 필요할 때만 수동 변경 (사유 필수)"
+        description="예약 접수 시 디렉터가 자동 배정됩니다. 고객이 설문을 제출하면 담당 디렉터가 희망 일정 중 하나와 촬영 장소를 확정합니다."
         actions={<Button onClick={() => setHoliday(true)}>휴무 · 불가 등록</Button>}
       />
       {error && (
@@ -158,7 +162,7 @@ export function Schedule() {
               <div className={styles.weekHeading}>
                 <h2>
                   <Icon name="calendar" size={18} />
-                  주간 스케줄 · {days[0]} – {days.at(-1)} · 11 · 13 · 15 · 17시
+                  주간 스케줄 · {week} – {datePlusDays(week, 6)}
                 </h2>
                 <div>
                   <Button
@@ -219,7 +223,7 @@ export function Schedule() {
                       </div>
                       {days.map((day) => (
                         <div className={styles.daySlots} key={day}>
-                          {SLOT_TIMES.map((time) => {
+                          {times.map((time) => {
                             const slot = directors.get(person.id)?.byTime.get(`${day}T${time}`);
                             const label =
                               slot?.state === 'held'
@@ -327,16 +331,17 @@ function AssignmentResult({
         <span>{dateTime(shoot.startsAt)}</span>
       </div>
       <div className={styles.steps}>
-        <span>1. 난이도</span> → <span>2. 가능 일정</span> → <span>3. 업무량 균등</span>
+        <span>1. 패키지·부가서비스 자격</span> → <span>2. 가능한 희망 일정</span> →{' '}
+        <span>3. 입사일이 빠른 순</span>
       </div>
       <div className={styles.tableWrap}>
         <table>
           <thead>
             <tr>
               <th>디렉터</th>
-              <th>1. 스킬</th>
-              <th>2. 고른 시간</th>
-              <th>3. 이번 주 업무량</th>
+              <th>패키지·부가서비스</th>
+              <th>일정 가능 여부</th>
+              <th>입사일</th>
               <th>결과</th>
             </tr>
           </thead>
@@ -347,9 +352,9 @@ function AssignmentResult({
                 data-selected={candidate.directorId === shoot.directorId}
               >
                 <th>{candidate.name}</th>
-                <td>{candidate.skillEligible ? '✓ 가능' : '× 부가서비스 불가'}</td>
-                <td>{candidate.available ? '✓ 비어 있음' : '예약 불가'}</td>
-                <td>{candidate.weeklyLoad}건</td>
+                <td>{candidate.skillEligible ? '가능' : '자격 미충족'}</td>
+                <td>{candidate.available ? '가능' : '불가'}</td>
+                <td>{candidate.hiredOn ?? '미등록'}</td>
                 <td>{candidate.directorId === shoot.directorId ? '배정됨' : candidate.reason}</td>
               </tr>
             ))}
@@ -358,8 +363,8 @@ function AssignmentResult({
       </div>
       <div className={styles.resultActions}>
         <p>
-          배정 근거는 타임라인에 기록됩니다. 수동 변경 시 사유 입력 필수 · 올데이는 그날 4타임을
-          모두 비워야 배정됩니다.
+          후보표는 현재 자격과 근무 일정을 기준으로 표시합니다. 담당자를 수동으로 변경하면 변경
+          사유가 기록됩니다.
         </p>
         <AssignmentDialog shoot={shoot} busy={busy} perform={perform} operators={operators} />
         <Link href={shootHref(shoot.id)} className={styles.primaryLink}>

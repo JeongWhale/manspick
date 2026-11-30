@@ -1,0 +1,49 @@
+/* 월별 휴무 달력의 일곱 열과 저장 상태를 작은 화면에서도 읽기 쉽게 배치합니다. */
+.screen,
+.calendar {
+  display: grid;
+  gap: var(--mp-space-16);
+}
+.calendar {
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.header h2 {
+  margin: 0;
+  font-size: var(--mp-type-body-l-size);
+}
+.previous {
+  transform: rotate(90deg);
+}
+.next {
+  transform: rotate(-90deg);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  align-items: center;
+}
+.weekday,
+.summary {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+}
+.weekday {
+  padding-block: var(--mp-space-8);
+}
+.grid .day {
+  justify-self: center;
+  max-width: 100%;
+}
+.summary {
+  margin: 0;
+  border-top: 1px solid var(--mp-color-border-subtle);
+  padding-top: var(--mp-space-16);
+}

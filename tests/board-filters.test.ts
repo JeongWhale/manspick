@@ -5,7 +5,7 @@ import test from 'node:test';
 import { SHOOT_SELECT } from '../apps/server/src/shoots/access.ts';
 import { assignmentOptions } from '../apps/server/src/shoots/assignment.ts';
 import { assignBooking } from '../apps/server/src/shoots/booking-resources.ts';
-import { listBoardShoots, listShoots } from '../apps/server/src/shoots/queries.ts';
+import { listBoardShoots, listShoots, shootDetail } from '../apps/server/src/shoots/queries.ts';
 import { hash } from '../apps/server/src/security/crypto.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
 import { handleRequest } from './helpers/server.ts';
@@ -269,7 +269,8 @@ test('operator board paginates all shootings with independent counts and search 
       VALUES ('demo-preparation','hair','예약 당시 헤어',1,70000);
       INSERT INTO requests(id,shoot_id,type,state) VALUES ('board-test-request','demo-preparation','deposit','new');
       INSERT INTO notifications(id,shoot_id,kind,body,send_at)
-      VALUES ('board-test-message','demo-preparation','test','test','2026-11-05T15:00:00Z');
+      VALUES ('board-test-message','demo-preparation','test','test','2026-11-05T15:00:00Z'),
+             ('board-test-message-2','demo-preparation','test','test','2026-11-06T15:00:00Z');
     `);
     const operator = { kind: 'staff', role: 'admin', id: 'demo-admin', name: '대표' } as const;
     const now = new Date('2026-11-06T00:00:00Z');
@@ -279,11 +280,14 @@ test('operator board paginates all shootings with independent counts and search 
     assert.ok(result.shoots.length < result.counts.total);
     assert.equal(result.counts.today, 1);
     assert.equal(result.counts.depositRequests, 1);
+    assert.equal(result.counts.pendingTemplates, 3);
+    assert.equal(result.counts.pendingTemplateShoots, 2);
     assert.equal(result.matchesByStage[5], 205);
     const last = await listBoardShoots(env, operator, new URLSearchParams('page=9999'), now);
     assert.equal(last.page, Math.ceil(result.counts.total / result.pageSize));
     assert.ok(last.shoots.length > 0);
     assert.ok(!last.shoots.some((item) => result.shoots.some((first) => first.id === item.id)));
+    assert.deepEqual(last.counts, result.counts);
     const filtered = await listBoardShoots(
       env,
       operator,
@@ -313,6 +317,13 @@ test('operator board paginates all shootings with independent counts and search 
       (await listBoardShoots(env, operator, new URLSearchParams(query), now)).shoots.map(
         (item) => item.id,
       );
+    const pending = await listBoardShoots(env, operator, new URLSearchParams('pending=true'), now);
+    assert.equal(pending.totalMatches, result.counts.pendingTemplateShoots);
+    assert.deepEqual(
+      Object.fromEntries(pending.shoots.map((shoot) => [shoot.id, shoot.pendingNotifications])),
+      { 'demo-payment': 1, 'demo-preparation': 2 },
+    );
+    assert.deepEqual(await find('kanban=true&pending=true'), ['demo-preparation']);
     assert.deepEqual(await find('scope=week'), ['demo-preparation']);
     assert.deepEqual(await find('scope=deposit'), ['demo-preparation']);
     assert.deepEqual(await find('scope=payment&search=1001'), ['demo-payment']);
@@ -327,6 +338,34 @@ test('operator board paginates all shootings with independent counts and search 
     assert.equal(new Set([...first.shoots, ...second.shoots].map(({ id }) => id)).size, 209);
   } finally {
     database.close();
+  }
+});
+
+test('board request badges and filters count the open requests displayed in shoot details', async (context) => {
+  const { database, env } = setup();
+  context.after(() => database.close());
+  database.exec(`
+    INSERT INTO requests(id,shoot_id,type,state) VALUES
+      ('review-only','demo-result','review','new'),
+      ('old-deposit','demo-result','deposit','complete'),
+      ('open-deposit','demo-payment','deposit','new'),
+      ('in-progress','demo-preparation','deposit','processing'),
+      ('mixed-review','demo-preparation','review','processing'),
+      ('closed-deposit','demo-selection','deposit','rejected');
+  `);
+  const actor = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+  const board = await listBoardShoots(env, actor, new URLSearchParams());
+  const filtered = await listBoardShoots(env, actor, new URLSearchParams('requests=true'));
+  assert.equal(board.counts.requests, 2);
+  assert.deepEqual(filtered.shoots.map(({ id }) => id).sort(), [
+    'demo-payment',
+    'demo-preparation',
+  ]);
+  for (const shoot of board.shoots) {
+    const detail = await shootDetail(env, actor, shoot.id);
+    const open = detail.requests.filter(({ state }) => state === 'new' || state === 'processing');
+    assert.equal(shoot.pendingRequests, open.length, shoot.id);
+    assert.equal(detail.pendingRequests, open.length, shoot.id);
   }
 });
 

@@ -11,15 +11,25 @@ type Props = {
   actor: Actor;
   view: View;
   detail: boolean;
+  fixture?: boolean;
   busy: boolean;
   onNavigate: (view: View) => void;
   onLogout: () => Promise<void>;
   children: ReactNode;
 };
 
-export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, children }: Props) {
+export function AdminShell({
+  actor,
+  view,
+  detail,
+  fixture,
+  busy,
+  onNavigate,
+  onLogout,
+  children,
+}: Props) {
   if (actor.role === 'customer') return null;
-  const roleLabel = roles.find((role) => role.id === actor.role)?.label;
+  const roleLabel = actor.isCeo ? '대표' : roles.find((role) => role.id === actor.role)?.label;
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -30,12 +40,12 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
               <Link href="/" aria-label="MANSPICK OS 운영 홈">
                 <AppBarBrand />
               </Link>
-              <span className={styles.roleCaption}>{roleLabel}</span>
+              <span className={styles.roleCaption}>{fixture ? '가상 예약 배정' : roleLabel}</span>
             </>
           }
         />
         <nav className={styles.navigation} aria-label="운영 메뉴">
-          {visibleMenu(actor.role).map((item) => (
+          {visibleMenu(actor.role, fixture).map((item) => (
             <NavItem
               key={item.id}
               href={`/?view=${item.id}`}
@@ -62,13 +72,15 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
               {item.label}
             </NavItem>
           ))}
-          <NavItem
-            href="/metrics"
-            className={styles.navItem}
-            icon={<Icon name="board" size={18} />}
-          >
-            사이트 통계
-          </NavItem>
+          {!fixture && (
+            <NavItem
+              href="/metrics"
+              className={styles.navItem}
+              icon={<Icon name="board" size={18} />}
+            >
+              사이트 통계
+            </NavItem>
+          )}
         </nav>
         <div className={styles.sidebarBottom}>
           <div className={styles.identity}>

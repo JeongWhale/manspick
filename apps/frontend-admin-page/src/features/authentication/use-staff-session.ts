@@ -1,4 +1,4 @@
-// 운영 메뉴와 독립적으로 직원 세션 조회·시연 로그인·로그아웃을 처리합니다.
+// 직원 인증과 로그아웃 결과를 현재 운영 화면에 반영합니다.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -34,12 +34,15 @@ export function useStaffSession() {
     return () => controller.abort();
   }, []);
 
-  async function login(role: StaffRole) {
+  async function authenticate(path: string, credentials: object) {
     setBusy(true);
     setError('');
     try {
       setSession(
-        await api<SessionDTO>('/demo/session', { method: 'POST', body: JSON.stringify({ role }) }),
+        await api<SessionDTO>(path, {
+          method: 'POST',
+          body: JSON.stringify(credentials),
+        }),
       );
     } catch (cause) {
       setError((cause as Error).message);
@@ -61,5 +64,19 @@ export function useStaffSession() {
     }
   }
 
-  return { session, checked, error, busy, login, logout, clearError: () => setError('') };
+  return {
+    session,
+    checked,
+    error,
+    busy,
+    logout,
+    login: (username: string, password: string) =>
+      authenticate('/auth/staff/login', { username, password }),
+    demoLogin: (role: StaffRole) => authenticate('/demo/session', { role }),
+    endSession: () => {
+      setSession(undefined);
+      setError('');
+    },
+    clearError: () => setError(''),
+  };
 }

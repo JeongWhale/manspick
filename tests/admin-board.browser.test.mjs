@@ -13,24 +13,187 @@ const labels = [
   '후기 및 설문 완료 (촬영 후 14일내)',
 ];
 
-test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', { skip: !appUrl }, async () => {
+async function launchBrowser() {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
     new URL('../.local/playwright', import.meta.url),
   );
   const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    await page.route('**/api/session', (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            staffWorkspace: 'demo',
-            actor: { kind: 'staff', role: 'staff', id: 'operator', name: '직원' },
-          },
+  return chromium.launch();
+}
+
+async function openStaffPage(browser) {
+  const page = await browser.newPage();
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          staffWorkspace: 'demo',
+          actor: { kind: 'staff', role: 'staff', id: 'operator', name: '직원' },
         },
-      }),
-    );
+      },
+    }),
+  );
+  return page;
+}
+
+async function surfaceColors(locator) {
+  return locator.evaluate((node) => {
+    for (const animation of node.getAnimations()) animation.finish();
+    const style = getComputedStyle(node);
+    const ctx = document.createElement('canvas').getContext('2d');
+    const rgb = (color) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    };
+    return { border: rgb(style.borderTopColor), fill: rgb(style.backgroundColor) };
+  });
+}
+
+async function assertSelection(button, selected) {
+  assert.equal(await button.getAttribute('aria-pressed'), String(selected));
+  assert.equal(await button.locator('svg[data-icon*="check"]:visible').count(), selected ? 1 : 0);
+}
+
+test(
+  '가상 직원의 화면에서 배정한 뒤 디렉터가 확인하면 운영자가 결과를 다시 조회한다',
+  { skip: !appUrl },
+  async () => {
+    const browser = await launchBrowser();
+    let assignment = { directorId: null, confirmedAt: null, version: 0 };
+    let managerPage;
+    try {
+      for (const role of ['admin', 'staff', 'director']) {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        const blocked = [];
+        const actor = {
+          kind: 'staff',
+          role,
+          isCeo: role === 'admin',
+          id: 'fixture-' + role,
+          name: '가상 직원',
+        };
+        const shoot = {
+          id: 'fixture-shoot',
+          customerName: '가상 고객',
+          packageName: '프로필',
+          stage: 3,
+          boardStage: 1,
+          statusLabel: '준비 중',
+          startsAt: null,
+        };
+        await page.route('**/api/**', (route) => {
+          const path = new URL(route.request().url()).pathname;
+          const respond = (data) => route.fulfill({ json: { data } });
+          if (path === '/api/session') return respond({ fixture: true, actor });
+          if (
+            path === '/api/fixture/assignments/fixture-shoot' &&
+            route.request().method() === 'PUT'
+          ) {
+            const { directorId, version } = route.request().postDataJSON();
+            assert.equal(version, assignment.version);
+            assert.ok(directorId === null || directorId === 'fixture-director');
+            assignment = { directorId, confirmedAt: null, version: version + 1 };
+            return respond(assignment);
+          }
+          if (
+            path === '/api/fixture/assignments/fixture-shoot/confirm' &&
+            role === 'director' &&
+            route.request().method() === 'POST'
+          ) {
+            const { version } = route.request().postDataJSON();
+            assert.equal(version, assignment.version);
+            assert.equal(assignment.directorId, actor.id);
+            assignment = {
+              ...assignment,
+              confirmedAt: new Date().toISOString(),
+              version: version + 1,
+            };
+            return respond(assignment);
+          }
+          if (path === '/api/shoots' && role === 'director')
+            return respond({
+              shoots:
+                assignment.directorId === actor.id
+                  ? [{ ...shoot, fixtureAssignment: assignment }]
+                  : [],
+              groupCounts: { today: 0, week: 0, preparation: 1, complete: 0 },
+            });
+          if (path === '/api/shoots/board')
+            return respond({
+              shoots: [{ ...shoot, fixtureAssignment: assignment }],
+              matchesByStage: [1, 0, 0, 0, 0, 0],
+              counts: { total: 1, today: 0, requests: 0, depositRequests: 0, pendingTemplates: 0 },
+              facets: { directors: [], packages: [], addons: [] },
+              totalMatches: 1,
+              page: 1,
+              pageSize: 20,
+            });
+          if (path === '/api/staff')
+            return respond([
+              {
+                id: 'fixture-staff',
+                role: 'staff',
+                name: '가상 CS',
+                username: 'staff',
+                active: true,
+              },
+            ]);
+          blocked.push(path);
+          return route.fulfill({ status: 403, json: { error: { message: '허용되지 않은 API' } } });
+        });
+        await page.goto(new URL('/shoots/private-id', appUrl).href);
+        await page.getByText('가상 고객', { exact: true }).waitFor();
+        assert.equal(await page.locator('a[href^="/shoots/"]').count(), 0);
+        assert.equal(await page.getByRole('link', { name: '사이트 통계' }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: '수동 등록' }).count(), 0);
+        const action = page.getByRole('group', { name: '가상 고객 디렉터 배정' });
+        if (role === 'admin') {
+          await action.getByRole('button', { name: '체험 디렉터 배정' }).click();
+          await action.getByText('디렉터 확인 대기').waitFor();
+        }
+        if (role === 'staff') {
+          await action.getByText('디렉터 확인 대기').waitFor();
+          await action.getByRole('button', { name: '배정 해제' }).click();
+          await action.getByRole('button', { name: '체험 디렉터 배정' }).click();
+          await action.getByText('디렉터 확인 대기').waitFor();
+        }
+        if (role === 'director') {
+          await action.getByRole('button', { name: '배정 해제' }).waitFor();
+          await page.getByRole('link', { name: '내 고객', exact: true }).click();
+          assert.equal(await action.getByRole('button', { name: '배정 해제' }).count(), 0);
+          await action.getByRole('button', { name: '배정 확인' }).click();
+          await action.getByText('디렉터 확인 완료').waitFor();
+        }
+        await page.getByRole('link', { name: '직원 목록' }).click();
+        await page.getByText('가상 CS', { exact: true }).waitFor();
+        assert.equal(
+          await page.getByRole('button', { name: /편집|세션 종료|직원 추가/ }).count(),
+          0,
+        );
+        await page.getByRole('link', { name: '내 정보' }).click();
+        await page.getByRole('button', { name: '로그아웃', exact: true }).last().waitFor();
+        assert.equal(await page.getByText('비밀번호 변경', { exact: true }).count(), 0);
+        await page.goto(new URL('/metrics', appUrl).href);
+        await page.waitForURL((url) => url.pathname === '/');
+        await page.getByText('가상 고객', { exact: true }).waitFor();
+        assert.deepEqual(blocked, []);
+        if (role === 'admin') managerPage = page;
+        else await page.close();
+      }
+      await managerPage.getByRole('button', { name: '새로고침' }).click();
+      await managerPage.getByText('디렉터 확인 완료', { exact: true }).waitFor();
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', { skip: !appUrl }, async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await openStaffPage(browser);
     await page.clock.setFixedTime(new Date('2026-01-14T15:30:00Z'));
     const startTimes = [
       '2026-01-14T15:00:00Z',
@@ -46,6 +209,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       directorName: index < 2 ? null : '정디렉터',
       packageName: index % 2 === 0 ? '하이브리드' : '원',
       boardStage: index + 1,
+      pendingRequests: index === 4 ? 1 : 0,
       stage: 5,
       profileSubmitted: index % 2 === 0,
       statusLabel: '이전 상태 문구',
@@ -58,25 +222,21 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         query.get('kanban'),
         String(query.get('pending') !== 'true' && query.get('requests') !== 'true'),
       );
-      const pending = query.get('pending') === 'true';
       return route.fulfill({
         json: {
           data: {
-            shoots: pending
-              ? [
-                  {
-                    ...shoots[0],
-                    customerName: '입금대기고객',
-                    boardStage: null,
-                    statusLabel: '입금 대기',
-                    pendingNotifications: 1,
-                  },
-                ]
-              : shoots,
-            matchesByStage: pending ? [0, 0, 0, 0, 0, 0] : [2, 1, 1, 1, 1, 1],
-            counts: { total: 7, today: 0, pendingTemplates: 0, depositRequests: 0, requests: 0 },
+            shoots,
+            matchesByStage: [2, 1, 1, 1, 1, 1],
+            counts: {
+              total: 7,
+              today: 0,
+              pendingTemplates: 0,
+              pendingTemplateShoots: 0,
+              depositRequests: 0,
+              requests: 1,
+            },
             facets: { directors: [], packages: [], addons: [] },
-            totalMatches: pending ? 1 : 7,
+            totalMatches: 7,
             pageSize: 6,
             page: 1,
           },
@@ -324,6 +484,29 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       await page.getByRole('button', { name: /리스트로 보기|보드로 보기|필터 저장/ }).count(),
       0,
     );
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const requestCard = board.getByRole('article', { name: '고객 5' });
+    const requestFilter = page.getByRole('button', { name: /요청 있음 1/ });
+    await assertSelection(requestFilter, false);
+    const idleRequest = await surfaceColors(requestFilter);
+    const idleCard = await surfaceColors(requestCard);
+    await requestCard.hover();
+    const hovering = await surfaceColors(requestCard);
+    for (const [red, green, blue] of [idleCard.border, hovering.border]) {
+      assert.ok(red > green + 25 && red > blue + 25, '요청 카드의 기본·호버 테두리는 빨간색');
+    }
+    await requestFilter.click();
+    await board.waitFor();
+    await page.mouse.move(0, 0);
+    await assertSelection(requestFilter, true);
+    const selectedRequest = await surfaceColors(requestFilter);
+    const [red, green, blue] = selectedRequest.fill;
+    assert.ok(red > green && red > blue, '요청 필터를 선택하면 빨간색 배경');
+    assert.notDeepEqual(selectedRequest.fill, idleRequest.fill);
+    await requestFilter.click();
+    await assertSelection(requestFilter, false);
+
     const search = page.getByRole('searchbox');
     const allDates = page.getByRole('button', { name: '전체', exact: true });
     await search.fill('고객');
@@ -348,14 +531,87 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     await page.reload();
     await board.waitFor();
     assert.equal(await search.inputValue(), '');
-    const pendingChip = page.getByRole('button', { name: '미발송 안내만' });
-    await pendingChip.click();
-    const pendingCard = page.getByRole('region', { name: '단계 외 촬영' }).getByRole('link');
-    await pendingCard.waitFor();
-    assert.match(await pendingCard.innerText(), /입금대기고객/);
-    assert.match(await pendingCard.innerText(), /미발송 안내 1건/);
-    assert.equal(await pendingChip.getAttribute('aria-pressed'), 'true');
   } finally {
     await browser.close();
   }
 });
+
+test(
+  '미발송 안내 필터는 검색 조건을 유지하고 촬영별 대기 건수를 표시한다',
+  { skip: !appUrl },
+  async (t) => {
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const page = await openStaffPage(browser);
+    const shoots = ['김test', '이test', '박test', '최test'].map((customerName, index) => ({
+      id: `pending-sample-${index}`,
+      customerName,
+      packageName: '원',
+      boardStage: index === 0 ? 1 : null,
+      statusLabel: index === 0 ? '예약 및 결제 완료' : '결제 대기',
+      pendingNotifications: [2, 1, 1, 0][index],
+      startsAt: null,
+    }));
+    await page.route('**/api/shoots/board?*', (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const matches = shoots.filter(
+        (shoot) =>
+          (query.get('kanban') !== 'true' || shoot.boardStage !== null) &&
+          (query.get('pending') !== 'true' || shoot.pendingNotifications > 0) &&
+          shoot.customerName.includes(query.get('search') ?? ''),
+      );
+      return route.fulfill({
+        json: {
+          data: {
+            shoots: matches,
+            counts: {
+              total: 4,
+              today: 0,
+              pendingTemplates: 4,
+              pendingTemplateShoots: 3,
+              depositRequests: 0,
+              requests: 0,
+            },
+            matchesByStage: [1, 0, 0, 0, 0, 0],
+            facets: { directors: [], packages: [], addons: [] },
+            totalMatches: matches.length,
+            page: Number(query.get('page')),
+            pageSize: 20,
+          },
+        },
+      });
+    });
+
+    await page.goto(new URL('/?view=board', appUrl).href);
+    const board = page.getByRole('region', { name: '6단계 촬영 보드' });
+    const search = page.getByRole('searchbox');
+    const toggle = page.getByRole('button', { name: '미발송 안내만', exact: true });
+    await board.waitFor();
+    assert.equal(await board.getByRole('link').count(), 1);
+
+    await search.fill('김test');
+    await toggle.click();
+    await board
+      .getByRole('link', { name: /김test/ })
+      .getByText('미발송 안내 2건')
+      .waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await search.inputValue(), '김test');
+    assert.equal(await board.getByRole('link').count(), 1);
+    await toggle.click();
+    await board.getByText('미발송 안내 2건').waitFor({ state: 'detached' });
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    await search.fill('');
+    await toggle.click();
+    await board
+      .getByRole('link', { name: /이test/ })
+      .getByText('미발송 안내 1건')
+      .waitFor();
+    await board
+      .getByRole('link', { name: /박test/ })
+      .getByText('미발송 안내 1건')
+      .waitFor();
+    assert.equal(await board.getByRole('link').count(), 3);
+    assert.ok(await page.getByText('검색 결과 3건 · 1/1 페이지').isVisible());
+  },
+);

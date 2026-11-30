@@ -2,9 +2,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { MetricsDTO } from '@manspick/contracts';
+import type { MetricsDTO, SessionDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
-import { Loading, Panel } from '@manspick/design-system/components';
+import { Loading, Notice, Panel } from '@manspick/design-system/components';
 import styles from './metrics.module.css';
 
 const orderStages = [
@@ -57,12 +57,22 @@ function Funnel({ stages }: { stages: [string, number][] }) {
 }
 
 export default function MetricsPage() {
+  const [demo, setDemo] = useState(false);
   const [data, setData] = useState<MetricsDTO>(),
     [error, setError] = useState('');
   useEffect(() => {
     const stop = new AbortController();
-    api<MetricsDTO>('/analytics/metrics', { signal: stop.signal })
-      .then(setData)
+    api<SessionDTO>('/session', { signal: stop.signal })
+      .then(async (session) => {
+        if (stop.signal.aborted) return;
+        if (session.fixture) {
+          window.location.replace('/');
+          return;
+        }
+        setDemo(session.staffWorkspace === 'demo');
+        const metrics = await api<MetricsDTO>('/analytics/metrics', { signal: stop.signal });
+        if (!stop.signal.aborted) setData(metrics);
+      })
       .catch((failure: Error) => {
         if (!stop.signal.aborted) setError(failure.message);
       });
@@ -72,6 +82,7 @@ export default function MetricsPage() {
     <main id="main" className={styles.metrics}>
       <h1>운영 지표</h1>
       <Link href="/">운영 홈</Link>
+      {demo && <Notice>체험 공간의 방문·주문 기록입니다.</Notice>}
       {error ? (
         <p role="alert">{error} 운영 홈에서 직원 계정으로 로그인해주세요.</p>
       ) : !data ? (

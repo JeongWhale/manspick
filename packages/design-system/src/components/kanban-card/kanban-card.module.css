@@ -14,7 +14,7 @@
   color: var(--mp-color-text-primary);
   text-decoration: none;
 }
-.kanbanCard:hover {
+.kanbanCard[href]:hover {
   border-color: var(--mp-color-border-strong);
 }
 .kanbanHeading {

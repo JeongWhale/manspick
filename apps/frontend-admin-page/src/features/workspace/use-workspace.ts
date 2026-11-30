@@ -19,15 +19,16 @@ function subscribeToNavigation(notify: () => void) {
 export function useWorkspace() {
   const { clearError, ...staff } = useStaffSession();
   const role = staff.session?.actor.role;
+  const fixture = staff.session?.fixture === true;
   const view = useSyncExternalStore(
     subscribeToNavigation,
-    () => (role && role !== 'customer' ? requestedView(role) : 'board'),
+    () => (role && role !== 'customer' ? requestedView(role, fixture) : 'board'),
     (): View => 'board',
   );
 
   function navigate(next: View) {
     if (!role || role === 'customer') return;
-    const available = resolveView(next, role);
+    const available = resolveView(next, role, fixture);
     clearError();
     window.history.pushState(null, '', `/?view=${available}`);
     window.dispatchEvent(new Event(navigationEvent));

@@ -1,4 +1,4 @@
-// 직원 이메일로 로그인하고 시연 환경에서만 역할 선택을 표시합니다.
+// 직원 아이디와 비밀번호로 로그인하고 설정된 환경에서 이메일 링크와 시연 계정을 지원합니다.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { StaffRole } from '@manspick/domain';
 import { Button, Notice } from '@manspick/design-system/components';
@@ -11,8 +11,20 @@ type Props = {
   busy: boolean;
   error: string;
   token: string;
-  onLogin: (role: StaffRole) => Promise<void>;
+  onLogin: (username: string, password: string) => Promise<void>;
+  onDemoLogin: (role: StaffRole) => Promise<void>;
+  notice?: string;
 };
+
+type LoginOptions = {
+  demo: boolean;
+  email: boolean;
+  fixtureAccounts?: boolean;
+  staffWorkspace?: 'demo';
+};
+
+const showTestAccounts =
+  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SHOW_TEST_ACCOUNTS !== 'false';
 
 function subscribeToLink(notify: () => void) {
   window.addEventListener('hashchange', notify);
@@ -27,20 +39,21 @@ export function useStaffLoginToken() {
   );
 }
 
-export function StaffLogin({ busy, error, onLogin, token }: Props) {
-  const [attemptedLogin, setAttemptedLogin] = useState(false);
-  const [options, setOptions] = useState<{ demo: boolean; email: boolean }>();
+export function StaffLogin({ busy, error, onLogin, onDemoLogin, token, notice }: Props) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [emailLogin, setEmailLogin] = useState(false);
+  const [options, setOptions] = useState<LoginOptions>();
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [message, setMessage] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    api<{ demo: boolean; email: boolean }>('/auth/staff/options', { signal: controller.signal })
+    api<LoginOptions>('/auth/staff/options', { signal: controller.signal })
       .then(setOptions)
       .catch(() => {
-        if (!controller.signal.aborted)
-          setMessage('로그인 정보를 불러오지 못했습니다. 새로고침해주세요.');
+        if (!controller.signal.aborted) setOptions({ demo: false, email: false });
       });
     return () => controller.abort();
   }, []);
@@ -73,7 +86,74 @@ export function StaffLogin({ busy, error, onLogin, token }: Props) {
 
   return (
     <main id="main" className={styles.login} aria-busy={busy || submitting || undefined}>
-      {(options?.email || token) && (
+      <h1>직원 로그인</h1>
+      {notice && <Notice tone="success">{notice}</Notice>}
+      {!(emailLogin || token) && (
+        <form
+          className={styles.form}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy) void onLogin(username.trim(), password);
+          }}
+        >
+          <TextField
+            label="아이디"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={username}
+            onValueChange={setUsername}
+            required
+          />
+          <TextField
+            label="비밀번호"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onValueChange={setPassword}
+            required
+          />
+          <Button type="submit" loading={busy} disabled={busy}>
+            로그인
+          </Button>
+          {options?.fixtureAccounts || showTestAccounts ? (
+            <table className={styles.testAccounts}>
+              <caption>
+                {options?.staffWorkspace === 'demo'
+                  ? '가상 데이터로 역할별 업무 체험하기'
+                  : options?.fixtureAccounts
+                    ? '가상 예약으로 체험하기'
+                    : '테스트 계정'}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">역할</th>
+                  <th scope="col">아이디</th>
+                  <th scope="col">{options?.fixtureAccounts ? '비밀번호' : '초기 비밀번호'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {roles.map(({ id: role, label }) => {
+                  const username = role === 'admin' ? 'ceo' : role;
+                  return (
+                    <tr key={role}>
+                      <th scope="row">{label}</th>
+                      <td>{username}</td>
+                      <td>{username}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <p>
+              발급받은 직원 아이디와 비밀번호로 로그인하세요. 계정 발급은 맨즈픽 운영 담당자에게
+              문의해 주세요.
+            </p>
+          )}
+        </form>
+      )}
+      {(emailLogin || token) && (
         <form
           className={styles.form}
           onSubmit={(event) => {
@@ -81,7 +161,6 @@ export function StaffLogin({ busy, error, onLogin, token }: Props) {
             void submit();
           }}
         >
-          <h1>직원 로그인</h1>
           {!token && (
             <TextField
               label="회사 이메일"
@@ -96,39 +175,56 @@ export function StaffLogin({ busy, error, onLogin, token }: Props) {
             {token ? '로그인 계속' : '로그인 링크 받기'}
           </Button>
           {token && (
-            <Button type="button" variant="ghost" disabled={submitting} onClick={clearLink}>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => {
+                setEmailLogin(true);
+                clearLink();
+              }}
+            >
               새 링크 요청
             </Button>
           )}
         </form>
       )}
+      {options?.email && !token && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setEmailLogin(!emailLogin);
+            setSent(false);
+            setMessage('');
+          }}
+        >
+          {emailLogin ? '아이디로 로그인' : '이메일 링크로 로그인'}
+        </Button>
+      )}
       {sent && (
         <Notice tone="success">등록된 회사 이메일이라면 로그인 링크를 받을 수 있습니다.</Notice>
       )}
       {message && <Notice tone="error">{message}</Notice>}
-      {options && !options.demo && !options.email && !token && (
-        <Notice tone="error">
-          직원 로그인 발송이 아직 설정되지 않았습니다. 운영자에게 문의해주세요.
-        </Notice>
+      {options?.demo && !token && (
+        <details>
+          <summary>테스트 계정으로 체험</summary>
+          <div className={styles.roles}>
+            {roles.map((role) => (
+              <Button
+                key={role.id}
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  void onDemoLogin(role.id);
+                }}
+              >
+                {role.label}
+              </Button>
+            ))}
+          </div>
+        </details>
       )}
-      {options?.demo && (
-        <div className={styles.roles}>
-          {roles.map((role) => (
-            <Button
-              key={role.id}
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                setAttemptedLogin(true);
-                void onLogin(role.id);
-              }}
-            >
-              {role.label}
-            </Button>
-          ))}
-        </div>
-      )}
-      {attemptedLogin && error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
     </main>
   );
 }

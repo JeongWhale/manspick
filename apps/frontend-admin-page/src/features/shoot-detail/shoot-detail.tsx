@@ -1,6 +1,7 @@
 // 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
 import Link from 'next/link';
-import { useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import { type StaffRole, STAGE_LABELS } from '@manspick/domain';
 import { Badge, Button, Loading, Notice, StageBadge } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
@@ -17,19 +18,6 @@ import { ShootTimeline } from './timeline';
 import { useShootDetail } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
 
-function subscribeLocation(callback: () => void) {
-  window.addEventListener('popstate', callback);
-  return () => window.removeEventListener('popstate', callback);
-}
-
-function readScreen() {
-  return new URLSearchParams(window.location.search).get('screen');
-}
-
-function serverScreen() {
-  return null;
-}
-
 export function ShootDetailScreen({
   shootId,
   role,
@@ -42,10 +30,7 @@ export function ShootDetailScreen({
   const { shoot, busy, loading, error, success, perform, reload, refresh } =
     useShootDetail(shootId);
   const [tab, setTab] = useState('overview');
-  const screen = detailScreen(
-    useSyncExternalStore(subscribeLocation, readScreen, serverScreen),
-    role,
-  );
+  const screen = detailScreen(useSearchParams().get('screen'), role);
   const [uploading, setUploading] = useState(false);
   const locked = busy || uploading;
   return (

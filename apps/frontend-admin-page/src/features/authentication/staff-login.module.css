@@ -1,4 +1,4 @@
-/* 관리자 첫 화면의 직원 역할 버튼을 배치합니다. */
+/* 직원 로그인과 비밀번호 변경에 필요한 입력칸을 한 열에 배치합니다. */
 .login {
   display: grid;
   gap: var(--mp-space-16);
@@ -11,7 +11,26 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mp-space-12);
 }
-.form {
+.form,
+.passwordForm {
   display: grid;
   gap: var(--mp-space-12);
+}
+.passwordForm {
+  max-width: 420px;
+}
+.testAccounts {
+  text-align: left;
+  border-collapse: collapse;
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
+}
+.testAccounts th {
+  text-align: inherit;
+  font-weight: var(--mp-type-body-m-strong-weight);
+}
+.testAccounts caption {
+  text-align: left;
+  padding-bottom: var(--mp-space-8);
+  font-weight: var(--mp-type-body-m-strong-weight);
 }

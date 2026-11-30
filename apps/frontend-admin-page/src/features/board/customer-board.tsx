@@ -23,7 +23,13 @@ const defaultBoardFilters = {
 
 type BoardFilters = typeof defaultBoardFilters;
 
-export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean }) {
+export function CustomerBoard({
+  requestsOnly = false,
+  fixture,
+}: {
+  requestsOnly?: boolean;
+  fixture?: boolean;
+}) {
   const [today, setToday] = useState(() => koreaDate());
   useEffect(() => {
     const update = () => setToday(koreaDate());
@@ -40,6 +46,7 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
   const filtersId = useId();
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
+  const refreshFixture = fixture ? () => setRevision((value) => value + 1) : undefined;
   const [result, setResult] = useState<{
     requestKey: string;
     board?: ShootBoardDTO;
@@ -95,12 +102,21 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
       <PageHeading
         title={requestsOnly ? '고객 요청함' : '고객 보드'}
         actions={
-          <ManualRegistration
-            onCreated={async () => {
-              setPage(1);
-              setRevision((value) => value + 1);
-            }}
-          />
+          <>
+            {refreshFixture && (
+              <Button variant="secondary" onClick={refreshFixture}>
+                새로고침
+              </Button>
+            )}
+            {!fixture && (
+              <ManualRegistration
+                onCreated={async () => {
+                  setPage(1);
+                  setRevision((value) => value + 1);
+                }}
+              />
+            )}
+          </>
         }
       />
       <div className={styles.toolbar}>
@@ -151,19 +167,24 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
               role="group"
               aria-label="담당 및 상품"
             >
-              <select
-                className={styles.pill}
-                aria-label="디렉터"
-                value={filters.director}
-                onChange={(event) => set('director', event.target.value)}
-              >
-                <option value="all">디렉터: 전체</option>
-                {facets?.directors.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+              {([['director', '디렉터', facets?.directors ?? []]] as const).map(
+                ([field, label, values]) => (
+                  <select
+                    className={styles.pill}
+                    key={field}
+                    aria-label={label}
+                    value={filters[field]}
+                    onChange={(event) => set(field, event.target.value)}
+                  >
+                    <option value="all">{label}: 전체</option>
+                    {values.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                ),
+              )}
               <select
                 className={styles.pill}
                 aria-label="패키지"
@@ -208,12 +229,16 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
               <button
                 type="button"
                 className={`${styles.pill} ${styles.requestPill}`}
-                data-active={requestsSelected}
                 aria-pressed={requestsSelected}
                 disabled={requestsOnly}
                 onClick={() => set('requests', !filters.requests)}
               >
-                ● 요청 있음 {counts?.requests ?? '–'}
+                {requestsSelected ? (
+                  <Icon name="solar/check-circle-bold" size={14} />
+                ) : (
+                  <i aria-hidden="true" />
+                )}
+                요청 있음 {counts?.requests ?? '–'}
               </button>
               {JSON.stringify(filters) !== JSON.stringify(defaultBoardFilters) && (
                 <button
@@ -248,6 +273,7 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
             shoots={board.shoots}
             matchesByStage={board.matchesByStage}
             showPendingNotifications={filters.pending}
+            refreshFixture={refreshFixture}
           />
           <nav className={styles.pagination} aria-label="촬영 보드 페이지">
             <Button

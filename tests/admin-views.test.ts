@@ -35,6 +35,19 @@ test('directors keep their personal work routes alongside the shared customer ov
   assert.equal(detailScreen('manage', 'admin'), 'overview');
 });
 
+test('all roles can manage accounts and share the same limited legacy fixture views', () => {
+  for (const role of ['admin', 'staff', 'director'] as const) {
+    assert.equal(resolveView('accounts', role), 'accounts');
+    assert.equal(resolveView('my-days-off', role), 'my-days-off');
+    const items = visibleMenu(role, true).map(({ id }) => id);
+    assert.deepEqual(items.slice(0, 3), ['board', 'accounts', 'profile']);
+    assert.equal(resolveView('accounts', role, true), 'accounts');
+    for (const view of ['settings', 'search', 'requests', 'my-days-off']) {
+      assert.equal(resolveView(view, role, true), 'board');
+    }
+  }
+});
+
 test('only views rendering the shared shoot list need that request before rendering', () => {
   for (const view of ['my-customers', 'today'] as const)
     assert.equal(needsShootList(view), true, view);

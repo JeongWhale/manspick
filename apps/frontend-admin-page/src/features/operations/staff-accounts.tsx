@@ -9,13 +9,30 @@ import { roles } from '../workspace/model';
 import styles from './management.module.css';
 
 type Draft =
-  | { kind: 'create'; name: string; email: string; role: StaffRole }
+  | {
+      kind: 'create';
+      name: string;
+      email: string;
+      username: string;
+      password: string;
+      role: StaffRole;
+    }
   | { kind: 'edit'; account: StaffAccountDTO; role: StaffRole; active: boolean }
   | { kind: 'revoke'; account: StaffAccountDTO };
 
-const roleOptions = roles.map(({ id, label }) => ({ value: id, label }));
+const roleOptions = roles
+  .filter(({ id }) => id !== 'admin')
+  .map(({ id, label }) => ({ value: id, label }));
 
-export function StaffAccounts({ actorId }: { actorId: string }) {
+export function StaffAccounts({
+  actorId,
+  standalone = false,
+  readOnly = false,
+}: {
+  actorId: string;
+  standalone?: boolean;
+  readOnly?: boolean;
+}) {
   const formId = useId();
   const [accounts, setAccounts] = useState<StaffAccountDTO[]>();
   const [revision, setRevision] = useState(0);
@@ -52,7 +69,7 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
   }
 
   async function submit() {
-    if (!draft || busy) return;
+    if (readOnly || !draft || busy) return;
     setBusy(true);
     setSaveError(undefined);
     const path =
@@ -60,7 +77,13 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
     try {
       const body =
         draft.kind === 'create'
-          ? { name: draft.name, email: draft.email, role: draft.role }
+          ? {
+              name: draft.name,
+              email: draft.email,
+              username: draft.username.trim(),
+              password: draft.password,
+              role: draft.role,
+            }
           : draft.kind === 'edit'
             ? { role: draft.role, active: draft.active, version: draft.account.version }
             : { version: draft.account.version };
@@ -98,14 +121,25 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
   return (
     <div className={styles.form}>
       <div className={styles.cardHeading}>
-        <h2>직원 계정</h2>
-        <Button
-          size="sm"
-          disabled={!accounts || busy}
-          onClick={() => open({ kind: 'create', name: '', email: '', role: 'staff' })}
-        >
-          직원 추가
-        </Button>
+        {standalone ? <h1>{readOnly ? '직원 목록' : '직원 계정 관리'}</h1> : <h2>직원 계정</h2>}
+        {!readOnly && (
+          <Button
+            size="sm"
+            disabled={!accounts || busy}
+            onClick={() =>
+              open({
+                kind: 'create',
+                name: '',
+                email: '',
+                username: '',
+                password: '',
+                role: 'staff',
+              })
+            }
+          >
+            직원 추가
+          </Button>
+        )}
       </div>
       {loadError && (
         <Notice tone="error">
@@ -124,24 +158,31 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
               role="listitem"
               key={account.id}
               label={account.name}
-              description={account.email}
-              value={`${roleOptions.find(({ value }) => value === account.role)?.label} · ${account.active ? '활성' : '비활성'}`}
+              description={[account.username, account.email].filter(Boolean).join(' · ')}
+              value={`${account.isCeo ? '대표' : roleOptions.find(({ value }) => value === account.role)?.label} · ${account.active ? '활성' : '비활성'}`}
               actions={
                 account.id === actorId ? (
                   '내 계정'
-                ) : account.isCeo ? undefined : (
+                ) : readOnly || account.isCeo ? undefined : (
                   <div className={styles.inlineActions}>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${account.name} 편집`}
-                      disabled={busy}
-                      onClick={() =>
-                        open({ kind: 'edit', account, role: account.role, active: account.active })
-                      }
-                    >
-                      편집
-                    </Button>
+                    {!account.fixedDemoLogin && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${account.name} 편집`}
+                        disabled={busy}
+                        onClick={() =>
+                          open({
+                            kind: 'edit',
+                            account,
+                            role: account.role,
+                            active: account.active,
+                          })
+                        }
+                      >
+                        편집
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -163,7 +204,7 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
         !loadError && <Loading />
       )}
       <Dialog
-        open={Boolean(draft)}
+        open={!readOnly && Boolean(draft)}
         onOpenChange={(next) => {
           if (!next) {
             setSaveError(undefined);
@@ -215,6 +256,31 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
                   maxLength={254}
                   disabled={busy}
                   onValueChange={(email) => setDraft({ ...draft, email })}
+                />
+                <TextField
+                  label="로그인 아이디"
+                  hint="영문 또는 숫자로 시작하는 3~40자. 점, 밑줄, 하이픈을 사용할 수 있습니다."
+                  minLength={3}
+                  maxLength={40}
+                  value={draft.username}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  disabled={busy}
+                  onValueChange={(username) => setDraft({ ...draft, username })}
+                />
+                <TextField
+                  label="초기 비밀번호"
+                  type="password"
+                  value={draft.password}
+                  hint="8~128자로 입력하세요. 직원이 로그인한 뒤 변경할 수 있습니다."
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  disabled={busy}
+                  onValueChange={(password) => setDraft({ ...draft, password })}
                 />
               </>
             )}

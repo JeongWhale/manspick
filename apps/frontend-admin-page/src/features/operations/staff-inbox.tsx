@@ -4,7 +4,13 @@ import { api } from '@manspick/web/client';
 import { Panel, Notice } from '@manspick/design-system/components';
 import { dateTime } from '@manspick/web/format';
 
-type Message = { id: string; body: string; status: string; createdAt: string };
+type Message = {
+  id: string;
+  body: string;
+  status: string;
+  createdAt: string;
+  deliveryQueued?: number;
+};
 export function StaffInbox() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState('');
@@ -26,7 +32,9 @@ export function StaffInbox() {
         <p key={m.id}>
           {m.body} · {dateTime(m.createdAt)} ·{' '}
           {m.status === 'pending'
-            ? '카카오 발송 대기'
+            ? m.deliveryQueued === 0
+              ? '수신함에 기록됨'
+              : '카카오 발송 대기'
             : m.status === 'sent'
               ? '발송 완료'
               : '발송 실패'}

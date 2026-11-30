@@ -37,10 +37,10 @@ export function CustomerManage({
       <MobileHeader title={shoot.customerName} subtitle="고객 관리" back="/?view=my-customers" />
       <Panel className={styles.summary}>
         <div className={styles.cardTop}>
-          <h2>{dateTime(shoot.startsAt)}</h2>
+          <h2>{shoot.startsAt ? dateTime(shoot.startsAt) : '촬영 일정 확정 전'}</h2>
           <StageBadge
-            stage={Math.max(1, Math.min(5, shoot.stage)) as 1 | 2 | 3 | 4 | 5 | 6 | 7}
-            label={shoot.stage > 5 ? '촬영 완료' : STAGE_LABELS[Math.max(0, shoot.stage - 1)]!}
+            stage={Math.max(1, shoot.stage) as 1 | 2 | 3 | 4 | 5 | 6 | 7}
+            label={STAGE_LABELS[Math.max(0, shoot.stage - 1)]!}
           />
         </div>
         <p>
@@ -134,9 +134,11 @@ export function CustomerManage({
         </Button>
       </Panel>
       <div className={styles.sticky}>
-        <Link className={styles.primaryLink} href={shootHref(shoot.id, 'field')}>
-          촬영 당일 체크리스트 시작
-        </Link>
+        {shoot.capabilities.includes('save_field_checklist') && (
+          <Link className={styles.primaryLink} href={shootHref(shoot.id, 'field')}>
+            촬영 당일 체크리스트 시작
+          </Link>
+        )}
         <p>외부 카카오 채널 주소는 운영 설정 후 연결됩니다.</p>
       </div>
       <Dialog open={editor} onOpenChange={setEditor} title="촬영 설계 편집">

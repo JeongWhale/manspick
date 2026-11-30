@@ -3,6 +3,7 @@ import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
 import { KanbanCard, StageBadge } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
+import { FixtureAssignment } from '../workspace/fixture-assignment';
 import { BoardCustomerCard } from './board-customer-card';
 import styles from './customer-board.module.css';
 
@@ -28,10 +29,12 @@ export function KanbanBoard({
   today,
   onRefresh,
   showPendingNotifications = false,
+  refreshFixture,
 }: Pick<ShootBoardDTO, 'shoots' | 'matchesByStage'> & {
   today: string;
   onRefresh: () => void;
   showPendingNotifications?: boolean;
+  refreshFixture?: () => void;
 }) {
   const [, month, day] = today.split('-');
   return (
@@ -71,51 +74,72 @@ export function KanbanBoard({
               <span>{stage === null ? `이 페이지 ${count}건` : count}</span>
             </header>
             <div className={styles.cards}>
-              {items.map((shoot) => (
-                <BoardCustomerCard key={shoot.id} shoot={shoot} onRefresh={onRefresh}>
-                  <KanbanCard
-                    href={`/shoots/${encodeURIComponent(shoot.id)}`}
-                    title={shoot.customerName}
-                    packageLabel={shoot.packageName}
-                    status={
-                      <>
-                        {stage === null && shoot.statusLabel}
-                        {showPendingNotifications && shoot.pendingNotifications > 0 && (
-                          <span className={styles.pendingNotice}>
-                            미발송 안내 {shoot.pendingNotifications}건
+              {items.map((shoot) => {
+                const card = (
+                  <BoardCustomerCard
+                    key={shoot.id}
+                    shoot={shoot}
+                    onRefresh={refreshFixture ? undefined : onRefresh}
+                  >
+                    <KanbanCard
+                      href={refreshFixture ? undefined : `/shoots/${encodeURIComponent(shoot.id)}`}
+                      title={shoot.customerName}
+                      packageLabel={shoot.packageName}
+                      status={
+                        <>
+                          {stage === null && shoot.statusLabel}
+                          {showPendingNotifications && shoot.pendingNotifications > 0 && (
+                            <span className={styles.pendingNotice}>
+                              미발송 안내 {shoot.pendingNotifications}건
+                            </span>
+                          )}
+                        </>
+                      }
+                      surveyLabel={
+                        stage !== null &&
+                        stage <= 3 && (
+                          <span
+                            className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
+                          >
+                            {shoot.profileSubmitted ? '설문 완료' : '설문 미완료'}
                           </span>
-                        )}
-                      </>
-                    }
-                    surveyLabel={
-                      stage !== null &&
-                      stage <= 3 && (
-                        <span
-                          className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
-                        >
-                          {shoot.profileSubmitted ? '설문 완료' : '설문 미완료'}
+                        )
+                      }
+                      dateLabel={
+                        <span className={scheduleClass(shoot, today)}>
+                          {dateTime(shoot.startsAt, 'compact')}
                         </span>
-                      )
-                    }
-                    dateLabel={
-                      <span className={scheduleClass(shoot, today)}>
-                        {dateTime(shoot.startsAt, 'compact')}
-                      </span>
-                    }
-                    assignee={
-                      shoot.startsAt && (
-                        <span
-                          className={styles.director}
-                          data-state={shoot.directorName ? 'assigned' : 'unassigned'}
-                        >
-                          {shoot.directorName ?? '디렉터 미정'}
-                        </span>
-                      )
-                    }
-                    className={styles.card}
-                  />
-                </BoardCustomerCard>
-              ))}
+                      }
+                      assignee={
+                        shoot.startsAt && (
+                          <span
+                            className={styles.director}
+                            data-state={
+                              shoot.fixtureAssignment?.directorId &&
+                              !shoot.fixtureAssignment.confirmedAt
+                                ? 'pending'
+                                : shoot.directorName
+                                  ? 'assigned'
+                                  : 'unassigned'
+                            }
+                          >
+                            {shoot.directorName ?? '디렉터 미정'}
+                          </span>
+                        )
+                      }
+                      className={styles.card}
+                    />
+                  </BoardCustomerCard>
+                );
+                return refreshFixture ? (
+                  <div key={shoot.id} className={styles.fixtureCard}>
+                    {card}
+                    <FixtureAssignment shoot={shoot} refresh={refreshFixture} />
+                  </div>
+                ) : (
+                  card
+                );
+              })}
               {!items.length && (
                 <p className={styles.emptyColumn}>
                   {count ? '이 페이지에 촬영이 없어요' : '조건에 맞는 촬영이 없어요'}

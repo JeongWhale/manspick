@@ -1,5 +1,6 @@
 // 운영 목록의 고객 요약과 다음 동작을 보여주는 UI의 표시와 동작을 확인합니다.
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 import { KanbanCard } from './kanban-card';
 const meta = {
   title: 'Components/KanbanCard',
@@ -31,3 +32,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const WithSurvey: Story = { args: { surveyLabel: '설문 완료' } };
+export const ReadOnly: Story = {
+  args: { href: undefined, nextAction: undefined },
+
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('김맨즈')).toBeVisible();
+    await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
+  },
+};

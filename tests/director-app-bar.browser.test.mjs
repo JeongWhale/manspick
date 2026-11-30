@@ -75,6 +75,18 @@ test('디렉터 앱바는 뒤로가기 다음에 맨즈픽 로고를 표시한�
         await page.waitForURL(new URL(path + '?screen=manage', appUrl).href);
       }
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const openChecklist = page.getByRole('link', { name: '촬영 당일 체크리스트 시작' });
+    const field = page.getByRole('heading', { name: '현장 기록' });
+    await openChecklist.click();
+    await field.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('screen'), 'field');
+    await page.goBack();
+    await openChecklist.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('screen'), 'manage');
+    await page.goForward();
+    await field.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('screen'), 'field');
   } finally {
     await browser.close();
   }

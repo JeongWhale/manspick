@@ -4,7 +4,6 @@ import { Icon } from '../../icons';
 import styles from './kanban-card.module.css';
 
 export type KanbanCardProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'title'> & {
-  href: string;
   title: string;
   packageLabel?: string;
   status: ReactNode;
