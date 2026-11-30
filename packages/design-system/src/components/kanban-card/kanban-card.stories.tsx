@@ -30,4 +30,4 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
-export const WithSurvey: Story = { args: { surveyLabel: '설문입력 완료' } };
+export const WithSurvey: Story = { args: { surveyLabel: '설문 완료' } };
