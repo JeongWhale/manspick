@@ -3,24 +3,27 @@ import type { Actor, StaffAccountDTO } from '@manspick/contracts';
 import { DomainError, isStaffRole } from '@manspick/domain';
 import { auditStatement } from '../activity/audit.ts';
 import { batch, first, rows, statement } from '../database/statements.ts';
-import { isAdminTestRequest, localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
-import { id } from './crypto.ts';
+import { hashStaffPassword, id } from './crypto.ts';
 import { administrator } from './permissions.ts';
-import { administratorSessionGuard } from './sessions.ts';
-import { staffEmail, staffEmailDomain } from './staff-login.ts';
+import { staffSessionGuard } from './sessions.ts';
+import { fixedDemoLogin } from './staff-fixtures.ts';
+import { newStaffPassword, staffEmail, staffEmailDomain, staffUsername } from './staff-login.ts';
 
-const columns = 'id,name,email,role,active,is_ceo,auth_version AS version';
-type AccountRow = Omit<StaffAccountDTO, 'active' | 'isCeo'> & { active: number; is_ceo: number };
+const columns = 'id,name,email,username,role,active,is_ceo AS isCeo,auth_version AS version';
+type AccountRow = Omit<StaffAccountDTO, 'active' | 'isCeo'> & { active: number; isCeo: number };
 
-function accountDTO({ is_ceo, ...row }: AccountRow): StaffAccountDTO {
-  return { ...row, active: Boolean(row.active), ...(is_ceo && { isCeo: true }) };
+function accountDTO(row: AccountRow): StaffAccountDTO {
+  return { ...row, active: Boolean(row.active), isCeo: Boolean(row.isCeo) };
 }
 
 export async function listStaffAccounts(env: Env, actor: Actor) {
   administrator(actor);
   return (await rows<AccountRow>(env, `SELECT ${columns} FROM staff ORDER BY name,id`)).map(
-    accountDTO,
+    (row) => ({
+      ...accountDTO(row),
+      ...(fixedDemoLogin(env, row.id) && { fixedDemoLogin: true as const }),
+    }),
   );
 }
 
@@ -28,28 +31,33 @@ export async function registerStaffAccount(
   request: Request,
   env: Env,
   actor: Actor,
-  input: { name: string; email: string; role: unknown },
+  input: { name: string; email: string; role: unknown; username: unknown; password: unknown },
 ) {
   administrator(actor);
   const domain = staffEmailDomain(env);
-  if (!domain && !localDemo(request, env) && !isAdminTestRequest(request, env))
-    throw new DomainError(
-      'STAFF_DOMAIN_REQUIRED',
-      '직원 이메일 허용 도메인을 먼저 설정해주세요.',
-      503,
-    );
   const email = staffEmail(input.email, domain);
   if (!email) throw new DomainError('INVALID_INPUT', '허용된 회사 이메일을 입력해주세요.');
-  if (!isStaffRole(input.role)) throw new DomainError('INVALID_ROLE', '허용되지 않은 역할입니다.');
+  if (!isStaffRole(input.role) || input.role === 'admin')
+    throw new DomainError('INVALID_ROLE', '허용되지 않은 역할입니다.');
   const account = {
     id: `staff-${id()}`,
     name: input.name,
     email,
+    username: staffUsername(input.username),
+    isCeo: false,
     role: input.role,
     active: true,
     version: 0,
   };
-  return saveAccount(request, env, actor, account, null, 'create');
+  return saveAccount(
+    request,
+    env,
+    actor,
+    account,
+    null,
+    'create',
+    await hashStaffPassword(newStaffPassword(input.password)),
+  );
 }
 
 export async function changeStaffAccount(
@@ -84,13 +92,21 @@ export async function changeStaffAccount(
     if (!isStaffRole(change.role) || typeof change.active !== 'boolean')
       throw new DomainError('INVALID_INPUT', '역할과 활성 상태를 확인해주세요.');
     if (previous.role === change.role && previous.active === change.active) return previous;
-    // 자기 계정의 역할과 활성 상태는 직접 변경할 수 없습니다.
+    if (fixedDemoLogin(env, staffId))
+      throw new DomainError(
+        'FIXED_DEMO_LOGIN',
+        '공개 체험 계정의 역할과 활성 상태는 고정되어 있습니다.',
+        403,
+      );
+    // 유일한 대표 계정을 비활성화하거나 강등할 수 없습니다.
     if (actor.id === staffId)
       throw new DomainError(
         'SELF_ACCOUNT_CHANGE',
         '본인 또는 대표 계정의 역할과 활성 상태는 변경할 수 없습니다.',
         409,
       );
+    if (change.role === 'admin')
+      throw new DomainError('INVALID_ROLE', '직원 또는 디렉터 역할을 선택해주세요.');
     next.role = change.role;
     next.active = change.active;
   }
@@ -104,28 +120,21 @@ async function saveAccount(
   next: StaffAccountDTO,
   previous: StaffAccountDTO | null,
   action: 'create' | 'update' | 'revoke_sessions',
+  passwordHash: string | null = null,
 ) {
   const guard = id();
-  const administrator = await administratorSessionGuard(request, actor.id);
-  const removesAdmin =
-    previous?.active && previous.role === 'admin' && (!next.active || next.role !== 'admin');
+  const session = await staffSessionGuard(request, actor.id);
   const condition = previous
-    ? `EXISTS(SELECT 1 FROM staff WHERE id=? AND auth_version=?)
-       ${
-         removesAdmin
-           ? "AND EXISTS(SELECT 1 FROM staff WHERE role='admin' AND active=1 AND id<>?)"
-           : ''
-       }`
+    ? 'EXISTS(SELECT 1 FROM staff WHERE id=? AND auth_version=?)'
     : 'NOT EXISTS(SELECT 1 FROM staff WHERE email=? COLLATE NOCASE)';
   await batch(env, [
     statement(
       env,
       `INSERT INTO mutation_guards(id,ok) SELECT ?,CASE WHEN
-        ${administrator.condition} AND ${condition} THEN 1 ELSE 0 END`,
+        ${session.condition} AND ${condition} THEN 1 ELSE 0 END`,
       guard,
-      ...administrator.values,
+      ...session.values,
       ...(previous ? [previous.id, previous.version] : [next.email]),
-      ...(removesAdmin ? [previous.id] : []),
     ),
     ...(previous
       ? [
@@ -143,11 +152,13 @@ async function saveAccount(
       : [
           statement(
             env,
-            'INSERT INTO staff(id,name,email,role) VALUES(?,?,?,?)',
+            'INSERT INTO staff(id,name,email,role,username,password_hash) VALUES(?,?,?,?,?,?)',
             next.id,
             next.name,
             next.email,
             next.role,
+            next.username,
+            passwordHash,
           ),
         ]),
     auditStatement(env, actor, {

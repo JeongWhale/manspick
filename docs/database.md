@@ -33,18 +33,19 @@ erDiagram
     bookings ||--o{ booking_time_options : "희망 일정"
     bookings ||--o{ booking_staff : "담당 이력"
     staff ||--o{ booking_staff : "배정"
-    staff ||--o{ director_package_skills : "패키지 자격"
-    packages ||--o{ director_package_skills : "배정 가능한 패키지"
     staff ||--o{ director_item_skills : "아이템 자격"
     items ||--o{ director_item_skills : "수행 요건"
     staff ||--o{ director_availability : "근무 가능 구간"
+    staff ||--o{ director_days_off : "직원별 근무 불가일"
     bookings ||--o| booking_confirmations : "현재 확정"
     booking_time_options ||--o| booking_confirmations : "채택된 후보"
 ```
 
 1. 희망 일정은 예약 안에서 중복될 수 없고 제출만으로 슬롯을 점유하지 않는다. 서버는 신청 아이템 자격이 있고 후보 중 한 곳에서 필요한 시간 전체를 확보할 수 있는 디렉터를 찾는다. 입사일이 빠른 순서로 배정하며 동률이면 직원 ID로 결정한다. [예약 접수](../apps/server/src/booking/start.ts) · [디렉터 조회](../apps/server/src/booking/directors.ts)
-2. `booking_staff.released_at`이 비어 있는 행이 현재 배정이다. 한 예약에 담당 디렉터는 최대 한 명이다. 변경 전 담당자는 해제 시각과 함께 남는다.
+2. `booking_staff.released_at`이 비어 있는 행이 현재 배정이다. 한 예약의 현재 담당 디렉터는 최대 한 명이다. 변경 전 담당자는 해제 시각과 함께 남는다.
 3. 설문 제출 후 담당 디렉터가 예약에 속한 미래 후보 하나와 장소를 확정한다. 같은 트랜잭션에서 현재 담당자, 이전 확정, 자격·가능 시간·점유 충돌을 다시 확인하고 확정·슬롯·안내·이력을 기록한다. 후보 시작 시각이 달라도 점유 구간이 겹치면 확정할 수 없다. [일정 확정](../apps/server/src/shoots/commands/schedule-confirmation.ts)
+
+직원의 로그인 아이디, 개별 salt를 포함한 비밀번호 해시, 대표 권한은 `staff`에 보관한다. 직원 한 명이 여러 날짜를 근무 불가일로 지정할 수 있고, 배정 시 디렉터의 해당 날짜를 제외한다.
 
 ## 촬영 운영
 
@@ -55,6 +56,7 @@ erDiagram
 | `booking_notes`, `booking_events`, `audit_events`  | 직원 메모, 촬영 상태 변경 이력, 계정·설정·템플릿 변경 전후 값과 행위자.                                                                |
 | `uploads`, `booking_photos`                        | 파일 본문은 비공개 R2에 둔다. 내부 사진을 업로드하면 D1에 사진의 예약·객체 키·원래 이름·크기·업로더를 함께 기록한다.                   |
 | `booking_notices`, `staff_notifications`           | 고객에게 안내한 당시 문구와 시각, 예약 담당 직원별 알림 대기 건. 담당 해제 시 해당 직원의 남은 배정을 확인해 대기를 취소한다.          |
+| `booking_link_notifications`                       | 이전 주문에서 대기 중인 개인 링크 알림톡의 상태와 재시도 시각. 전송 대기에 필요한 번호와 URL은 암호화하고 발송사 접수·취소 시 지운다.  |
 | `campaigns`, `campaign_entries`                    | 캠페인 정의와 예약별 참여. 같은 예약은 동일 캠페인에 한 번 참여할 수 있다.                                                             |
 | `analytics_events`                                 | 회원 가입 전부터 익명 방문 식별자로 랜딩·주문·인증·설문 이벤트를 연결한다. [지표 집계 기준](product-requirements.md#지표-확인-페이지)  |
 

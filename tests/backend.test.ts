@@ -13,7 +13,7 @@ import {
 import { handleRequest, testWorker } from './helpers/server.ts';
 import { publicTestWorker } from '../apps/server/src/runtime/public-test.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
-import { hash } from '../apps/server/src/security/crypto.ts';
+import { hash, hashStaffPassword } from '../apps/server/src/security/crypto.ts';
 import type {
   BookingResultDTO,
   OperationsSettingsDTO,
@@ -26,7 +26,7 @@ import type {
 
 test('staff roles manage accounts, revoke credentials and write audit history', async () => {
   const { api, db } = setup();
-  const admin = await login(api, 'admin');
+  const admin = await ceoLogin(api, db);
   const staff = await login(api, 'staff');
   db.database.exec("UPDATE sessions SET token_version=NULL WHERE staff_id='demo-staff'");
   assert.equal((await api('/api/session', { cookie: staff })).status, 200);
@@ -42,21 +42,28 @@ test('staff roles manage accounts, revoke credentials and write audit history', 
     (await write('/demo-admin', { role: 'staff', active: false, version: 0 }, director)).status,
     409,
   );
-  db.database.exec("UPDATE staff SET is_ceo=1 WHERE id='demo-admin'");
   await expectError(
     await write('/demo-admin/revoke-sessions', { version: 0 }, director),
     409,
     'CEO_ACCOUNT_PROTECTED',
   );
+  const credentials = { username: 'employee', password: 'new-password' };
   const created = await write(
     '',
-    { name: ' 새 직원 ', email: 'NEW@example.test ', role: 'staff' },
+    {
+      name: ' 새 직원 ',
+      email: 'NEW@example.test ',
+      role: 'staff',
+      ...credentials,
+    },
     director,
   );
   assert.equal(created.status, 201);
   const { data: newStaff } = (await created.json()) as { data: StaffAccountDTO };
   assert.deepEqual(newStaff, {
     id: newStaff.id,
+    isCeo: false,
+    username: 'employee',
     name: '새 직원',
     email: 'new@example.test',
     role: 'staff',
@@ -64,7 +71,8 @@ test('staff roles manage accounts, revoke credentials and write audit history', 
     version: 0,
   });
   assert.equal(
-    (await write('', { name: '중복', email: 'NEW@example.test', role: 'staff' })).status,
+    (await write('', { name: '중복', email: 'NEW@example.test', role: 'staff', ...credentials }))
+      .status,
     409,
   );
   assert.equal((await write('', { name: '오류', email: 'bad', role: 'owner' })).status, 400);
@@ -108,7 +116,7 @@ test('staff roles manage accounts, revoke credentials and write audit history', 
 
 test('failed staff audit rolls back the account change and keeps its session valid', async () => {
   const { api, db } = setup();
-  const admin = await login(api, 'admin');
+  const admin = await ceoLogin(api, db);
   const staff = await login(api, 'staff');
   db.database.exec(`CREATE TRIGGER fail_staff_audit BEFORE INSERT ON audit_events
     WHEN NEW.target_type='staff' BEGIN SELECT RAISE(ABORT,'AUDIT_FAILURE'); END`);
@@ -129,9 +137,9 @@ test('failed staff audit rolls back the account change and keeps its session val
 });
 
 test('revoking an administrator session also blocks its pending account mutation', async () => {
-  const { api, env } = setup();
-  const admin = await login(api, 'admin');
-  const otherSession = await login(api, 'admin');
+  const { api, env, db } = setup();
+  const admin = await ceoLogin(api, db);
+  const otherSession = await ceoLogin(api, db);
   let signalRead: () => void = () => {};
   let resume: () => void = () => {};
   const reading = new Promise<void>((resolve) => {
@@ -147,7 +155,13 @@ test('revoking an administrator session also blocks its pending account mutation
         await ready;
         controller.enqueue(
           new TextEncoder().encode(
-            JSON.stringify({ name: '새 직원', email: 'delayed@example.test', role: 'admin' }),
+            JSON.stringify({
+              name: '새 직원',
+              email: 'delayed@example.test',
+              role: 'staff',
+              username: 'delayed',
+              password: 'new-password',
+            }),
           ),
         );
         controller.close();
@@ -341,6 +355,143 @@ test('test account login only opens the seeded customer on the enabled customer 
   await expectError(await worker.fetch(request('user'), env), 404, 'DEMO_ACCOUNT_UNAVAILABLE');
 });
 
+test('production fixture login requires the enabled customer binding and isolates its cookie from real sessions', async () => {
+  const { env, db } = setup('false');
+  db.database.exec(
+    readFileSync(
+      new URL('../infra/fixtures/production-customer-pages.sql', import.meta.url),
+      'utf8',
+    ),
+  );
+  const origin = 'https://manspick-user.manspick.workers.dev';
+  const configured = { ...env, CUSTOMER_APP_ORIGIN: origin, CUSTOMER_FIXTURE_LOGIN: 'true' };
+  const fixtureHeaders = {
+    Origin: origin,
+    'X-Manspick-Surface': 'user',
+    'X-Manspick-Customer-Fixture': '1',
+  };
+  const signIn = (last4 = '1001', headers: HeadersInit = fixtureHeaders, url = origin) =>
+    new Request(url + '/api/auth/customer/demo', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ last4 }),
+    });
+  await expectError(await handleRequest(signIn(), env), 404, 'NOT_FOUND');
+  for (const surface of ['admin', 'landing']) {
+    await expectError(
+      await handleRequest(
+        signIn('1001', { ...fixtureHeaders, 'X-Manspick-Surface': surface }),
+        configured,
+      ),
+      404,
+      'NOT_FOUND',
+    );
+  }
+  await expectError(
+    await handleRequest(
+      signIn('1001', { Origin: origin, 'X-Manspick-Surface': 'user' }),
+      configured,
+    ),
+    404,
+    'NOT_FOUND',
+  );
+  const foreign = 'https://other-customer.example';
+  await expectError(
+    await handleRequest(
+      signIn('1001', { ...fixtureHeaders, Origin: foreign }, foreign),
+      configured,
+    ),
+    404,
+    'NOT_FOUND',
+  );
+  await expectError(
+    await handleRequest(signIn('1003'), configured),
+    404,
+    'DEMO_ACCOUNT_UNAVAILABLE',
+  );
+  for (const [last4, id] of [
+    ['1001', 'demo-page-survey'],
+    ['1002', 'demo-page-prep'],
+  ]) {
+    const login = await handleRequest(signIn(last4), configured);
+    assert.equal(login.status, 200);
+    assert.equal(((await login.json()) as { data: SessionDTO }).data.shootId, id);
+    const cookie = login.headers.get('Set-Cookie')!.split(';')[0]!;
+    const session = (headers: HeadersInit) =>
+      handleRequest(new Request(origin + '/api/session', { headers }), configured);
+    await expectError(
+      await session({ Origin: origin, 'X-Manspick-Surface': 'user', Cookie: cookie }),
+      401,
+      'UNAUTHENTICATED',
+    );
+    assert.equal((await session({ ...fixtureHeaders, Cookie: cookie })).status, 200);
+    const ordinaryHeaders = { Origin: origin, 'X-Manspick-Surface': 'user' };
+    const ordinaryLogin = await publicTestWorker(handleRequest).fetch(
+      signIn(last4, ordinaryHeaders),
+      env,
+    );
+    const ordinaryCookie = ordinaryLogin.headers.get('Set-Cookie')!.split(';')[0]!;
+    await expectError(
+      await session({ ...fixtureHeaders, Cookie: ordinaryCookie }),
+      401,
+      'UNAUTHENTICATED',
+    );
+    for (const path of ['/api/shoots/' + id, '/api/bookings/' + id + '/overview']) {
+      const details = (headers: HeadersInit) =>
+        handleRequest(new Request(origin + path, { headers }), configured);
+      const fixtureDetail = await details({ ...fixtureHeaders, Cookie: cookie });
+      const normalDetail = await details({ ...ordinaryHeaders, Cookie: ordinaryCookie });
+      assert.equal(
+        ((await fixtureDetail.json()) as { data: ShootDetail }).data.paymentState,
+        'confirmed',
+      );
+      assert.equal(
+        ((await normalDetail.json()) as { data: ShootDetail }).data.paymentState,
+        'pending',
+      );
+    }
+    if (last4 === '1001') {
+      const save = (headers: HeadersInit) =>
+        handleRequest(
+          new Request(origin + '/api/shoots/' + id + '/actions', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              type: 'save_survey',
+              answers: { occupation: '사진가' },
+              pageDone: [],
+            }),
+          }),
+          configured,
+        );
+      await expectError(
+        await save({ ...ordinaryHeaders, Cookie: ordinaryCookie }),
+        409,
+        'SURVEY_CLOSED',
+      );
+      assert.equal((await save({ ...fixtureHeaders, Cookie: cookie })).status, 200);
+    }
+    await handleRequest(
+      new Request(origin + '/api/auth/logout', {
+        method: 'POST',
+        headers: { ...fixtureHeaders, Cookie: cookie },
+      }),
+      configured,
+    );
+    await expectError(await session({ ...fixtureHeaders, Cookie: cookie }), 401, 'UNAUTHENTICATED');
+  }
+  db.database.exec("UPDATE customers SET phone='01012341001' WHERE id='demo-page-survey-customer'");
+  await expectError(await handleRequest(signIn(), configured), 404, 'DEMO_ACCOUNT_UNAVAILABLE');
+  db.database.exec(
+    "UPDATE shoots SET package_snapshot=json_remove(package_snapshot,'$.customerPageFixture') WHERE id='demo-page-prep'",
+  );
+  await expectError(
+    await handleRequest(signIn('1002'), configured),
+    404,
+    'DEMO_ACCOUNT_UNAVAILABLE',
+  );
+});
+
 test('operator reissues a customer link and revokes both the old token and active sessions', async () => {
   const { api, db } = setup();
   const director = await login(api, 'director');
@@ -357,7 +508,7 @@ test('operator reissues a customer link and revokes both the old token and activ
   const url = new URL(data.url);
   assert.equal(url.origin, 'http://localhost:3001');
   const token = url.pathname.split('/').at(-1)!;
-  assert.equal(url.pathname, '/s/' + token);
+  assert.equal(url.pathname, '/user/' + token);
   assert.match(token, /^[A-Za-z0-9]{10}$/);
   await expectError(await api('/api/session', { cookie: customer }), 401, 'UNAUTHENTICATED');
   await expectError(
@@ -1032,6 +1183,20 @@ test('historical reviews and visible original links remain private for every cus
   );
 });
 
+async function ceoLogin(api: ReturnType<typeof setup>['api'], db: LocalD1) {
+  db.database
+    .prepare(
+      "UPDATE staff SET username='ceo',is_ceo=1,password_hash=? WHERE id='demo-admin' AND username IS NULL",
+    )
+    .run(await hashStaffPassword('ceo'));
+  const response = await api('/api/auth/staff/login', {
+    method: 'POST',
+    body: { username: 'ceo', password: 'ceo' },
+  });
+  assert.equal(response.status, 200);
+  return response.headers.get('Set-Cookie')!.split(';')[0]!;
+}
+
 async function login(api: ReturnType<typeof setup>['api'], role: string) {
   const response = await api('/api/demo/session', { method: 'POST', body: { role } });
   assert.equal(response.status, 200);
@@ -1640,11 +1805,7 @@ test('admin test requests can only open active synthetic staff sessions', async 
   );
   assert.equal(session.status, 200);
   assert.equal(((await session.json()) as { data: SessionDTO }).data.actor.id, 'demo-admin');
-  db.database.exec("UPDATE staff SET is_ceo=1 WHERE id='demo-admin'");
-  await expectError(await remoteLogin('admin'), 403, 'FORBIDDEN');
-  db.database.exec("UPDATE staff SET is_ceo=0,username='registered' WHERE id='demo-admin'");
-  await expectError(await remoteLogin('admin'), 403, 'FORBIDDEN');
-  db.database.exec("UPDATE staff SET username=NULL,active=0 WHERE id='demo-admin'");
+  db.database.exec("UPDATE staff SET active=0 WHERE id='demo-admin'");
   await expectError(await remoteLogin('admin'), 403, 'FORBIDDEN');
 });
 
@@ -1669,7 +1830,12 @@ test('shared test API connects customer bookings and admin-issued links while is
   const { env, db } = setup('false');
   const customerOrigin = 'https://customer-test.example.invalid';
   const adminOrigin = 'https://admin-test.example.invalid';
-  const sharedEnv: Env = { ...env, CUSTOMER_APP_ORIGIN: customerOrigin };
+  const sharedEnv: Env = {
+    ...env,
+    CUSTOMER_APP_ORIGIN: customerOrigin,
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+  };
   const worker = publicTestWorker(handleRequest);
   const request = (
     surface: 'user' | 'admin',

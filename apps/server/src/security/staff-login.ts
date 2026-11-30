@@ -1,15 +1,25 @@
 // 사전에 등록된 활성 직원에게 이메일 로그인 링크를 보내고 한 번만 사용하게 합니다.
 import { DomainError, isStaffRole } from '@manspick/domain';
 import type { StaffRole } from '@manspick/domain';
-import { first, statement } from '../database/statements.ts';
+import type { Actor } from '@manspick/contracts';
+import { batch, first, statement } from '../database/statements.ts';
+import { staffDemoReady } from '../database/staff-demo-storage.ts';
 import { appOrigin, isAdminTestRequest, localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { logError } from '../runtime/log.ts';
-import { hash, randomToken } from './crypto.ts';
-import { createSession } from './sessions.ts';
+import { hash, hashStaffPassword, id, randomToken, verifyStaffPassword } from './crypto.ts';
+import { createSession, staffSessionGuard } from './sessions.ts';
+import {
+  isPublicStaffCredential,
+  fixedDemoLogin,
+  loginStaffFixture,
+  staffFixturesReady,
+} from './staff-fixtures.ts';
 
 const TTL = 15 * 60_000;
-type Staff = { id: string; name: string; role: StaffRole; version: number };
+type Staff = { id: string; name: string; role: StaffRole; version: number; is_ceo: number };
+const staffColumns = 'id,name,role,auth_version AS version,is_ceo';
+const demoAccount = 'active=1 AND is_ceo=0 AND username IS NULL AND password_hash IS NULL';
 
 export function staffEmailDomain(env: Env) {
   return env.STAFF_EMAIL_DOMAIN?.trim().toLowerCase() || undefined;
@@ -29,10 +39,16 @@ function emailConfig(env: Env) {
   return { origin, email: env.EMAIL, from, domain };
 }
 
-export function staffLoginOptions(request: Request, env: Env) {
+export async function staffLoginOptions(request: Request, env: Env) {
   const config = emailConfig(env);
+  const fixtures = await staffFixturesReady(request, env);
   return {
-    demo: localDemo(request, env) || isAdminTestRequest(request, env),
+    ...(fixtures && { fixtureAccounts: true }),
+    ...(fixtures && (await staffDemoReady(env)) && { staffWorkspace: 'demo' as const }),
+    demo: Boolean(
+      (localDemo(request, env) || isAdminTestRequest(request, env)) &&
+      (await first(env, `SELECT 1 FROM staff WHERE id='demo-'||role AND ${demoAccount} LIMIT 1`)),
+    ),
     email: Boolean(config && config.origin === new URL(request.url).origin),
   };
 }
@@ -51,6 +67,124 @@ async function attempt(env: Env, key: string, limit: number, now: Date) {
     now.toISOString(),
   );
   return Boolean(result && result.count <= limit);
+}
+
+export function staffUsername(value: unknown) {
+  if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(value.trim()))
+    throw new DomainError(
+      'INVALID_INPUT',
+      '아이디를 영문, 숫자, 점, 밑줄, 하이픈 3~40자로 입력해주세요.',
+    );
+  return value.trim().toLowerCase();
+}
+
+export function newStaffPassword(value: unknown) {
+  if (typeof value !== 'string' || value.length < 8 || value.length > 128)
+    throw new DomainError('INVALID_INPUT', '새 비밀번호는 8~128자로 입력해주세요.');
+  return value;
+}
+
+async function limitPasswordAttempts(request: Request, env: Env, identity: string) {
+  const now = new Date();
+  const ip = await hash(request.headers.get('CF-Connecting-IP') ?? 'unknown');
+  if (
+    !(await attempt(env, `password-ip:${ip}`, 100, now)) ||
+    !(await attempt(env, `password-user:${await hash(identity)}`, 15, now))
+  )
+    throw new DomainError('RATE_LIMITED', '잠시 후 다시 시도해주세요.', 429);
+}
+
+function invalidCredentials() {
+  return new DomainError('INVALID_CREDENTIALS', '아이디 또는 비밀번호를 확인해주세요.', 401);
+}
+
+export async function passwordLogin(
+  request: Request,
+  env: Env,
+  username: unknown,
+  password: unknown,
+) {
+  const surface = request.headers.get('X-Manspick-Surface');
+  if (surface !== null && surface !== 'admin')
+    throw new DomainError('FORBIDDEN', '어드민 페이지에서 로그인해주세요.', 403);
+  if (
+    typeof username !== 'string' ||
+    username.length > 40 ||
+    typeof password !== 'string' ||
+    !password ||
+    password.length > 128
+  )
+    throw invalidCredentials();
+  const login = username.trim().toLowerCase();
+  await limitPasswordAttempts(request, env, login);
+  if (!localDemo(request, env) && isPublicStaffCredential(login, password)) {
+    const fixture = await loginStaffFixture(request, env, login, password);
+    if (!fixture) throw invalidCredentials();
+    return fixture;
+  }
+  const staff = await first<Staff & { password_hash: string | null }>(
+    env,
+    `SELECT ${staffColumns},password_hash FROM staff WHERE active=1 AND username=?`,
+    login,
+  );
+  const matches = await verifyStaffPassword(password, staff?.password_hash ?? null);
+  if (!staff || !matches) throw invalidCredentials();
+  const session = await staffSession(request, env, staff);
+  if (!session) throw invalidCredentials();
+  return session;
+}
+
+export async function changeOwnPassword(
+  request: Request,
+  env: Env,
+  actor: Actor,
+  current: unknown,
+  next: unknown,
+) {
+  if (actor.kind !== 'staff') throw new DomainError('FORBIDDEN', '직원 로그인이 필요합니다.', 403);
+  if (fixedDemoLogin(env, actor.id))
+    throw new DomainError(
+      'FIXED_DEMO_LOGIN',
+      '공개 체험 계정의 비밀번호는 고정되어 있습니다.',
+      403,
+    );
+  const password = newStaffPassword(next);
+  if (typeof current !== 'string' || !current || current.length > 128)
+    throw new DomainError('INVALID_INPUT', '현재 비밀번호를 입력해주세요.');
+  if (current === password)
+    throw new DomainError('INVALID_INPUT', '현재 비밀번호와 다른 비밀번호를 입력해주세요.');
+  await limitPasswordAttempts(request, env, `change:${actor.id}`);
+  const staff = await first<{ password_hash: string | null; auth_version: number }>(
+    env,
+    'SELECT password_hash,auth_version FROM staff WHERE id=? AND active=1',
+    actor.id,
+  );
+  if (!(await verifyStaffPassword(current, staff?.password_hash ?? null)) || !staff)
+    throw new DomainError('CURRENT_PASSWORD_INCORRECT', '현재 비밀번호를 확인해주세요.', 400);
+  const encoded = await hashStaffPassword(password);
+  const guard = id();
+  const session = await staffSessionGuard(request, actor.id);
+  await batch(env, [
+    statement(
+      env,
+      `INSERT INTO mutation_guards(id,ok) SELECT ?,CASE WHEN ${session.condition} AND
+      EXISTS(SELECT 1 FROM staff WHERE id=? AND auth_version=? AND password_hash=?) THEN 1 ELSE 0 END`,
+      guard,
+      ...session.values,
+      actor.id,
+      staff.auth_version,
+      staff.password_hash,
+    ),
+    statement(
+      env,
+      'UPDATE staff SET password_hash=?,auth_version=auth_version+1 WHERE id=?',
+      encoded,
+      actor.id,
+    ),
+    statement(env, "DELETE FROM sessions WHERE kind='staff' AND staff_id=?", actor.id),
+    statement(env, 'DELETE FROM staff_login_tokens WHERE staff_id=?', actor.id),
+    statement(env, 'DELETE FROM mutation_guards WHERE id=?', guard),
+  ]);
 }
 
 export async function requestStaffLogin(request: Request, env: Env, address: string) {
@@ -131,7 +265,7 @@ export async function confirmStaffLogin(request: Request, env: Env, token: strin
   if (!record) throw invalid();
   const staff = await first<Staff>(
     env,
-    'SELECT id,name,role,auth_version AS version FROM staff WHERE id=? AND active=1 AND auth_version=?',
+    `SELECT ${staffColumns} FROM staff WHERE id=? AND active=1 AND auth_version=?`,
     record.staff_id,
     record.auth_version,
   );
@@ -141,20 +275,28 @@ export async function confirmStaffLogin(request: Request, env: Env, token: strin
   return session;
 }
 
-function staffSession(request: Request, env: Env, { id, name, role, version }: Staff) {
-  return createSession(request, env, { kind: 'staff', id, name, role }, version);
+function staffSession(request: Request, env: Env, { id, name, role, version, is_ceo }: Staff) {
+  return createSession(
+    request,
+    env,
+    { kind: 'staff', id, name, role, ...(is_ceo && { isCeo: true }) },
+    version,
+  );
 }
 
-export async function demoLogin(request: Request, env: Env, role: string) {
+export async function demoLogin(request: Request, env: Env, role: string, directorId?: string) {
   const adminTest = isAdminTestRequest(request, env);
   if (!adminTest && !localDemo(request, env))
     throw new DomainError('NOT_FOUND', '찾을 수 없습니다.', 404);
   if (!isStaffRole(role)) throw new DomainError('INVALID_ROLE', '허용되지 않은 역할입니다.');
+  if (directorId !== undefined)
+    throw new DomainError('FORBIDDEN', '이 환경에서 선택할 수 없는 시연 계정입니다.', 403);
+  const requestedId = `demo-${role}`;
   const staff = await first<Staff>(
     env,
-    `SELECT id,name,role,auth_version AS version FROM staff WHERE active=1 AND role=? AND id=? AND is_ceo=0 AND username IS NULL AND password_hash IS NULL`,
+    `SELECT ${staffColumns} FROM staff WHERE ${demoAccount} AND role=? AND id=?`,
     role,
-    `demo-${role}`,
+    requestedId,
   );
   const session = staff && (await staffSession(request, env, staff));
   if (!session) throw new DomainError('FORBIDDEN', '등록된 활성 직원이 없습니다.', 403);

@@ -10,8 +10,7 @@ import { accessibleShoot } from '../shoots/access.ts';
 import { newCustomerToken } from './customer-token.ts';
 import { operator } from './permissions.ts';
 
-export async function issueCustomerLink(request: Request, env: Env, actor: Actor, shootId: string) {
-  operator(actor);
+export function customerPageUrl(request: Request, env: Env, token: string) {
   const demo = localDemo(request, env);
   const origin = appOrigin(
     env.CUSTOMER_APP_ORIGIN ?? (demo ? 'http://localhost:3001' : undefined),
@@ -23,10 +22,16 @@ export async function issueCustomerLink(request: Request, env: Env, actor: Actor
       '고객 화면 주소가 아직 설정되지 않았습니다.',
       503,
     );
+  return new URL(`/user/${token}`, origin).href;
+}
+
+export async function issueCustomerLink(request: Request, env: Env, actor: Actor, shootId: string) {
+  operator(actor);
   const shoot = await accessibleShoot(env, actor, shootId);
   if (shoot.status === 'cancelled')
     throw new DomainError('CANCELLED', '취소된 촬영에는 고객 링크를 발급할 수 없습니다.', 409);
   const { token, tokenHash } = await newCustomerToken(env);
+  const url = customerPageUrl(request, env, token);
   await mutate(env, shoot, [
     statement(
       env,
@@ -43,5 +48,5 @@ export async function issueCustomerLink(request: Request, env: Env, actor: Actor
       '고객 접속 링크 발급 · 등록 연락처 확인 · 이전 링크 무효화',
     ),
   ]);
-  return { url: new URL(`/s/${token}`, origin).href, recipientPhone: shoot.phone };
+  return { url, recipientPhone: shoot.phone };
 }

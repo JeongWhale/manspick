@@ -5,6 +5,7 @@ import { notification } from '../../activity/records.ts';
 import { first, statement } from '../../database/statements.ts';
 import { requiredText } from '../../http/input.ts';
 import { customer, director } from '../../security/permissions.ts';
+import { customerJourneyPaymentState } from '../access.ts';
 import type { CommandContext, PreparedCommand } from './types.ts';
 
 export async function preparePreparation(
@@ -21,7 +22,10 @@ export async function preparePreparation(
     case 'save_survey': {
       customer(actor);
       if (
-        !canEditSurvey({ paymentState: shoot.payment_state, stage: statusInfo(shoot.status).stage })
+        !canEditSurvey({
+          paymentState: customerJourneyPaymentState(actor, shoot),
+          stage: statusInfo(shoot.status).stage,
+        })
       )
         throw new DomainError(
           'SURVEY_CLOSED',

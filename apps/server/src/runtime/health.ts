@@ -12,6 +12,9 @@ export async function health(request: Request, env: Env) {
     ok: true,
     storage: 'd1+r2',
     demo: localDemo(request, env),
-    externalMessages: live && staffStart !== null && staffStart <= Date.now() / 1000,
+    externalMessages:
+      live &&
+      (Boolean(env.KAKAO_ALIMTALK && env.BOOKING_LINK_ENCRYPTION_KEY) ||
+        (staffStart !== null && staffStart <= Date.now() / 1000)),
   };
 }

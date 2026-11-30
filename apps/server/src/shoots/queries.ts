@@ -14,6 +14,7 @@ import type {
   ShootDetail,
   ShootListPageDTO,
   ShootSummary,
+  StaffFixtureAssignmentDTO,
 } from '@manspick/contracts';
 import { first, rows } from '../database/statements.ts';
 import type { SqlValue } from '../database/statements.ts';
@@ -25,14 +26,39 @@ import type { Env } from '../runtime/env.ts';
 import { maskPhone } from '../security/phone.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { accessibleShoot, scope, SHOOT_SELECT } from './access.ts';
+import { accessibleShoot, customerJourneyPaymentState, scope, SHOOT_SELECT } from './access.ts';
 import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
+import { staffFixtureActor } from '../security/staff-fixtures.ts';
 
-export function summary(shoot: ShootRow, actor: Actor, startsAt = shoot.starts_at): ShootSummary {
+// 체험 목록은 마이그레이션에 정의된 두 가상 예약의 공개 필드만 선택합니다.
+function listSource(actor: Actor, mine = false) {
+  if (!(staffFixtureActor in actor)) return { select: SHOOT_SELECT, access: scope(actor, mine) };
+  return {
+    select: "SELECT s.*,s.id||'-customer' AS customer_id FROM staff_fixture_board s",
+    access: {
+      sql: `s.id IN (SELECT id FROM staff_fixture_board${mine ? ' WHERE director_id=?' : ''})`,
+      values: mine ? [actor.id] : [],
+    },
+  };
+}
+
+export function summary(
+  shoot: ShootRow & { fixture_confirmed_at?: string | null; fixture_assignment_version?: number },
+  actor: Actor,
+  startsAt = shoot.starts_at,
+): ShootSummary {
   const pack = parseJSON<PackageDTO>(shoot.package_snapshot, {} as PackageDTO);
   return {
+    ...(staffFixtureActor in actor &&
+      shoot.fixture_assignment_version !== undefined && {
+        fixtureAssignment: {
+          directorId: shoot.director_id === 'fixture-director' ? 'fixture-director' : null,
+          confirmedAt: shoot.fixture_confirmed_at ?? null,
+          version: shoot.fixture_assignment_version,
+        } satisfies StaffFixtureAssignmentDTO,
+      }),
     id: shoot.id,
     customerName: shoot.customer_name,
     phoneMasked: maskPhone(shoot.phone),
@@ -45,7 +71,7 @@ export function summary(shoot: ShootRow, actor: Actor, startsAt = shoot.starts_a
     totalAmount: shoot.total_amount,
     startsAt,
     directorName: shoot.director_name,
-    paymentState: shoot.payment_state,
+    paymentState: customerJourneyPaymentState(actor, shoot),
     pendingRequests: shoot.pending_requests,
     pendingNotifications: actor.kind === 'customer' ? 0 : shoot.pending_notifications,
     nextAction: shoot.pending_requests
@@ -106,7 +132,7 @@ export async function listShoots(
     group?: string;
   } = {},
 ) {
-  const access = scope(actor, mine);
+  const { select, access } = listSource(actor, mine);
   const decoded = parseJSON<unknown>(cursor, null);
   const after =
     Array.isArray(decoded) &&
@@ -121,8 +147,8 @@ export async function listShoots(
   if (assignedOnly) constraints.push('s.director_id IS NOT NULL');
   const listSelect =
     distinctCustomers || shootDate
-      ? `SELECT s.*,${scheduledStart} AS scheduled_at FROM (${SHOOT_SELECT}) s`
-      : SHOOT_SELECT;
+      ? `SELECT s.*,${scheduledStart} AS scheduled_at FROM (${select}) s`
+      : select;
   const scoped = `(${listSelect} WHERE ${constraints.join(' AND ')}) s`;
   const terms: string[] = [];
   const values: SqlValue[] = [...access.values];
@@ -211,9 +237,9 @@ export async function listBoardShoots(
   now = new Date(),
 ): Promise<ShootBoardDTO> {
   operator(actor);
-  const access = scope(actor);
+  const { select, access } = listSource(actor);
   const includeCancelled = filters.get('includeCancelled') === 'true';
-  const scopedShoots = `${SHOOT_SELECT} WHERE ${access.sql}${includeCancelled ? '' : " AND s.status!='cancelled'"}`;
+  const scopedShoots = `${select} WHERE ${access.sql}${includeCancelled ? '' : " AND s.status!='cancelled'"}`;
   const accessible = `WITH scoped AS (${scopedShoots}), scheduled AS (
     SELECT s.*,${scheduledStart} AS scheduled_at FROM scoped s
   ), accessible AS (
@@ -292,6 +318,7 @@ export async function listBoardShoots(
       COUNT(*) FILTER(WHERE ${dateFilter}) AS today,
       COALESCE(SUM(pending_requests),0) AS requests,
       COALESCE(SUM(pending_notifications),0) AS pendingTemplates,
+      COUNT(*) FILTER(WHERE pending_notifications>0) AS pendingTemplateShoots,
       (SELECT COUNT(*) FROM requests q JOIN accessible a ON a.id=q.shoot_id
         WHERE q.type='deposit' AND q.state IN ('new','processing')) AS depositRequests
       FROM matches`,
@@ -320,6 +347,7 @@ export async function listBoardShoots(
     today: 0,
     requests: 0,
     pendingTemplates: 0,
+    pendingTemplateShoots: 0,
     depositRequests: 0,
   };
   const pageSize = 50;

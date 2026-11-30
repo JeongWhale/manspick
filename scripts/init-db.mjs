@@ -1,22 +1,22 @@
-// 빈 로컬 DB에 마이그레이션과 어드민·고객 화면의 시연 예약을 넣습니다.
+// 로컬 D1에 시드를 적용하고 가상 직원의 초기 비밀번호를 설정합니다.
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { hashStaffPassword } from '../apps/server/src/security/crypto.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const wrangler = fileURLToPath(
   new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url),
 );
-for (const args of [
-  ['d1', 'migrations', 'apply', 'manspick-local', '--local'],
-  ['d1', 'execute', 'manspick-local', '--local', '--file', 'infra/seed.sql'],
-  ['d1', 'execute', 'manspick-local', '--local', '--file', 'infra/seed-customer-pages.sql'],
-]) {
+function runLocal(args, json = false) {
   const result = spawnSync(
     process.execPath,
     [wrangler, ...args, '--config', 'infra/wrangler.jsonc', '--persist-to', '.local/state'],
     {
       cwd: root,
-      stdio: 'inherit',
+      encoding: 'utf8',
+      stdio: json ? ['ignore', 'pipe', 'inherit'] : 'inherit',
       env: {
         ...process.env,
         WRANGLER_SEND_METRICS: 'false',
@@ -26,4 +26,51 @@ for (const args of [
     },
   );
   if (result.status !== 0) process.exit(result.status ?? 1);
+  if (json) return JSON.parse(result.stdout)[0].results;
 }
+
+runLocal(['d1', 'migrations', 'apply', 'manspick-local', '--local']);
+const resetDemoPasswords = process.argv.includes('--reset-demo-passwords');
+if (!resetDemoPasswords && !process.argv.includes('--staff-credentials')) {
+  for (const file of ['infra/seed.sql', 'infra/seed-customer-pages.sql'])
+    runLocal(['d1', 'execute', 'manspick-local', '--local', '--file', file]);
+}
+
+const fixtureLogins = {
+  'demo-admin': 'ceo',
+  'demo-staff': 'staff',
+  'demo-director': 'director',
+};
+const execute = ['d1', 'execute', 'manspick-local', '--local', '--command'];
+const accounts = runLocal(
+  [
+    ...execute,
+    "SELECT id, name, password_hash IS NULL AS needsPassword FROM staff WHERE id IN ('demo-admin','demo-staff','demo-director') ORDER BY id",
+    '--json',
+  ],
+  true,
+);
+if (accounts.length !== Object.keys(fixtureLogins).length)
+  throw new Error('대표, 운영 직원, 디렉터 기본 시드를 먼저 적용해주세요.');
+const updates = [];
+const credentials = [];
+for (const { id, name, needsPassword } of accounts) {
+  const username = fixtureLogins[id];
+  credentials.push({ id, name, username, password: username });
+  if (!resetDemoPasswords && !needsPassword) continue;
+  const encoded = await hashStaffPassword(username);
+  const condition = resetDemoPasswords ? '' : ' AND password_hash IS NULL';
+  const target = `id='${id}'${condition}`;
+  updates.push(
+    `DELETE FROM sessions WHERE staff_id IN (SELECT id FROM staff WHERE ${target})`,
+    `DELETE FROM staff_login_tokens WHERE staff_id IN (SELECT id FROM staff WHERE ${target})`,
+    `UPDATE staff SET username='${username}',password_hash='${encoded}',is_ceo=${Number(username === 'ceo')},auth_version=auth_version+1 WHERE ${target}`,
+  );
+}
+if (updates.length) runLocal([...execute, updates.join(';')]);
+const output = new URL('../.local/staff-credentials.json', import.meta.url);
+mkdirSync(new URL('.', output), { recursive: true });
+const temp = new URL(`staff-credentials-${randomUUID()}.tmp`, output);
+writeFileSync(temp, JSON.stringify(credentials, null, 2) + '\n', { mode: 0o600 });
+renameSync(temp, output);
+console.log('로컬 테스트 계정: ceo, staff, director (초기 비밀번호는 아이디와 동일)');

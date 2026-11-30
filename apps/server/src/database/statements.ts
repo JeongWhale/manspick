@@ -27,7 +27,7 @@ export async function batch(env: Env, statements: D1PreparedStatement[]) {
         '고객 링크를 만들지 못했습니다. 잠시 후 다시 시도해주세요.',
         503,
       );
-    if (/UNIQUE|CHECK|REVISION_LIMIT|PHOTO_SCOPE|FOREIGN KEY/.test(message))
+    if (/UNIQUE|CHECK|FOREIGN KEY/.test(message))
       throw new DomainError(
         'CONFLICT',
         '다른 요청이 먼저 처리됐거나 현재 상태에서 실행할 수 없습니다. 새로고침 후 확인해주세요.',

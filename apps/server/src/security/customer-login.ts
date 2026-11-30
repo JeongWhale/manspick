@@ -1,10 +1,15 @@
 // 고객의 촬영 링크와 전화번호 확인, 로그인 시도 제한을 처리합니다.
 import { DomainError } from '@manspick/domain';
 import { first, statement } from '../database/statements.ts';
-import { isCustomerTestRequest, localDemo } from '../runtime/env.ts';
+import {
+  isCustomerTestRequest,
+  isProductionCustomerFixtureRequest,
+  localDemo,
+} from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { bookingCustomerName } from '../shoots/access.ts';
 import { hash } from './crypto.ts';
+import { customerFixtureShootId, customerFixtureSnapshot } from './customer-fixture.ts';
 import { createSession } from './sessions.ts';
 
 export async function customerLogin(request: Request, env: Env, token: string, last4: string) {
@@ -59,16 +64,16 @@ export async function customerLogin(request: Request, env: Env, token: string, l
 
 // 테스트 로그인의 계정 선택은 시드로 등록한 두 가상 고객과 촬영에만 적용합니다.
 export async function demoCustomerLogin(request: Request, env: Env, last4: string) {
-  if (!localDemo(request, env) && !isCustomerTestRequest(request, env))
+  const fixture = isProductionCustomerFixtureRequest(request, env);
+  if (!localDemo(request, env) && !isCustomerTestRequest(request, env) && !fixture)
     throw new DomainError('NOT_FOUND', '찾을 수 없습니다.', 404);
-  const shootId =
-    last4 === '1001' ? 'demo-page-survey' : last4 === '1002' ? 'demo-page-prep' : null;
+  const shootId = customerFixtureShootId(last4);
   const shoot =
     shootId &&
     (await first<{ id: string; name: string; token_version: number }>(
       env,
       `SELECT s.id,${bookingCustomerName} AS name,s.token_version FROM shoots s
-     JOIN customers c ON c.id=s.customer_id WHERE s.id=? AND c.id=? AND c.phone=?`,
+     JOIN customers c ON c.id=s.customer_id WHERE s.id=? AND c.id=? AND c.phone=?${fixture ? ' AND ' + customerFixtureSnapshot : ''}`,
       shootId,
       shootId + '-customer',
       '0100001' + last4,

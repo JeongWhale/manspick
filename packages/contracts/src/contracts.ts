@@ -14,9 +14,12 @@ export interface Actor {
   role: StaffRole | 'customer';
   name: string;
   shootId?: string;
+  isCeo?: boolean;
 }
 export interface SessionDTO {
   actor: Actor;
+  fixture?: true;
+  staffWorkspace?: 'demo';
   shootId?: string;
 }
 
@@ -27,8 +30,10 @@ export interface BookingResultDTO {
 }
 
 export interface StaffAccountDTO {
+  fixedDemoLogin?: true;
   id: string;
-  isCeo?: boolean;
+  username: string | null;
+  isCeo: boolean;
   name: string;
   email: string;
   role: StaffRole;
@@ -55,7 +60,14 @@ export interface AddonDTO extends Partial<AddonRules> {
   maxQuantity: number;
   active: boolean;
 }
+export interface StaffFixtureAssignmentDTO {
+  directorId: 'fixture-director' | null;
+  confirmedAt: string | null;
+  version: number;
+}
+
 export interface ShootSummary {
+  fixtureAssignment?: StaffFixtureAssignmentDTO;
   id: string;
   customerName: string;
   phoneMasked: string;
@@ -95,6 +107,7 @@ export interface ShootBoardDTO {
     today: number;
     requests: number;
     pendingTemplates: number;
+    pendingTemplateShoots: number;
     depositRequests: number;
   };
   facets: {

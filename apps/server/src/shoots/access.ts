@@ -5,6 +5,7 @@ import type { Actor } from '@manspick/contracts';
 import { first } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operationAllowed } from '../security/permissions.ts';
+import { customerFixtureSession } from '../security/customer-fixture.ts';
 
 export interface ShootRow {
   id: string;
@@ -30,13 +31,20 @@ export interface ShootRow {
   created_at: string;
 }
 
+// 가상 예약의 여정과 설문만 열고 결제 원장에는 실제 수납을 기록하지 않습니다.
+export function customerJourneyPaymentState(actor: Actor, shoot: ShootRow) {
+  return actor.kind === 'customer' && actor.shootId === shoot.id && customerFixtureSession in actor
+    ? 'confirmed'
+    : shoot.payment_state;
+}
+
 // 같은 번호로 다시 접수해도 이번 예약에서 작성한 이름만 표시합니다.
 export const bookingCustomerName = `COALESCE((SELECT json_extract(w.profile_json,'$.bookingName')
   FROM shoot_workspace w WHERE w.shoot_id=s.id AND json_valid(w.profile_json)),c.name)`;
 
 export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,
 COALESCE((SELECT state FROM payments WHERE shoot_id=s.id AND kind='base' LIMIT 1),'pending') AS payment_state,
-(SELECT COUNT(*) FROM requests WHERE shoot_id=s.id AND state IN ('new','processing')) AS pending_requests,
+(SELECT COUNT(*) FROM requests WHERE shoot_id=s.id AND type='deposit' AND state IN ('new','processing')) AS pending_requests,
 (SELECT COUNT(*) FROM notifications WHERE shoot_id=s.id AND state='local_pending') AS pending_notifications,
 (SELECT json_group_array(json_object('id',addon_id,'name',name)) FROM
   (SELECT addon_id,name FROM shoot_addons WHERE shoot_id=s.id ORDER BY addon_id)) AS addons_json

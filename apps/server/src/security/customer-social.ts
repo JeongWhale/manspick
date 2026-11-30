@@ -61,6 +61,7 @@ export async function customerSessionHash(request: Request) {
 
 export async function socialOptions(request: Request, env: Env, actor: Actor) {
   customer(actor);
+  if (env.STAFF_WORKSPACE === 'demo') return { providers: [], verified: false };
   const current = await first<{ social_verified: number }>(
     env,
     'SELECT social_verified FROM sessions WHERE token_hash=?',

@@ -16,7 +16,7 @@ import { hash } from '../security/crypto.ts';
 import { customer, director, operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
 import { settingValue } from '../settings/values.ts';
-import { accessibleShoot, scope } from './access.ts';
+import { accessibleShoot, customerJourneyPaymentState, scope } from './access.ts';
 import { writeShootAction } from './actions.ts';
 import { assignmentCandidates } from './assignment.ts';
 import { shootDetail } from './queries.ts';
@@ -168,7 +168,7 @@ export async function bookingOverview(
     status: shoot.status,
     startsAt: shoot.starts_at,
     directorName: shoot.director_name,
-    paymentState: shoot.payment_state,
+    paymentState: customerJourneyPaymentState(actor, shoot),
     totalAmount: shoot.total_amount,
     packageId: shoot.package_id,
     package: { name: pack.name ?? '', duration: pack.duration ?? 0 },

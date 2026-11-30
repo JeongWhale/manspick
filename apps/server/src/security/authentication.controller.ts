@@ -8,14 +8,17 @@ import { success } from '../http/responses.ts';
 import { demoData } from '../runtime/demo.ts';
 import { issueCustomerLink } from './customer-link.ts';
 import { customerLogin, demoCustomerLogin } from './customer-login.ts';
+import { customerLinkEnvironment } from './workspace-customer.ts';
 import { beginSocial, finishSocial, socialOptions } from './customer-social.ts';
 import { first } from '../database/statements.ts';
 import { hash } from './crypto.ts';
 import { customer } from './permissions.ts';
-import { logout } from './sessions.ts';
+import { clearStaffCookie, logout } from './sessions.ts';
 import {
   confirmStaffLogin,
+  changeOwnPassword,
   demoLogin,
+  passwordLogin,
   requestStaffLogin,
   staffLoginOptions,
 } from './staff-login.ts';
@@ -62,8 +65,29 @@ export class AuthenticationController {
 
   @Public()
   @Get('auth/staff/options')
-  options(@ApiContext() context: RequestContext) {
-    return success(staffLoginOptions(context.request, context.env));
+  async options(@ApiContext() context: RequestContext) {
+    return success(await staffLoginOptions(context.request, context.env));
+  }
+
+  @Public()
+  @Post('auth/staff/login')
+  async staffPasswordLogin(@ApiContext() context: RequestContext) {
+    const body = await jsonBody(context.request);
+    const result = await passwordLogin(context.request, context.env, body.username, body.password);
+    return success(result.data, 200, [result.cookie]);
+  }
+
+  @Post('auth/staff/password')
+  async changePassword(@ApiContext() context: RequestContext) {
+    const body = await jsonBody(context.request);
+    await changeOwnPassword(
+      context.request,
+      context.env,
+      context.actor,
+      body.currentPassword,
+      body.newPassword,
+    );
+    return success({ ok: true }, 200, [clearStaffCookie(context.request)]);
   }
 
   @Public()
@@ -104,10 +128,11 @@ export class AuthenticationController {
   @Post('auth/customer')
   async customerLogin(@ApiContext() context: RequestContext) {
     const body = await jsonBody(context.request);
+    const token = requiredText(body, 'token', 200);
     const result = await customerLogin(
       context.request,
-      context.env,
-      requiredText(body, 'token', 200),
+      await customerLinkEnvironment(context.request, context.env, token),
+      token,
       requiredText(body, 'last4', 4),
     );
     return success(result.data, 200, [result.cookie]);
@@ -117,7 +142,12 @@ export class AuthenticationController {
   @Post('demo/session')
   async demoLogin(@ApiContext() context: RequestContext) {
     const body = await jsonBody(context.request);
-    const result = await demoLogin(context.request, context.env, requiredText(body, 'role', 20));
+    const result = await demoLogin(
+      context.request,
+      context.env,
+      requiredText(body, 'role', 20),
+      body.directorId === undefined ? undefined : requiredText(body, 'directorId', 80),
+    );
     return success(result.data, 200, [result.cookie]);
   }
 
@@ -141,6 +171,11 @@ export class AuthenticationController {
   @Get('session')
   session(@ApiContext() context: RequestContext) {
     const { actor } = context;
-    return success({ actor, ...(actor.shootId ? { shootId: actor.shootId } : {}) });
+    return success({
+      actor,
+      ...(actor.kind === 'staff' &&
+        context.env.STAFF_WORKSPACE && { staffWorkspace: context.env.STAFF_WORKSPACE }),
+      ...(actor.shootId ? { shootId: actor.shootId } : {}),
+    });
   }
 }

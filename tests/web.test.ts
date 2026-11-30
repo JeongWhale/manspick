@@ -42,6 +42,73 @@ test('web client preserves request headers, credentials, JSON, FormData and type
   );
 });
 
+test('web client retries an incomplete GET once with the original request options', async (context) => {
+  const { signal } = new AbortController();
+  const fetch = context.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ data: ['package'] }),
+  );
+  fetch.mock.mockImplementationOnce(async () => new Response('{"data":'));
+  const result = await api('/catalog', { headers: { 'X-Example': 'kept' }, signal });
+  assert.deepEqual(result, ['package']);
+  assert.equal(fetch.mock.callCount(), 2);
+  for (const {
+    arguments: [url, options],
+  } of fetch.mock.calls) {
+    assert.equal(url, '/api/catalog');
+    assert.equal(options?.signal, signal);
+    assert.equal(options?.cache, 'no-store');
+    assert.equal(options?.credentials, 'same-origin');
+    assert.equal(new Headers(options?.headers).get('X-Example'), 'kept');
+  }
+});
+
+test('web client reports invalid responses without replaying mutations or HTTP errors', async (context) => {
+  const fetch = context.mock.method(globalThis, 'fetch');
+  for (const [method, status, calls] of [
+    ['GET', 200, 2],
+    ['POST', 201, 1],
+    ['GET', 401, 1],
+  ] as const) {
+    fetch.mock.resetCalls();
+    fetch.mock.mockImplementation(async () => new Response('', { status }));
+    await assert.rejects(
+      api('/example', { method }),
+      (error: unknown) =>
+        error instanceof ApiError &&
+        error.code === 'INVALID_RESPONSE' &&
+        error.status === status &&
+        error.message.includes('다시 시도'),
+    );
+    assert.equal(fetch.mock.callCount(), calls);
+  }
+  fetch.mock.resetCalls();
+  fetch.mock.mockImplementation(async () =>
+    Response.json(
+      { error: { code: 'UNAUTHORIZED', message: '로그인이 필요합니다.' } },
+      { status: 401 },
+    ),
+  );
+  await assert.rejects(api('/session'), {
+    code: 'UNAUTHORIZED',
+    status: 401,
+    message: '로그인이 필요합니다.',
+  });
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('web client preserves cancellation during response parsing', async (context) => {
+  const controller = new AbortController();
+  const fetch = context.mock.method(globalThis, 'fetch', async () => {
+    controller.abort();
+    return new Response('');
+  });
+  await assert.rejects(
+    api('/catalog', { signal: controller.signal }),
+    (error: unknown) => error === controller.signal.reason,
+  );
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
 test('web presentation uses Korean currency and Seoul time, including missing dates', () => {
   assert.equal(money(160000), '160,000원');
   assert.equal(money(0), '0원');
@@ -90,13 +157,18 @@ test('Next proxy blocks landing business routes and preserves protected upstream
     const response = await proxyRequest(
       new Request('http://localhost:3001/api/example?query=kept', {
         method: 'POST',
-        headers: { Cookie: 'customer=example', Origin: 'http://localhost:3001' },
+        headers: {
+          Cookie: 'customer=example',
+          Origin: 'http://localhost:3001',
+          'X-Manspick-Customer-Fixture': '1',
+        },
         body: 'request bytes',
       }),
       'user',
     );
     assert.equal(String(forwarded!.input), 'http://127.0.0.1:8787/api/example?query=kept');
     const headers = new Headers(forwarded!.options?.headers);
+    assert.equal(headers.get('X-Manspick-Customer-Fixture'), null);
     assert.equal(headers.get('X-Manspick-Surface'), 'user');
     assert.equal(headers.get('Cookie'), 'customer=example');
     assert.equal(headers.get('Origin'), 'http://localhost:3001');
@@ -108,6 +180,19 @@ test('Next proxy blocks landing business routes and preserves protected upstream
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.match(response.headers.get('Set-Cookie')!, /session=example/);
+    for (const surface of ['user', 'admin', 'landing']) {
+      await proxyRequest(
+        new Request('http://localhost:3001/api/health', {
+          headers: { 'X-Manspick-Customer-Fixture': 'untrusted' },
+        }),
+        surface,
+        { customerFixture: true },
+      );
+      assert.equal(
+        new Headers(forwarded!.options?.headers).get('X-Manspick-Customer-Fixture'),
+        surface === 'user' ? '1' : null,
+      );
+    }
     context.mock.method(globalThis, 'fetch', async () => {
       throw new Error('offline');
     });

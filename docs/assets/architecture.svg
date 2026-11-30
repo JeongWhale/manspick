@@ -62,6 +62,6 @@
     <text x="132" y="510" font-size="21" font-weight="750">SQL 데이터베이스</text>
     <text x="518" y="510" font-size="21" font-weight="750">비공개 파일 저장소</text>
     <text x="132" y="539" font-size="16" fill="#415775">예약 · 촬영 · 세션 · 사진 정보</text>
-    <text x="518" y="539" font-size="16" fill="#415775">후보 사진 · 보정본 · 업로드 원본</text>
+    <text x="518" y="539" font-size="16" fill="#415775">내부 촬영 사진 · 설문 첨부 파일</text>
   </g>
 </svg>

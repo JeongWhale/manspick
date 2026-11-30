@@ -1,6 +1,10 @@
 // Next 앱의 요청을 API Worker로 전달하고 응답의 보안·캐시 헤더를 정리합니다.
 
-export async function proxyRequest(request: Request, surface: string): Promise<Response> {
+export async function proxyRequest(
+  request: Request,
+  surface: string,
+  { customerFixture = false }: { customerFixture?: boolean } = {},
+): Promise<Response> {
   const url = new URL(request.url);
   if (
     surface === 'landing' &&
@@ -14,6 +18,8 @@ export async function proxyRequest(request: Request, surface: string): Promise<R
   }
   const headers = new Headers(request.headers);
   headers.set('X-Manspick-Surface', surface);
+  headers.delete('X-Manspick-Customer-Fixture');
+  if (customerFixture && surface === 'user') headers.set('X-Manspick-Customer-Fixture', '1');
   for (const name of [
     'host',
     'connection',

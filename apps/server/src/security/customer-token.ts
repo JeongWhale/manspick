@@ -5,6 +5,7 @@ import type { Env } from '../runtime/env.ts';
 import { hash } from './crypto.ts';
 
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+export const workspaceLinkPrefix = 'ws-';
 
 export async function newCustomerToken(env: Env) {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -15,6 +16,7 @@ export async function newCustomerToken(env: Env) {
         if (byte < 248) token += alphabet[byte % alphabet.length];
       }
     }
+    if (env.STAFF_WORKSPACE === 'demo') token = workspaceLinkPrefix + token;
     const tokenHash = await hash(token);
     if (!(await first(env, 'SELECT 1 FROM shoots WHERE access_token_hash=?', tokenHash)))
       return { token, tokenHash };

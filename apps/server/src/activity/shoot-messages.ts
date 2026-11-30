@@ -11,7 +11,7 @@ import { matchesTemplate, renderTemplate } from './template-rules.ts';
 
 export async function shootMessages(env: Env, actor: Actor, shootId: string) {
   director(actor);
-  const shoot = await shootDetail(env, actor, shootId);
+  const shoot = await shootDetail(env, actor, shootId, false);
   const [catalog, items] = await Promise.all([
     templates(env, actor),
     rows<{ id: string; kind: string; body: string; state: string; sendAt: string }>(

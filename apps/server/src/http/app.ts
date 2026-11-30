@@ -4,11 +4,13 @@ import { NestFactory } from '@nestjs/core';
 import type { ServerResponse } from 'node:http';
 import { AppModule } from '../app.module.ts';
 import { requireActor } from '../security/sessions.ts';
+import { workspaceCustomerRoute } from '../security/workspace-customer.ts';
 import { requestStorage } from './context.ts';
 import type { ApiRequest } from './context.ts';
-import { ApiExpressAdapter } from './express.adapter.ts';
+import { ApiExpressAdapter, writeResponse } from './express.adapter.ts';
 import { enforceOrigin } from './origin.ts';
 import { notFound } from './responses.ts';
+import { staffFixtureRoute } from './staff-fixture-routes.ts';
 
 export async function createApplication() {
   const adapter = new ApiExpressAdapter();
@@ -19,7 +21,7 @@ export async function createApplication() {
     abortOnError: false,
   });
   app.use(
-    async (request: ApiRequest, _response: ServerResponse, next: (error?: unknown) => void) => {
+    async (request: ApiRequest, response: ServerResponse, next: (error?: unknown) => void) => {
       const context = requestStorage.getStore();
       if (!context) return next(new Error('Request bindings are unavailable'));
       request.apiContext = context;
@@ -27,6 +29,11 @@ export async function createApplication() {
       request.url = (url.pathname.replace(/\/$/, '') || '/') + url.search;
       try {
         enforceOrigin(context.request, context.env);
+        const fixture =
+          (await workspaceCustomerRoute(context.request, context.env)) ??
+          (await staffFixtureRoute(context.request, context.env));
+        if (fixture instanceof Response) return await writeResponse(response, fixture);
+        if (fixture) Object.assign(context, fixture);
         // HEAD는 Express가 경로를 디코딩하거나 GET으로 대체하기 전에 처리합니다.
         if (context.request.method === 'HEAD') {
           await requireActor(context.request, context.env);

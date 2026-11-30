@@ -1,6 +1,7 @@
 // 로컬 Worker 간 서비스 바인딩과 D1/R2를 통한 사용자 흐름을 확인합니다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 // 별도 D1·R2로 띄운 검증 서버 네 개에는 같은 포트 오프셋을 지정합니다.
 const portOffset = Number(process.env.LOCAL_TEST_PORT_OFFSET ?? 0);
@@ -8,6 +9,23 @@ const localOrigin = (port) => `http://127.0.0.1:${port + portOffset}`;
 const admin = localOrigin(3002);
 const user = localOrigin(3001);
 const landing = localOrigin(3000);
+
+async function staffLogin(id) {
+  const initial = JSON.parse(
+    await readFile(
+      process.env.LOCAL_TEST_STAFF_CREDENTIALS ??
+        new URL('../.local/staff-credentials.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const account = initial.find((record) => record.id === id);
+  assert.ok(account, '로컬 검증 직원의 초기 로그인 정보가 필요합니다.');
+  return request(admin, '/auth/staff/login', {
+    method: 'POST',
+    origin: 'http://localhost:3002',
+    body: { username: account.username, password: account.password },
+  });
+}
 
 async function request(base, path, { cookie, body, method = 'GET', origin, headers = {} } = {}) {
   const response = await fetch(`${base}/api${path}`, {
@@ -37,8 +55,8 @@ test('real order, deposit report, survey and director confirmation share one boo
   const staffPost = (path, body, cookie) =>
     request(admin, path, { method: 'POST', body, cookie, origin: 'http://localhost:3002' });
   const [manager, director, calendar] = await Promise.all([
-    staffPost('/demo/session', { role: 'admin' }),
-    staffPost('/demo/session', { role: 'director' }),
+    staffLogin('demo-admin'),
+    staffLogin('demo-director'),
     request(user, '/availability?packageId=one'),
   ]);
   assert.equal(manager.response.status, 200);
@@ -185,11 +203,7 @@ test('real local Workers D1/R2 and Vinext proxy: sessions, RBAC, bytes and share
     assert.equal(json.data.storage, 'd1+r2');
     assert.equal(json.data.externalMessages, false);
   }
-  const staff = await request(admin, '/demo/session', {
-    method: 'POST',
-    body: { role: 'admin' },
-    origin: 'http://localhost:3002',
-  });
+  const staff = await staffLogin('demo-admin');
   assert.equal(staff.response.status, 200);
   assert.match(staff.cookie, /^manspick_staff=/);
   const board = await request(admin, '/shoots', { cookie: staff.cookie });
@@ -250,12 +264,4 @@ test('real local Workers D1/R2 and Vinext proxy: sessions, RBAC, bytes and share
   assert.equal(anonymous.status, 401);
   const deniedOnLanding = await request(landing, '/shoots', { cookie: staff.cookie });
   assert.equal(deniedOnLanding.response.status, 403);
-
-  const retoucher = await request(admin, '/demo/session', {
-    method: 'POST',
-    origin: 'http://localhost:3002',
-    body: { role: 'retoucher' },
-  });
-  assert.equal(retoucher.response.status, 400);
-  assert.equal(retoucher.json.error.code, 'INVALID_ROLE');
 });

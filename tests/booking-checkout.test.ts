@@ -147,16 +147,18 @@ test('new and repeated orders issue no login credentials when a customer number 
     const response = await handleRequest(submit(input, origin), production);
     const data = await receipt(response);
     assert.equal(data.accepted, true);
-    assert.equal(data.bookingStatus, undefined);
+    assert.equal('bookingStatus' in data, false);
     assert.equal('bookingAccess' in data, false);
     assert.equal('localAccess' in data, false);
     assert.equal(response.headers.has('Set-Cookie'), false);
   }
-  const newBooking = db
+  const newBookings = db
     .prepare(
       "SELECT s.id FROM shoots s JOIN customers c ON c.id=s.customer_id WHERE c.phone=? AND s.id!='demo-payment'",
     )
-    .get(phone);
+    .all(phone);
+  assert.equal(newBookings.length, 1);
+  const [newBooking] = newBookings;
   assert.ok(newBooking);
   const session = await handleRequest(
     new Request(origin + '/api/auth/customer', {

@@ -21,7 +21,7 @@ export class AccessGuard implements CanActivate {
     const context = host.switchToHttp().getRequest<ApiRequest>().apiContext;
     const targets = [host.getHandler(), host.getClass()];
     if (this.reflector.getAllAndOverride(PUBLIC, targets)) return true;
-    context.actor = await requireActor(context.request, context.env);
+    context.actor ??= await requireActor(context.request, context.env);
     const role = this.reflector.getAllAndOverride<string>(ROLE, targets);
     if (role === 'administrator') administrator(context.actor);
     if (role === 'operator') operator(context.actor);

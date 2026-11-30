@@ -1,11 +1,5 @@
 // 관리자 설정 변경을 검증하고 이전 값과 변경자를 함께 기록합니다.
-import {
-  datePlusDays,
-  DEFAULT_OPERATIONS_POLICY,
-  DomainError,
-  SLOT_TIMES,
-  validateOperationsPolicy,
-} from '@manspick/domain';
+import { DEFAULT_OPERATIONS_POLICY, DomainError, validateOperationsPolicy } from '@manspick/domain';
 import type { Actor, OperationsSettingsDTO } from '@manspick/contracts';
 import { auditStatement } from '../activity/audit.ts';
 import { batch, first, rows, statement } from '../database/statements.ts';
@@ -25,9 +19,7 @@ import {
   settingJson,
 } from './values.ts';
 import { addonRules, catalogRuleStatements, packageRules } from '../booking/catalog-rules.ts';
-import { id } from '../security/crypto.ts';
-import { releaseExpiredHolds } from '../booking/holds.ts';
-import { conflictingReservations } from '../booking/reservations.ts';
+import { dayOffStatements } from './staff-days-off.ts';
 
 export async function updateSettings(env: Env, actor: Actor, body: Record<string, unknown>) {
   await saveSetting(env, actor, body);
@@ -244,12 +236,6 @@ async function saveSetting(env: Env, actor: Actor, body: Record<string, unknown>
       const person = requiredText(body, 'directorId', 100);
       const date = requiredText(body, 'date', 10);
       if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        Number.isNaN(Date.parse(date)) ||
-        new Date(date).toISOString().slice(0, 10) !== date
-      )
-        throw new DomainError('INVALID_DATE', '휴무 날짜를 확인해주세요.');
-      if (
         !(await first(
           env,
           "SELECT id FROM staff WHERE id=? AND role='director' AND active=1",
@@ -257,44 +243,7 @@ async function saveSetting(env: Env, actor: Actor, body: Record<string, unknown>
         ))
       )
         throw new DomainError('INVALID_ASSIGNEE', '디렉터를 확인해주세요.');
-      if (typeof body.unavailable !== 'boolean')
-        throw new DomainError('INVALID_INPUT', '휴무 여부를 확인해주세요.');
-      if (body.unavailable) {
-        const conflicts = conflictingReservations(person, date, [...SLOT_TIMES], {
-          startsAt: `${date}T00:00:00+09:00`,
-          endsAt: `${datePlusDays(date, 1)}T00:00:00+09:00`,
-        });
-        await releaseExpiredHolds(env, new Date().toISOString(), conflicts);
-        const conflictsQuery = `SELECT s.id FROM shoots s WHERE ${conflicts.sql}`;
-        if (await first(env, `${conflictsQuery} LIMIT 1`, ...conflicts.values))
-          throw new DomainError('DAY_OCCUPIED', '예약된 촬영을 먼저 재배정해주세요.', 409);
-        const guard = id();
-        statements.push(
-          statement(
-            env,
-            `INSERT INTO mutation_guards(id,ok) SELECT ?,CASE WHEN NOT EXISTS(${conflictsQuery}) THEN 1 ELSE 0 END`,
-            guard,
-            ...conflicts.values,
-          ),
-        );
-        statements.push(
-          statement(
-            env,
-            'INSERT INTO director_days_off(director_id,date) VALUES(?,?) ON CONFLICT DO NOTHING',
-            person,
-            date,
-          ),
-        );
-        statements.push(statement(env, 'DELETE FROM mutation_guards WHERE id=?', guard));
-      } else
-        statements.push(
-          statement(
-            env,
-            'DELETE FROM director_days_off WHERE director_id=? AND date=?',
-            person,
-            date,
-          ),
-        );
+      statements.push(...(await dayOffStatements(env, person, date, body.unavailable)));
       next = { directorId: person, date, unavailable: body.unavailable };
       previous = await directorDaysOff(env);
       break;

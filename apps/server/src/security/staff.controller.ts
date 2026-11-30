@@ -1,4 +1,4 @@
-// 관리자 전용 직원 계정 등록·변경과 세션 회수 경로를 연결합니다.
+// 대표 전용 직원 계정 등록·변경과 세션 회수 경로를 연결합니다.
 import { Controller, Get, Param, Post } from '@nestjs/common';
 import { RequireRole } from '../http/access.ts';
 import { ApiContext } from '../http/context.ts';
@@ -8,14 +8,13 @@ import { success } from '../http/responses.ts';
 import { changeStaffAccount, listStaffAccounts, registerStaffAccount } from './staff-accounts.ts';
 
 @Controller('api/staff')
+@RequireRole('administrator')
 export class StaffController {
-  @RequireRole('administrator')
   @Get()
   async list(@ApiContext() context: RequestContext) {
     return success(await listStaffAccounts(context.env, context.actor));
   }
 
-  @RequireRole('administrator')
   @Post()
   async register(@ApiContext() context: RequestContext) {
     const body = await jsonBody(context.request);
@@ -24,12 +23,13 @@ export class StaffController {
         name: requiredText(body, 'name', 100),
         email: requiredText(body, 'email', 254),
         role: body.role,
+        username: body.username,
+        password: body.password,
       }),
       201,
     );
   }
 
-  @RequireRole('administrator')
   @Post(':id')
   async update(@ApiContext() context: RequestContext, @Param('id') id: string) {
     const body = await jsonBody(context.request);
@@ -43,7 +43,6 @@ export class StaffController {
     );
   }
 
-  @RequireRole('administrator')
   @Post(':id/revoke-sessions')
   async revokeSessions(@ApiContext() context: RequestContext, @Param('id') id: string) {
     const body = await jsonBody(context.request);

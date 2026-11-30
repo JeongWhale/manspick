@@ -171,7 +171,9 @@ export async function download(request: Request, env: Env, actor: Actor, uploadI
   }
   if (
     upload.object_key.startsWith('demo/') &&
-    (localDemo(request, env) || (actor.kind === 'staff' && isAdminTestRequest(request, env)))
+    (env.STAFF_WORKSPACE === 'demo' ||
+      localDemo(request, env) ||
+      (actor.kind === 'staff' && isAdminTestRequest(request, env)))
   ) {
     const index = Number(upload.id.match(/\d+$/)?.[0] ?? 0);
     const body = demoSvg(index);
