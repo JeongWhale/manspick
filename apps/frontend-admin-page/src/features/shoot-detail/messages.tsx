@@ -10,7 +10,6 @@ import {
 } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import type { MessageTemplateDTO } from '@manspick/contracts';
-import type { StaffRole } from '@manspick/domain';
 import { api } from '@manspick/web/client';
 import styles from './shoot-detail.module.css';
 
@@ -24,7 +23,7 @@ type Messages = {
   })[];
 };
 
-export function ShootMessages({ shootId, role = 'staff' }: { shootId: string; role?: StaffRole }) {
+export function ShootMessages({ shootId }: { shootId: string }) {
   const [data, setData] = useState<Messages>();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -138,7 +137,7 @@ export function ShootMessages({ shootId, role = 'staff' }: { shootId: string; ro
               recommendation={item.state === 'manually_confirmed' ? '수동 발송 완료' : '발송 대기'}
               sent={item.state === 'manually_confirmed'}
               onSentChange={
-                role === 'director' || item.state === 'manually_confirmed' || saving
+                item.state === 'manually_confirmed' || saving
                   ? undefined
                   : (sent) => {
                       if (sent) void confirmNotification(item.id);

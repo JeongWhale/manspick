@@ -4,54 +4,33 @@ import test from 'node:test';
 import {
   detailScreen,
   needsShootList,
-  roles,
   resolveView,
   shootHref,
   visibleMenu,
 } from '../apps/frontend-admin-page/src/features/workspace/model.ts';
 
-test('admin menu exposes original operating screens and staff cannot enter administrator settings', () => {
-  assert.deepEqual(
-    visibleMenu('admin').map((item) => item.id),
-    ['board', 'search', 'calendar', 'templates', 'packages', 'followups', 'settings'],
-  );
-  assert.equal(
-    visibleMenu('staff').some((item) => item.id === 'settings'),
-    false,
-  );
-  assert.equal(resolveView('settings', 'staff'), 'board');
-  assert.equal(resolveView('notifications', 'staff'), 'notifications');
-  assert.equal(resolveView('requests', 'admin'), 'requests');
-  for (const role of ['admin', 'staff'] as const) {
-    assert.equal(visibleMenu(role).find((item) => item.id === 'search')?.label, '고객 검색');
-    assert.equal(resolveView('search', role), 'search');
+test('every employee can open all CEO menu items and operating deep links', () => {
+  const shared = visibleMenu('admin');
+  for (const role of ['admin', 'staff', 'director'] as const) {
+    const items = visibleMenu(role);
+    assert.deepEqual(items.slice(0, shared.length), shared);
+    assert.equal(resolveView(null, role), 'board');
+    for (const { id } of shared) assert.equal(resolveView(id, role), id);
+    for (const id of ['settings', 'notifications', 'requests'] as const) {
+      assert.equal(resolveView(id, role), id);
+    }
     assert.equal(resolveView('detail', role), 'search');
   }
 });
 
-test('the demo login offers current roles and directors see their assigned work routes', () => {
-  assert.deepEqual(
-    roles.map((role) => role.id),
-    ['admin', 'staff', 'director'],
-  );
-  assert.deepEqual(
-    visibleMenu('director').map((item) => item.id),
-    ['my-customers', 'today', 'profile'],
-  );
-  assert.equal(resolveView(null, 'director'), 'my-customers');
-  assert.equal(resolveView('templates', 'director'), 'my-customers');
-  assert.equal(resolveView('calendar', 'director'), 'my-customers');
-  assert.equal(resolveView('list', 'director'), 'my-customers');
-  assert.equal(resolveView('search', 'director'), 'my-customers');
-  assert.equal(resolveView('detail', 'director'), 'my-customers');
-  assert.equal(resolveView('list', 'staff'), 'board');
-});
-
-test('shoot screen URLs escape IDs and reserve field screens for directors', () => {
+test('directors keep their personal work routes alongside the shared customer overview', () => {
+  assert.equal(resolveView('my-customers', 'director'), 'my-customers');
+  assert.equal(resolveView('today', 'director'), 'today');
+  assert.equal(resolveView('my-customers', 'staff'), 'board');
   assert.equal(shootHref('a/b', 'field'), '/shoots/a%2Fb?screen=field');
   assert.equal(detailScreen('field', 'director'), 'field');
-  assert.equal(detailScreen('candidates', 'director'), 'manage');
-  assert.equal(detailScreen(null, 'director'), 'manage');
+  assert.equal(detailScreen('manage', 'director'), 'manage');
+  assert.equal(detailScreen(null, 'director'), 'overview');
   assert.equal(detailScreen('field', 'staff'), 'overview');
   assert.equal(detailScreen('manage', 'admin'), 'overview');
 });

@@ -110,7 +110,7 @@ export function CustomerManage({
           {shoot.plan?.sharedAt && <span>✓ 고객 공개됨</span>}
         </div>
       </Panel>
-      <ShootMessages shootId={shoot.id} role="director" />
+      <ShootMessages shootId={shoot.id} />
       <Panel className={styles.summary}>
         <h2>카카오 응대 메모</h2>
         {shoot.notes.slice(0, 2).map((entry) => (

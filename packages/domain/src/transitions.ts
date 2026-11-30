@@ -3,6 +3,7 @@ import { DomainError } from './errors.ts';
 import { STATUSES, statusInfo } from './status.ts';
 import type { ShootStatus } from './status.ts';
 import type { StaffRole } from './staff.ts';
+import { isStaffRole } from './staff.ts';
 
 export function assertTransition(
   from: ShootStatus,
@@ -15,7 +16,7 @@ export function assertTransition(
   if (from === 'cancelled')
     throw new DomainError('CANCELLED', '취소된 촬영은 변경할 수 없습니다.', 409);
   if (to === from) return;
-  const privileged = role === 'admin' || role === 'staff';
+  const privileged = isStaffRole(role);
   if (to === 'cancelled') {
     if (!privileged) throw new DomainError('FORBIDDEN', '취소 권한이 없습니다.', 403);
     if (!reason?.trim()) throw new DomainError('REASON_REQUIRED', '취소 사유를 입력해주세요.');
@@ -30,9 +31,4 @@ export function assertTransition(
       '상태 건너뛰기·되돌리기에는 운영 권한과 사유가 필요합니다.',
       403,
     );
-  if (
-    role === 'director' &&
-    (statusInfo(to).stage < 4 || statusInfo(to).stage > 6 || to === 'delivered')
-  )
-    throw new DomainError('FORBIDDEN', '디렉터의 촬영 진행 범위를 벗어납니다.', 403);
 }

@@ -21,7 +21,7 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
   if (actor.role === 'customer') return null;
   const roleLabel = roles.find((role) => role.id === actor.role)?.label;
   return (
-    <div className={styles.shell} data-role={actor.role} data-detail={detail || undefined}>
+    <div className={styles.shell}>
       <aside className={styles.sidebar}>
         <AppBar
           className={styles.sidebarHeader}
@@ -31,9 +31,7 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
             </Link>
           }
         />
-        <div className={styles.roleCaption}>
-          {actor.role === 'director' ? '디렉터 · 내 고객' : '직원 · 관리자'}
-        </div>
+        <div className={styles.roleCaption}>{roleLabel}</div>
         <nav className={styles.navigation} aria-label="운영 메뉴">
           {visibleMenu(actor.role).map((item) => (
             <NavItem
@@ -62,15 +60,13 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
               {item.label}
             </NavItem>
           ))}
-          {actor.role === 'admin' && (
-            <NavItem
-              href="/metrics"
-              className={styles.navItem}
-              icon={<Icon name="board" size={18} />}
-            >
-              사이트 통계
-            </NavItem>
-          )}
+          <NavItem
+            href="/metrics"
+            className={styles.navItem}
+            icon={<Icon name="board" size={18} />}
+          >
+            사이트 통계
+          </NavItem>
         </nav>
         <div className={styles.sidebarBottom}>
           <div className={styles.identity}>

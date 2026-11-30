@@ -236,20 +236,20 @@ test('template condition chips and customer selects preserve draft and save beha
       assert.equal(bounds.x >= 0 && bounds.x + bounds.width <= width, true);
       await dialog.getByRole('button', { name: '닫기', exact: true }).click();
     }
-    await page.goto(`${server.resolvedUrls.local[0]}template-test?role=staff`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 30_000,
-    });
-    const readOnlyTitle = page.getByRole('textbox', { name: '템플릿 제목', exact: true });
-    await readOnlyTitle.waitFor();
-    assert.equal(await readOnlyTitle.getAttribute('readonly'), '');
-    assert.equal(
-      await page.getByRole('textbox', { name: '안내 본문' }).getAttribute('readonly'),
-      '',
-    );
-    assert.equal(await page.getByRole('button', { name: '+ 템플릿 추가', exact: true }).count(), 0);
-    assert.equal(await save.count(), 0);
-    assert.equal(await picker.isDisabled(), true);
+    for (const role of ['staff', 'director']) {
+      await page.goto(`${server.resolvedUrls.local[0]}template-test?role=${role}`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 30_000,
+      });
+      const title = page.getByRole('textbox', { name: '템플릿 제목', exact: true });
+      await title.waitFor();
+      assert.ok(await title.isEditable());
+      assert.ok(await page.getByRole('textbox', { name: '안내 본문' }).isEditable());
+      await title.fill(role + ' 안내');
+      assert.ok(await save.isEnabled());
+      assert.ok(await picker.isEnabled());
+      assert.ok(await page.getByRole('button', { name: '+ 템플릿 추가', exact: true }).isVisible());
+    }
   } finally {
     releaseSave?.();
     await browser?.close();

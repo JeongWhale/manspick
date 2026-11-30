@@ -11,7 +11,7 @@ export function useShootList(key: string | undefined, group?: ShootListGroup) {
   const filter = JSON.stringify([key, group, query]);
   const [pages, setPages] = useState<{ filter: string; cursors: string[] }>();
   const cursors = pages?.filter === filter ? pages.cursors : [];
-  const params = new URLSearchParams({ limit: '25' });
+  const params = new URLSearchParams({ limit: '25', mine: 'true' });
   if (query) params.set('q', query);
   if (group) params.set('group', group);
   const cursor = cursors.at(-1);

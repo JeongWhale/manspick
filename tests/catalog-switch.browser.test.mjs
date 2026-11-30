@@ -44,7 +44,7 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
               createRoot(document.getElementById('root')).render(
                 new URLSearchParams(location.search).has('settings')
                   ? React.createElement(Settings, { actorId: 'd1' })
-                  : React.createElement(Packages, { role: 'admin' }));`;
+                  : React.createElement(Packages));`;
         },
       },
     ],

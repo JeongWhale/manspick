@@ -1,4 +1,4 @@
-/* 원본의 고정 240px 사이드바와 디렉터 모바일 하단 탐색을 배치합니다. */
+/* 직원 공통 사이드바와 모바일 가로 탐색을 배치합니다. */
 .shell {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -128,51 +128,5 @@
   }
   .main {
     padding: 20px;
-  }
-  .shell[data-role='director'] .sidebar {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 10;
-    height: 82px;
-    padding: 0;
-    border-top: 1px solid var(--mp-color-border-subtle);
-  }
-  .shell[data-role='director'] .sidebarHeader,
-  .shell[data-role='director'] .roleCaption {
-    display: none;
-  }
-  .shell[data-role='director'] .navigation {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    overflow: visible;
-  }
-  .shell[data-role='director'] .navItem {
-    min-height: 66px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px 2px;
-    font-size: var(--mp-type-overline-size);
-    background: none;
-  }
-  .shell[data-role='director'] .navItem svg {
-    height: 20px;
-    width: 20px;
-  }
-  .shell[data-role='director'] .navItem[aria-current='page'] {
-    color: var(--mp-color-text-accent);
-  }
-  .shell[data-role='director'] .main {
-    padding: 0 20px 102px;
-  }
-  .shell[data-role='director'][data-detail] .sidebar {
-    display: none;
-  }
-  .shell[data-role='director'][data-detail] .main {
-    padding-bottom: 0;
   }
 }

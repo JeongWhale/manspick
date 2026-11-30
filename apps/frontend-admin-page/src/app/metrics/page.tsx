@@ -1,4 +1,4 @@
-// 관리자 권한으로 열 수 있는 독립 지표 페이지입니다.
+// 직원이 열 수 있는 독립 지표 페이지입니다.
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -73,7 +73,7 @@ export default function MetricsPage() {
       <h1>운영 지표</h1>
       <Link href="/">운영 홈</Link>
       {error ? (
-        <p role="alert">{error} 운영 홈에서 관리자 계정으로 로그인해주세요.</p>
+        <p role="alert">{error} 운영 홈에서 직원 계정으로 로그인해주세요.</p>
       ) : !data ? (
         <Loading />
       ) : (

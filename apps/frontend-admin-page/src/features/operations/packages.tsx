@@ -1,6 +1,5 @@
 // 패키지 구성·부가서비스와 디렉터별 담당 자격을 조회하고 편집합니다.
-import { useEffect, useState } from 'react';
-import type { StaffRole } from '@manspick/domain';
+import { useState } from 'react';
 import {
   Button,
   CheckItem,
@@ -26,7 +25,6 @@ import type {
   PackageDTO,
   SettingsAction,
 } from '@manspick/contracts';
-import { api } from '@manspick/web/client';
 import { DirectorScheduleSettings } from './director-schedule-settings';
 import { money } from '@manspick/web/format';
 import { PageHeading } from '../workspace/page-heading';
@@ -35,31 +33,7 @@ import { SettingsHistory } from './settings-history';
 import { CatalogRuleFields, difficultyLabels } from './catalog-rule-fields';
 import styles from './management.module.css';
 
-export function Packages({ role }: { role: StaffRole }) {
-  return role === 'admin' ? <ManagedPackages /> : <CatalogPackages />;
-}
-
-function CatalogPackages() {
-  const [data, setData] = useState<{ packages: PackageDTO[]; addons: AddonDTO[] }>();
-  const [error, setError] = useState('');
-  useEffect(() => {
-    api<typeof data>('/catalog')
-      .then(setData)
-      .catch((cause) => setError(cause.message));
-  }, []);
-  return (
-    <div className={styles.screen}>
-      <PageHeading
-        title="패키지 · 옵션 관리"
-        description="고객 옵션 선택 화면과 배정 기준에 사용하는 실제 상품 정보"
-      />
-      {error && <Notice tone="error">{error}</Notice>}
-      {data ? <PackageContent data={data} /> : !error && <Loading />}
-    </div>
-  );
-}
-
-function ManagedPackages() {
+export function Packages() {
   const settings = useSettings('catalog');
   const [draft, setDraft] = useState<PackageDTO | AddonDTO>();
   const [kind, setKind] = useState<'package' | 'addon'>('package');

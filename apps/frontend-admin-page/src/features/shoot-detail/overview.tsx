@@ -1,6 +1,5 @@
 // 고객 기본정보와 결제·설문·담당을 왼쪽에, 요청·안내·기록을 오른쪽에 배치합니다.
 import { useState } from 'react';
-import type { StaffRole } from '@manspick/domain';
 import { Button, Panel } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import {
@@ -25,7 +24,6 @@ import styles from './shoot-detail.module.css';
 
 type Props = {
   shoot: ShootDetail;
-  role: StaffRole;
   busy: boolean;
   perform: PerformAction;
   onTabChange: (tab: string) => void;
@@ -48,7 +46,7 @@ function Heading({ icon, title, extra }: { icon: IconName; title: string; extra?
   );
 }
 
-export function ShootOverview({ shoot, role, busy, perform, onTabChange }: Props) {
+export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
   const [planOpen, setPlanOpen] = useState(false);
   const can = (capability: string) => shoot.capabilities.includes(capability);
   const answers = shoot.survey?.answers ?? {};
@@ -77,9 +75,7 @@ export function ShootOverview({ shoot, role, busy, perform, onTabChange }: Props
           />
           <InfoRow label="유입" value={answer(answers.referral)} />
           <InfoRow label="생성" value={dateTime(shoot.timeline.at(-1)?.createdAt ?? null)} />
-          {(role === 'admin' || role === 'staff') && shoot.status !== 'cancelled' && (
-            <CustomerLink key={shoot.id} shootId={shoot.id} />
-          )}
+          {shoot.status !== 'cancelled' && <CustomerLink key={shoot.id} shootId={shoot.id} />}
         </Panel>
         <Panel className={styles.summaryPanel}>
           <Heading
@@ -157,11 +153,9 @@ export function ShootOverview({ shoot, role, busy, perform, onTabChange }: Props
         <Panel className={styles.summaryPanel}>
           <Heading icon="calendar" title="담당 · 일정" />
           <InfoRow label="디렉터" value={shoot.directorName ?? '배정 대기'} />
-          {role === 'admin' && (
-            <Button size="sm" variant="secondary" onClick={() => onTabChange('photos')}>
-              예약 내부 사진
-            </Button>
-          )}
+          <Button size="sm" variant="secondary" onClick={() => onTabChange('photos')}>
+            예약 내부 사진
+          </Button>
           {can('save_preparation') && (
             <PreparationEditor shoot={shoot} busy={busy} perform={perform} />
           )}{' '}
@@ -191,7 +185,7 @@ export function ShootOverview({ shoot, role, busy, perform, onTabChange }: Props
           )}
         </Panel>
         <BookingSchedule shoot={shoot} />
-        {(role === 'admin' || role === 'staff') && <ShootMessages shootId={shoot.id} />}
+        <ShootMessages shootId={shoot.id} />
         <div className={styles.lowerColumns}>
           <ShootTimeline shoot={shoot} />
           {can('note') && <NotesEditor shoot={shoot} busy={busy} perform={perform} />}

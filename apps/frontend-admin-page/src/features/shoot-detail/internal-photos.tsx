@@ -1,4 +1,4 @@
-// 관리자만 예약에 내부 사진을 보관하고 업로드 결과와 재시도를 확인합니다.
+// 직원이 예약에 내부 사진을 보관하고 업로드 결과와 재시도를 확인합니다.
 import Image from 'next/image';
 import type { ShootDetail } from '@manspick/contracts';
 import { Button, Notice, Panel } from '@manspick/design-system/components';

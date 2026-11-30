@@ -77,13 +77,13 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
               todayOnly={view === 'today'}
             />
           ) : view === 'calendar' ? (
-            <Schedule role={role} />
+            <Schedule />
           ) : view === 'templates' ? (
             <Templates key={session.actor.id} role={role} />
           ) : view === 'packages' ? (
-            <Packages role={role} />
+            <Packages />
           ) : view === 'followups' ? (
-            <Followups role={role} />
+            <Followups />
           ) : view === 'settings' ? (
             <Settings actorId={session.actor.id} />
           ) : view === 'notifications' ? (

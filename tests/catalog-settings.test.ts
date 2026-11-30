@@ -244,7 +244,7 @@ test('hidden packages stay editable for administrators and cannot be newly booke
   db.database.close();
 });
 
-test('catalog mutations require administrators and reject malformed activation values', async () => {
+test('staff can edit the catalog and malformed activation values are rejected', async () => {
   const { db, api, login, data } = setup();
   const admin = await login();
   const staff = await login('staff');
@@ -252,7 +252,7 @@ test('catalog mutations require administrators and reject malformed activation v
   const option = settings.addons[0]!;
   assert.equal(
     (await api('/settings', { type: 'addon', value: { ...option, active: false } }, staff)).status,
-    403,
+    200,
   );
   assert.equal(
     (await api('/settings', { type: 'addon', value: { ...option, active: 'yes' } }, admin)).status,
@@ -272,7 +272,7 @@ test('catalog mutations require administrators and reject malformed activation v
     (await data<OperationsSettingsDTO>(await api('/settings', undefined, admin))).addons.find(
       (item) => item.id === option.id,
     )?.active,
-    true,
+    false,
   );
   db.database.close();
 });

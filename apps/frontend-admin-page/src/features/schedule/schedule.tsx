@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { datePlusDays, koreaDate, SLOT_TIMES } from '@manspick/domain';
-import type { StaffRole } from '@manspick/domain';
 import {
   Button,
   EmptyState,
@@ -45,7 +44,7 @@ function indexWeek(slots: ScheduleDTO['slots']) {
   return { days: [...dates].sort(), directors };
 }
 
-export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
+export function Schedule() {
   const [week, setWeek] = useState(koreaDate());
   const [data, setData] = useState<ScheduleDTO>();
   const [error, setError] = useState('');
@@ -98,9 +97,7 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
       <PageHeading
         title="디렉터 배정 · 스케줄"
         description="고객이 일정을 고르는 순간 자동 배정 · 즉시 확정 → 필요할 때만 수동 변경 (사유 필수)"
-        actions={
-          role === 'admin' && <Button onClick={() => setHoliday(true)}>휴무 · 불가 등록</Button>
-        }
+        actions={<Button onClick={() => setHoliday(true)}>휴무 · 불가 등록</Button>}
       />
       {error && (
         <Notice tone="error">
@@ -151,7 +148,7 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
               <AssignmentResult
                 key={current.id}
                 id={current.id}
-                role={role}
+
                 operators={data.operators}
               />
             ) : (
@@ -302,11 +299,11 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
 
 function AssignmentResult({
   id,
-  role,
+
   operators,
 }: {
   id: string;
-  role: StaffRole;
+
   operators: ScheduleDTO['operators'];
 }) {
   const { shoot, busy, error, perform, reload, loading } = useShootDetail(id, true);
@@ -364,9 +361,7 @@ function AssignmentResult({
           배정 근거는 타임라인에 기록됩니다. 수동 변경 시 사유 입력 필수 · 올데이는 그날 4타임을
           모두 비워야 배정됩니다.
         </p>
-        {['admin', 'staff'].includes(role) && (
-          <AssignmentDialog shoot={shoot} busy={busy} perform={perform} operators={operators} />
-        )}
+        <AssignmentDialog shoot={shoot} busy={busy} perform={perform} operators={operators} />
         <Link href={shootHref(shoot.id)} className={styles.primaryLink}>
           고객 상세 열기
         </Link>

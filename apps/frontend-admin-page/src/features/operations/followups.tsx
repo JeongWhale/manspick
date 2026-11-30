@@ -1,6 +1,5 @@
 // 후속 이벤트에 사용할 캠페인과 혜택 금액을 조회하고 편집합니다.
 import { useEffect, useState } from 'react';
-import type { StaffRole } from '@manspick/domain';
 import { Badge, Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { Dialog, InfoRow, TextField } from '@manspick/design-system/patterns';
 import type { OperationsSettingsDTO } from '@manspick/contracts';
@@ -14,7 +13,7 @@ type FollowupsData = {
   campaigns: Campaign[];
 };
 
-export function Followups({ role }: { role: StaffRole }) {
+export function Followups() {
   const [data, setData] = useState<FollowupsData>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,11 +49,9 @@ export function Followups({ role }: { role: StaffRole }) {
         title="후속 이벤트"
         description="캠페인별 혜택 금액과 운영 여부를 관리합니다."
         actions={
-          role === 'admin' && (
-            <Button onClick={() => setDraft({ id: '', name: '', amount: 0, active: 1 })}>
-              + 이벤트 추가
-            </Button>
-          )
+          <Button onClick={() => setDraft({ id: '', name: '', amount: 0, active: 1 })}>
+            + 이벤트 추가
+          </Button>
         }
       />
       {error && (
@@ -82,11 +79,9 @@ export function Followups({ role }: { role: StaffRole }) {
                 <InfoRow label="확인" value="직원 수동 처리" />
                 <div className={styles.cardHeading}>
                   <span className={styles.muted}>실제 등록된 이벤트</span>
-                  {role === 'admin' && (
-                    <Button size="sm" variant="ghost" onClick={() => setDraft(campaign)}>
-                      편집
-                    </Button>
-                  )}
+                  <Button size="sm" variant="ghost" onClick={() => setDraft(campaign)}>
+                    편집
+                  </Button>
                 </div>
               </Panel>
             ))}

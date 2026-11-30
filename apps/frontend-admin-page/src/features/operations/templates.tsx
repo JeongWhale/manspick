@@ -70,7 +70,6 @@ const roleOptions = [
 type Catalog = { packages: PackageDTO[]; addons: AddonDTO[] };
 
 export function Templates({ role }: { role: StaffRole }) {
-  const canEdit = role === 'admin';
   const [items, setItems] = useState<MessageTemplateDTO[]>();
   const [catalog, setCatalog] = useState<Catalog>({ packages: [], addons: [] });
   const [draft, setDraft] = useState<MessageTemplateDTO>();
@@ -156,7 +155,7 @@ export function Templates({ role }: { role: StaffRole }) {
   }
 
   async function save() {
-    if (!canEdit || !draft) return;
+    if (!draft) return;
     setBusy(true);
     setError('');
     setSuccess('');
@@ -206,7 +205,7 @@ export function Templates({ role }: { role: StaffRole }) {
             <Button variant="secondary" onClick={openPreview}>
               미리보기 고객 선택
             </Button>
-            {canEdit && <Button onClick={() => setAdd(true)}>+ 템플릿 추가</Button>}
+            <Button onClick={() => setAdd(true)}>+ 템플릿 추가</Button>
           </>
         }
       />
@@ -249,30 +248,27 @@ export function Templates({ role }: { role: StaffRole }) {
                 <TextField
                   label="템플릿 제목"
                   value={draft.title}
-                  readOnly={!canEdit}
                   onValueChange={(title) => edit({ ...draft, title })}
                 />
                 <Switch
                   label="활성"
                   checked={draft.active}
-                  disabled={!canEdit || busy}
+                  disabled={busy}
                   onCheckedChange={(active) => edit({ ...draft, active })}
                 />
               </div>
               {!draft.active && draft.condition.includes('초안') && (
                 <Notice>
-                  원본에서 본문을 확인하지 못한 안내 초안입니다.
-                  {canEdit && ' 운영 문구와 조건을 확인하고 저장·활성화해주세요.'}
+                  원본에서 본문을 확인하지 못한 안내 초안입니다. 운영 문구와 조건을 확인하고
+                  저장·활성화해주세요.
                 </Notice>
               )}
               <div className={styles.conditions}>
                 <div className={styles.conditionHeading}>
                   <h3>노출 조건</h3>
-                  {canEdit && (
-                    <Button size="sm" variant="ghost" onClick={() => setDescriptionOpen(true)}>
-                      설명 편집
-                    </Button>
-                  )}
+                  <Button size="sm" variant="ghost" onClick={() => setDescriptionOpen(true)}>
+                    설명 편집
+                  </Button>
                 </div>
                 <ConditionRow
                   label="단계 · 상태"
@@ -281,7 +277,7 @@ export function Templates({ role }: { role: StaffRole }) {
                     label: `${index + 1} · ${label}`,
                   }))}
                   values={(draft.rules?.stages ?? []).map(String)}
-                  disabled={!canEdit || busy}
+                  disabled={busy}
                   onChange={(values) =>
                     edit({
                       ...draft,
@@ -293,7 +289,7 @@ export function Templates({ role }: { role: StaffRole }) {
                   label="패키지"
                   options={catalog.packages.map((pack) => ({ value: pack.id, label: pack.name }))}
                   values={draft.rules?.packageIds ?? []}
-                  disabled={!canEdit || busy}
+                  disabled={busy}
                   onChange={(values) =>
                     edit({
                       ...draft,
@@ -305,7 +301,7 @@ export function Templates({ role }: { role: StaffRole }) {
                   label="부가서비스"
                   options={catalog.addons.map((addon) => ({ value: addon.id, label: addon.name }))}
                   values={draft.rules?.addonIds ?? []}
-                  disabled={!canEdit || busy}
+                  disabled={busy}
                   onChange={(values) =>
                     edit({ ...draft, rules: { ...(draft.rules ?? emptyRules), addonIds: values } })
                   }
@@ -314,7 +310,7 @@ export function Templates({ role }: { role: StaffRole }) {
                   label="발송 담당"
                   options={roleOptions}
                   values={draft.rules?.roles ?? []}
-                  disabled={!canEdit || busy}
+                  disabled={busy}
                   onChange={(values) =>
                     edit({
                       ...draft,
@@ -323,49 +319,40 @@ export function Templates({ role }: { role: StaffRole }) {
                   }
                 />
               </div>
-              {canEdit && (
-                <div className={styles.variables}>
-                  <span>변수 삽입</span>
-                  {variables.map((variable) => (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      key={variable}
-                      onClick={() => edit({ ...draft, body: `${draft.body}{${variable}}` })}
-                    >{`{${variable}}`}</Button>
-                  ))}
-                </div>
-              )}
+              <div className={styles.variables}>
+                <span>변수 삽입</span>
+                {variables.map((variable) => (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    key={variable}
+                    onClick={() => edit({ ...draft, body: `${draft.body}{${variable}}` })}
+                  >{`{${variable}}`}</Button>
+                ))}
+              </div>
               <TextArea
                 label="안내 본문"
                 className={styles.templateBody}
                 value={draft.body}
-                readOnly={!canEdit}
                 onValueChange={(body) => edit({ ...draft, body })}
                 rows={10}
               />
               <div className={styles.cardHeading}>
-                <span className={styles.muted}>
-                  {canEdit
-                    ? '변경 내용은 저장 후 적용됩니다.'
-                    : '대표만 템플릿을 편집할 수 있습니다.'}
-                </span>
+                <span className={styles.muted}>변경 내용은 저장 후 적용됩니다.</span>
                 <span className={styles.muted}>글자 수 {draft.body.length}</span>
               </div>
-              {canEdit && (
-                <Button
-                  loading={busy}
-                  disabled={!draft.title.trim() || !draft.body.trim()}
-                  onClick={save}
-                >
-                  변경 내용 저장
-                </Button>
-              )}
+              <Button
+                loading={busy}
+                disabled={!draft.title.trim() || !draft.body.trim()}
+                onClick={save}
+              >
+                변경 내용 저장
+              </Button>
             </Panel>
           ) : (
             <Panel className={styles.templateEditor}>
               <EmptyState title="등록된 안내 템플릿이 없습니다" />
-              {canEdit && <Button onClick={() => setAdd(true)}>템플릿 추가</Button>}
+              <Button onClick={() => setAdd(true)}>템플릿 추가</Button>
             </Panel>
           )}
           <aside className={styles.preview}>

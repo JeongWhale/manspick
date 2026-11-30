@@ -1,11 +1,11 @@
-// 관리자, 운영자, 고객, 촬영 담당자만 할 수 있는 작업을 구분합니다.
+// 직원 역할은 운영·관리 권한을 공유하고 고객 요청은 별도로 확인합니다.
 import { DomainError } from '@manspick/domain';
 import type { StaffRole } from '@manspick/domain';
 import type { Actor } from '@manspick/contracts';
 
 const permissions = {
-  operate: ['admin', 'staff'],
-  administer: ['admin'],
+  operate: ['admin', 'staff', 'director'],
+  administer: ['admin', 'staff', 'director'],
   direct: ['admin', 'staff', 'director'],
 } satisfies Record<string, StaffRole[]>;
 

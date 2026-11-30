@@ -129,7 +129,7 @@ export function StaffAccounts({ actorId }: { actorId: string }) {
               actions={
                 account.id === actorId ? (
                   '내 계정'
-                ) : (
+                ) : account.isCeo ? undefined : (
                   <div className={styles.inlineActions}>
                     <Button
                       size="sm"

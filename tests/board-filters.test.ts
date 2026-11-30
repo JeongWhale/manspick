@@ -33,8 +33,12 @@ test('list search and director groups filter all scoped bookings before paging',
     .prepare('SELECT director_id FROM shoots WHERE id=?')
     .get('demo-preparation')!.director_id as string;
   const director = { kind: 'staff', role: 'director', id: directorId, name: '담당자' } as const;
-  assert.equal((await listShoots(env, director, false, { search: '옛 예약' })).shoots.length, 0);
-  const page = await listShoots(env, director, false, { group: 'today', pageSize: 1 });
+  assert.equal((await listShoots(env, director, false, { search: '옛 예약' })).shoots.length, 1);
+  assert.equal(
+    (await listShoots(env, director, false, { mine: true, search: '옛 예약' })).shoots.length,
+    0,
+  );
+  const page = await listShoots(env, director, false, { mine: true, group: 'today', pageSize: 1 });
   assert.equal(page.shoots.length, 1);
   assert.ok(page.groupCounts!.today >= 1);
   assert.ok(page.groupCounts!.week >= page.groupCounts!.today);
@@ -155,7 +159,7 @@ test('only operators can read a booking’s assignment choices without loading t
     'revision',
   ]);
   await assert.rejects(
-    assignmentOptions(env, { ...employee, role: 'director' }, 'demo-preparation'),
+    assignmentOptions(env, { ...employee, kind: 'customer', role: 'customer' }, 'demo-preparation'),
     { code: 'FORBIDDEN' },
   );
   await assert.rejects(assignmentOptions(env, employee, 'missing'), { code: 'NOT_FOUND' });
@@ -168,7 +172,12 @@ test('assignment writes return the committed timeline event and refresh candidat
   const revision = (await assignmentOptions(env, employee, 'demo-preparation')).revision;
   const body = { csId: 'demo-admin', reason: '고객 문의 담당', revision };
   await assert.rejects(
-    assignBooking(env, { ...employee, role: 'director' }, 'demo-preparation', body),
+    assignBooking(
+      env,
+      { ...employee, kind: 'customer', role: 'customer' },
+      'demo-preparation',
+      body,
+    ),
     { code: 'FORBIDDEN' },
   );
   const [changed, simultaneous] = await Promise.all([
@@ -438,7 +447,7 @@ test('HTTP list, assignment and settings routes enforce roles and return scoped 
       );
     assert.equal((await request('/shoots/board')).status, 401);
     const director = await session('demo-director');
-    assert.equal((await request('/shoots/board', director)).status, 403);
+    assert.equal((await request('/shoots/board', director)).status, 200);
     assert.equal((await request('/shoots', director)).status, 200);
     const staff = await session('demo-staff');
     assert.equal((await request('/shoots/board', staff)).status, 200);
@@ -455,8 +464,7 @@ test('HTTP list, assignment and settings routes enforce roles and return scoped 
       reason: '고객 응대 배정',
       revision: (await responseData<{ revision: number }>(options)).revision,
     };
-    assert.equal((await request(assignmentPath, director, body)).status, 403);
-    const saved = await request(assignmentPath, staff, body);
+    const saved = await request(assignmentPath, director, body);
     assert.equal(saved.status, 200);
     assert.deepEqual(Object.keys(await responseData(saved)).sort(), [
       'directorId',
@@ -464,7 +472,7 @@ test('HTTP list, assignment and settings routes enforce roles and return scoped 
       'event',
       'revision',
     ]);
-    assert.equal((await request('/settings/operations', staff)).status, 403);
+    assert.equal((await request('/settings/operations', staff)).status, 200);
     const campaigns = await request('/campaigns', staff);
     assert.deepEqual(Object.keys(await responseData(campaigns)), ['campaigns']);
     const admin = await session('demo-admin');
@@ -509,7 +517,7 @@ test('board summaries use ordered addon snapshots without per-shoot queries or c
   }
 });
 
-test('addon summaries retain customer/director scope', async () => {
+test('addon summaries scope customers to their shoot and directors to the shared workspace', async () => {
   const { database, env } = setup();
   try {
     database.exec(`
@@ -537,7 +545,7 @@ test('addon summaries retain customer/director scope', async () => {
       id: 'demo-director',
       name: '담당자',
     });
-    assert.ok(!director.shoots.some((shoot) => shoot.id === 'demo-result'));
+    assert.ok(director.shoots.some((shoot) => shoot.id === 'demo-result'));
   } finally {
     database.close();
   }

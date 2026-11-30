@@ -60,7 +60,7 @@ export function ShootDetailScreen({
         ) : (
           <Loading />
         )
-      ) : role === 'director' ? (
+      ) : screen !== 'overview' ? (
         screen === 'field' ? (
           <FieldChecklist shoot={shoot} busy={locked} perform={perform} />
         ) : (
@@ -105,13 +105,7 @@ export function ShootDetailScreen({
             고객 보드로 돌아가기
           </Link>
           {tab === 'overview' ? (
-            <ShootOverview
-              shoot={shoot}
-              role={role}
-              busy={locked}
-              perform={perform}
-              onTabChange={setTab}
-            />
+            <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />
           ) : (
             <>
               <div className={styles.row}>
@@ -121,11 +115,9 @@ export function ShootDetailScreen({
                 <Button size="sm" variant="ghost" onClick={() => setTab('survey')}>
                   설문
                 </Button>
-                {role === 'admin' && (
-                  <Button size="sm" variant="ghost" onClick={() => setTab('photos')}>
-                    예약 내부 사진
-                  </Button>
-                )}
+                <Button size="sm" variant="ghost" onClick={() => setTab('photos')}>
+                  예약 내부 사진
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => setTab('requests')}>
                   요청
                 </Button>
@@ -138,7 +130,7 @@ export function ShootDetailScreen({
               </div>
               {tab === 'survey' ? (
                 <ShootSurvey shoot={shoot} />
-              ) : tab === 'photos' && role === 'admin' ? (
+              ) : tab === 'photos' ? (
                 <InternalPhotos
                   shoot={shoot}
                   busy={busy}

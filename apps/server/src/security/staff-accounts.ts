@@ -1,4 +1,4 @@
-// 관리자만 직원 계정을 관리하고 권한 변경과 함께 로그인 자격을 회수합니다.
+// 직원 계정을 관리하고 권한 변경과 함께 로그인 자격을 회수합니다.
 import type { Actor, StaffAccountDTO } from '@manspick/contracts';
 import { DomainError, isStaffRole } from '@manspick/domain';
 import { auditStatement } from '../activity/audit.ts';
@@ -10,11 +10,11 @@ import { administrator } from './permissions.ts';
 import { administratorSessionGuard } from './sessions.ts';
 import { staffEmail, staffEmailDomain } from './staff-login.ts';
 
-const columns = 'id,name,email,role,active,auth_version AS version';
-type AccountRow = Omit<StaffAccountDTO, 'active'> & { active: number };
+const columns = 'id,name,email,role,active,is_ceo,auth_version AS version';
+type AccountRow = Omit<StaffAccountDTO, 'active' | 'isCeo'> & { active: number; is_ceo: number };
 
-function accountDTO(row: AccountRow): StaffAccountDTO {
-  return { ...row, active: Boolean(row.active) };
+function accountDTO({ is_ceo, ...row }: AccountRow): StaffAccountDTO {
+  return { ...row, active: Boolean(row.active), ...(is_ceo && { isCeo: true }) };
 }
 
 export async function listStaffAccounts(env: Env, actor: Actor) {
@@ -77,16 +77,18 @@ export async function changeStaffAccount(
       '다른 요청이 먼저 변경했습니다. 계정 목록을 새로고침해주세요.',
       409,
     );
+  if (previous.isCeo && actor.id !== staffId)
+    throw new DomainError('CEO_ACCOUNT_PROTECTED', '대표 계정은 본인만 관리할 수 있습니다.', 409);
   const next = { ...previous, version: previous.version + 1 };
   if (change.action === 'update') {
     if (!isStaffRole(change.role) || typeof change.active !== 'boolean')
       throw new DomainError('INVALID_INPUT', '역할과 활성 상태를 확인해주세요.');
     if (previous.role === change.role && previous.active === change.active) return previous;
-    // 자기 권한은 다른 관리자가 변경해야 하므로 활성 관리자가 한 명 이상 남습니다.
+    // 자기 계정의 역할과 활성 상태는 직접 변경할 수 없습니다.
     if (actor.id === staffId)
       throw new DomainError(
         'SELF_ACCOUNT_CHANGE',
-        '내 역할과 활성 상태는 다른 관리자가 변경해야 합니다.',
+        '본인 또는 대표 계정의 역할과 활성 상태는 변경할 수 없습니다.',
         409,
       );
     next.role = change.role;
@@ -105,8 +107,15 @@ async function saveAccount(
 ) {
   const guard = id();
   const administrator = await administratorSessionGuard(request, actor.id);
+  const removesAdmin =
+    previous?.active && previous.role === 'admin' && (!next.active || next.role !== 'admin');
   const condition = previous
-    ? 'EXISTS(SELECT 1 FROM staff WHERE id=? AND auth_version=?)'
+    ? `EXISTS(SELECT 1 FROM staff WHERE id=? AND auth_version=?)
+       ${
+         removesAdmin
+           ? "AND EXISTS(SELECT 1 FROM staff WHERE role='admin' AND active=1 AND id<>?)"
+           : ''
+       }`
     : 'NOT EXISTS(SELECT 1 FROM staff WHERE email=? COLLATE NOCASE)';
   await batch(env, [
     statement(
@@ -116,6 +125,7 @@ async function saveAccount(
       guard,
       ...administrator.values,
       ...(previous ? [previous.id, previous.version] : [next.email]),
+      ...(removesAdmin ? [previous.id] : []),
     ),
     ...(previous
       ? [

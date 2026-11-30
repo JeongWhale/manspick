@@ -7,7 +7,8 @@ import { readSettingsSection } from '../apps/server/src/settings/queries.ts';
 import { listCampaigns } from '../apps/server/src/activity/followups.ts';
 
 const admin = { id: 'demo-admin', name: '대표', kind: 'staff', role: 'admin' } as const;
-const employee = { ...admin, role: 'staff' } as const;
+const employee = { id: 'demo-staff', name: '운영', kind: 'staff', role: 'staff' } as const;
+const customer = { id: 'demo-payment', name: '고객', kind: 'customer', role: 'customer' } as const;
 
 test('saving bank details reads only the old setting and returns the committed account', async (t) => {
   const { db, env } = setup();
@@ -15,13 +16,13 @@ test('saving bank details reads only the old setting and returns the committed a
   const prepare = t.mock.method(env.DB, 'prepare');
   const value = { bankName: '테스트 은행', accountNumber: '123', accountHolder: '예약팀' };
   const body = { type: 'payment_instructions', value };
-  await assert.rejects(saveSettingsSection(env, employee, 'operations', body), {
+  await assert.rejects(saveSettingsSection(env, customer, 'operations', body), {
     code: 'FORBIDDEN',
   });
   await assert.rejects(saveSettingsSection(env, admin, 'catalog', body), {
     code: 'UNKNOWN_ACTION',
   });
-  assert.deepEqual(await saveSettingsSection(env, admin, 'operations', body), {
+  assert.deepEqual(await saveSettingsSection(env, employee, 'operations', body), {
     paymentInstructions: value,
   });
   const reads = prepare.mock.calls
@@ -52,5 +53,9 @@ test('catalog management, operations settings and operator campaigns return thei
   const prepare = t.mock.method(env.DB, 'prepare');
   assert.ok(Array.isArray((await listCampaigns(env, employee)).campaigns));
   assert.equal(prepare.mock.callCount(), 1);
-  await assert.rejects(listCampaigns(env, { ...admin, role: 'director' }), { code: 'FORBIDDEN' });
+  assert.deepEqual(
+    await listCampaigns(env, { ...employee, role: 'director' }),
+    await listCampaigns(env, employee),
+  );
+  await assert.rejects(listCampaigns(env, customer), { code: 'FORBIDDEN' });
 });

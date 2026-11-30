@@ -35,7 +35,7 @@ function staffSessionHash(request: Request) {
 
 export async function administratorSessionGuard(request: Request, staffId: string) {
   return {
-    condition: `EXISTS(SELECT 1 ${activeStaffSession} AND s.id=? AND s.role='admin')`,
+    condition: `EXISTS(SELECT 1 ${activeStaffSession} AND s.id=?)`,
     values: [await staffSessionHash(request), new Date().toISOString(), staffId],
   };
 }

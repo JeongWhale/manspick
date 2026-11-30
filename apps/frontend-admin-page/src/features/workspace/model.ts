@@ -43,17 +43,12 @@ const directorMenu: typeof menu = [
 ];
 
 export function visibleMenu(role: StaffRole) {
-  if (role === 'director') return directorMenu;
-  return menu.filter((item) => item.id !== 'settings' || role === 'admin');
+  return role === 'director' ? [...menu, ...directorMenu] : menu;
 }
 
 export function resolveView(requested: string | null, role: StaffRole): View {
   const available = visibleMenu(role);
-  if (
-    (role === 'admin' || role === 'staff') &&
-    (requested === 'requests' || requested === 'notifications')
-  )
-    return requested;
+  if (requested === 'requests' || requested === 'notifications') return requested;
   const view = requested === 'detail' ? 'search' : requested;
   return available.find((item) => item.id === view)?.id ?? available[0]!.id;
 }
@@ -67,7 +62,7 @@ export function requestedView(role: StaffRole = 'staff'): View {
 }
 
 export function detailScreen(requested: string | null, role: StaffRole): DetailScreen {
-  if (role === 'director') return requested === 'field' ? 'field' : 'manage';
+  if (role === 'director' && (requested === 'field' || requested === 'manage')) return requested;
   return 'overview';
 }
 

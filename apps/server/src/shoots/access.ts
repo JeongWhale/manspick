@@ -42,10 +42,10 @@ COALESCE((SELECT state FROM payments WHERE shoot_id=s.id AND kind='base' LIMIT 1
   (SELECT addon_id,name FROM shoot_addons WHERE shoot_id=s.id ORDER BY addon_id)) AS addons_json
 FROM shoots s JOIN customers c ON c.id=s.customer_id LEFT JOIN staff d ON d.id=s.director_id`;
 
-export function scope(actor: Actor) {
+export function scope(actor: Actor, mine = false) {
   if (actor.kind === 'customer') return { sql: 's.id=?', values: [actor.shootId ?? actor.id] };
-  if (operationAllowed(actor)) return { sql: '1=1', values: [] };
-  if (actor.role === 'director') return { sql: 's.director_id=?', values: [actor.id] };
+  if (operationAllowed(actor))
+    return mine ? { sql: 's.director_id=?', values: [actor.id] } : { sql: '1=1', values: [] };
   return { sql: '0=1', values: [] };
 }
 

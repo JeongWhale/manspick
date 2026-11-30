@@ -39,6 +39,7 @@ export class ShootsController {
         distinctCustomers: query.get('distinctCustomers') === 'true',
         pageSize: query.has('limit') ? Number(query.get('limit')) : undefined,
         group: query.get('group') ?? undefined,
+        mine: query.get('mine') === 'true',
       }),
     );
   }

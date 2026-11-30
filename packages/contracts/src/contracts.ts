@@ -28,6 +28,7 @@ export interface BookingResultDTO {
 
 export interface StaffAccountDTO {
   id: string;
+  isCeo?: boolean;
   name: string;
   email: string;
   role: StaffRole;

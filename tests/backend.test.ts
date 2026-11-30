@@ -24,7 +24,7 @@ import type {
   StaffAccountDTO,
 } from '@manspick/contracts';
 
-test('staff account changes are administrator-only, revoke credentials and write audit history', async () => {
+test('staff roles manage accounts, revoke credentials and write audit history', async () => {
   const { api, db } = setup();
   const admin = await login(api, 'admin');
   const staff = await login(api, 'staff');
@@ -35,13 +35,24 @@ test('staff account changes are administrator-only, revoke credentials and write
   const write = (path: string, body: unknown, cookie = admin) =>
     api(`/api/staff${path}`, { method: 'POST', body, cookie });
   await expectError(await accounts(), 401, 'UNAUTHENTICATED');
-  await expectError(await accounts(staff), 403, 'FORBIDDEN');
-  await expectError(
-    await write('', { name: '새 직원', email: 'new@example.test', role: 'admin' }, staff),
-    403,
-    'FORBIDDEN',
+  assert.equal((await accounts(staff)).status, 200);
+  const director = await login(api, 'director');
+  assert.equal((await accounts(director)).status, 200);
+  assert.equal(
+    (await write('/demo-admin', { role: 'staff', active: false, version: 0 }, director)).status,
+    409,
   );
-  const created = await write('', { name: ' 새 직원 ', email: 'NEW@example.test ', role: 'staff' });
+  db.database.exec("UPDATE staff SET is_ceo=1 WHERE id='demo-admin'");
+  await expectError(
+    await write('/demo-admin/revoke-sessions', { version: 0 }, director),
+    409,
+    'CEO_ACCOUNT_PROTECTED',
+  );
+  const created = await write(
+    '',
+    { name: ' 새 직원 ', email: 'NEW@example.test ', role: 'staff' },
+    director,
+  );
   assert.equal(created.status, 201);
   const { data: newStaff } = (await created.json()) as { data: StaffAccountDTO };
   assert.deepEqual(newStaff, {
@@ -332,15 +343,13 @@ test('test account login only opens the seeded customer on the enabled customer 
 
 test('operator reissues a customer link and revokes both the old token and active sessions', async () => {
   const { api, db } = setup();
-  const staff = await login(api, 'staff');
   const director = await login(api, 'director');
   const customer = await customerLogin(api, 'demo-payment-access', '1001');
   const issue = (cookie?: string) =>
     api('/api/auth/customer-link/demo-payment', { method: 'POST', cookie });
   await expectError(await issue(), 401, 'UNAUTHENTICATED');
-  await expectError(await issue(director), 403, 'FORBIDDEN');
   await expectError(await issue(customer), 403, 'FORBIDDEN');
-  const result = await issue(staff);
+  const result = await issue(director);
   assert.equal(result.status, 200);
   assert.equal(result.headers.get('Cache-Control'), 'no-store');
   const data = ((await result.json()) as { data: { url: string; recipientPhone: string } }).data;
@@ -550,11 +559,11 @@ function setup(local = 'true') {
   return { env, db, api, objects };
 }
 
-test('settings history is administrator scoped and preserves saved before and after values', async () => {
+test('settings history is shared across staff roles and preserves saved before and after values', async () => {
   const { api, db } = setup();
   const admin = await login(api, 'admin');
   const staff = await login(api, 'staff');
-  assert.equal((await api('/api/settings/history', { cookie: staff })).status, 403);
+  assert.equal((await api('/api/settings/history', { cookie: staff })).status, 200);
   db.database
     .prepare(
       "INSERT INTO settings_history(id,actor_id,setting_key,next_json,created_at) VALUES('legacy','demo-admin','template:legacy',?,'2020-01-01 00:00:00')",
@@ -590,7 +599,7 @@ test('settings history is administrator scoped and preserves saved before and af
   db.database.close();
 });
 
-test('operations policy saves only validated administrator changes and preserves booked deadlines', async () => {
+test('operations policy saves validated staff changes and preserves booked deadlines', async () => {
   const { api, db } = setup();
   const admin = await login(api, 'admin');
   const staff = await login(api, 'staff');
@@ -611,10 +620,9 @@ test('operations policy saves only validated administrator changes and preserves
       method: 'POST',
       body: { type: 'operations_policy', value: policy },
     });
-  assert.equal((await save(value, staff)).status, 403);
   assert.equal((await save({ ...value, slotTimes: ['12:00'] })).status, 400);
   assert.equal(db.database.prepare('SELECT COUNT(*) AS n FROM audit_events').get()?.n, 0);
-  const response = await save(value);
+  const response = await save(value, staff);
   assert.equal(response.status, 200, await response.clone().text());
   assert.deepEqual(((await response.json()) as { data: { policy: unknown } }).data.policy, value);
   const row = db.database
@@ -822,11 +830,6 @@ test('manual assignment checks role, reason, eligibility and occupied slots atom
   const action = (body: unknown, cookie = staff) =>
     api('/api/shoots/demo-payment/actions', { method: 'POST', cookie, body });
   await expectError(
-    await action({ type: 'assign_staff', directorId: 'director-2', reason: '테스트' }, director),
-    403,
-    'FORBIDDEN',
-  );
-  await expectError(
     await action({ type: 'assign_staff', directorId: 'director-2', reason: '' }),
     400,
     'INVALID_INPUT',
@@ -851,8 +854,12 @@ test('manual assignment checks role, reason, eligibility and occupied slots atom
   );
   db.database.exec("DELETE FROM slots WHERE id='test-occupied'");
   assert.equal(
-    (await action({ type: 'assign_staff', directorId: 'director-2', reason: '업무 재배정' }))
-      .status,
+    (
+      await action(
+        { type: 'assign_staff', directorId: 'director-2', reason: '업무 재배정' },
+        director,
+      )
+    ).status,
     200,
   );
   assert.equal(
@@ -880,7 +887,7 @@ test('operators retain role-scoped settings and notifications while external del
   await expectError(
     await api('/api/settings', {
       method: 'POST',
-      cookie: staff,
+      cookie: customer,
       body: { type: 'payment_instructions', value },
     }),
     403,
@@ -1175,7 +1182,7 @@ test('historical extra payments cannot restart a retired workflow', async () => 
   );
 });
 
-test('manual templates filter by persisted conditions and scope completion to assigned directors', async () => {
+test('manual templates filter by persisted conditions and allow staff to access unassigned shoots', async () => {
   const { api, db } = setup();
   const admin = await login(api, 'admin');
   const director = await login(api, 'director');
@@ -1230,7 +1237,7 @@ test('manual templates filter by persisted conditions and scope completion to as
   assert.equal(history.data.items[0]?.action, 'update');
   assert.equal((await complete()).status, 409);
   db.database.exec("UPDATE shoots SET director_id=NULL WHERE id='demo-preparation'");
-  assert.equal((await api(path, { cookie: director })).status, 404);
+  assert.equal((await api(path, { cookie: director })).status, 200);
 });
 
 test('public reads preserve catalog, status, calendar and one trailing slash contracts', async () => {
@@ -1464,7 +1471,7 @@ test('concurrent Nest requests keep storage, authenticated actors and request qu
             result.data.shoots.map((shoot) => shoot.id),
             [fixture.shootId],
           );
-          assert.equal(settings.status, fixture.role === 'admin' ? 200 : 403);
+          assert.equal(settings.status, 200);
         }),
       ).flat(),
     );
@@ -1480,7 +1487,7 @@ test('notification and settings routes enforce their distinct staff role gates',
   for (const role of ['admin', 'staff', 'director', 'customer']) {
     const cookie = role === 'customer' ? customer : await login(api, role);
     const notifications = await api('/api/notifications', { cookie });
-    if (role === 'admin' || role === 'staff') {
+    if (role !== 'customer') {
       assert.equal(notifications.status, 200);
       const data = (await notifications.json()) as {
         data: { items: unknown[]; externalMessages: boolean };
@@ -1491,7 +1498,7 @@ test('notification and settings routes enforce their distinct staff role gates',
       await expectError(notifications, 403, 'FORBIDDEN');
     }
     const settings = await api('/api/settings', { cookie });
-    if (role === 'admin') {
+    if (role !== 'customer') {
       assert.equal(settings.status, 200);
       const data = (await settings.json()) as {
         data: { staff: unknown[]; packages: unknown[]; mode: string; externalMessages: boolean };
@@ -1561,7 +1568,7 @@ test('canonical state count, skip reasons and shopping/all-day slot policy', () 
   assert.deepEqual(requiredSlots('hybrid', '13:00', true), ['13:00', '11:00']);
   assert.deepEqual(requiredSlots('allday', '11:00', false), ['11:00', '13:00', '15:00', '17:00']);
   assert.throws(() => assertTransition('payment_pending', 'delivered', 'staff'), /사유/);
-  assert.throws(() => assertTransition('preparing', 'delivered', 'director', 'test'), /사유|범위/);
+  assert.doesNotThrow(() => assertTransition('preparing', 'delivered', 'director', 'test'));
   assert.equal(
     holdExpiry(new Date('2026-01-01T00:00:00Z'), new Date('2026-01-01T12:00:00Z')),
     '2026-01-01T10:00:00.000Z',
@@ -2173,7 +2180,7 @@ test('operations staff can record external delivery once shooting is complete', 
       method: 'POST',
       body: { type: 'change_status', status: 'delivered' },
     });
-  assert.equal((await change(await login(api, 'director'))).status, 403);
+  assert.equal((await change(await login(api, 'director'))).status, 200);
   assert.equal((await change(await login(api, 'staff'))).status, 200);
   assert.equal(
     db.database.prepare("SELECT status FROM shoots WHERE id='demo-result'").get()?.status,
@@ -2439,7 +2446,7 @@ test('payment, survey and plan preserve independent customer progress', async ()
   );
 });
 
-test('only operations staff and the assigned director can create and read an internal photo', async () => {
+test('all staff roles can create and read an internal photo across assignments', async () => {
   const { api, db, env, objects } = setup();
   const customer = await customerLogin(api, 'demo-result-access', '1004');
   const admin = await login(api, 'admin');
@@ -2464,9 +2471,9 @@ test('only operations staff and the assigned director can create and read an int
     await expectError(await api(url, { cookie: customer }), 404, 'NOT_FOUND');
   }
   db.database.prepare("UPDATE shoots SET director_id=NULL WHERE id='demo-result'").run();
-  await expectError(await api(urls[0]!, { cookie: director }), 404, 'NOT_FOUND');
-  await expectError(await sendPhoto(env, director, 'internal_photo'), 404, 'NOT_FOUND');
-  assert.equal(objects.size, 3);
+  assert.equal((await api(urls[0]!, { cookie: director })).status, 200);
+  assert.equal((await sendPhoto(env, director, 'internal_photo')).status, 201);
+  assert.equal(objects.size, 4);
 });
 
 test('retries keep exactly one internal photo and conflicting or failed requests leave R2 consistent', async () => {

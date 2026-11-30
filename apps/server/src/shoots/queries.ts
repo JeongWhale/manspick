@@ -85,6 +85,7 @@ export async function listShoots(
   {
     cursor,
     assignedOnly = false,
+    mine = false,
     pageSize = 200,
     search = '',
     packageId,
@@ -95,6 +96,7 @@ export async function listShoots(
   }: {
     cursor?: string;
     assignedOnly?: boolean;
+    mine?: boolean;
     pageSize?: number;
     search?: string;
     packageId?: string;
@@ -104,7 +106,7 @@ export async function listShoots(
     group?: string;
   } = {},
 ) {
-  const access = scope(actor);
+  const access = scope(actor, mine);
   const decoded = parseJSON<unknown>(cursor, null);
   const after =
     Array.isArray(decoded) &&
@@ -495,16 +497,12 @@ export async function shootDetail(
         'note',
         'add_task',
         'complete_task',
-        ...(actor.role === 'director'
-          ? []
-          : [
-              'confirm_payment',
-              'resolve_request',
-              'cancel',
-              'release_hold',
-              'assign_staff',
-              'enter_campaign',
-            ]),
+        'confirm_payment',
+        'resolve_request',
+        'cancel',
+        'release_hold',
+        'assign_staff',
+        'enter_campaign',
       ];
   return {
     ...summary(shoot, actor),
@@ -516,9 +514,7 @@ export async function shootDetail(
     confirmedSchedule: schedule.confirmation,
     ...(await workspaceDetail(env, actor, shoot)),
     assignmentCandidates:
-      includeAssignmentCandidates && !customer && actor.role !== 'director'
-        ? await assignmentCandidates(env, shoot)
-        : [],
+      includeAssignmentCandidates && !customer ? await assignmentCandidates(env, shoot) : [],
     package: pack,
     addons,
     survey: survey
