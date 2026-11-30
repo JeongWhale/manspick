@@ -41,9 +41,13 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
               import '@manspick/design-system/styles';
               import { Packages } from '/apps/frontend-admin-page/src/features/operations/packages.tsx';
               import { Settings } from '/apps/frontend-admin-page/src/features/operations/settings.tsx';
+              function SettingsFixture() {
+                const [view, onNavigate] = React.useState('settings');
+                return React.createElement(Settings, { actorId: 'd1', role: 'director', view, onNavigate });
+              }
               createRoot(document.getElementById('root')).render(
                 new URLSearchParams(location.search).has('settings')
-                  ? React.createElement(Settings, { actorId: 'd1' })
+                  ? React.createElement(SettingsFixture)
                   : React.createElement(Packages));`;
         },
       },
@@ -287,8 +291,23 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
     await page.goto(`${server.resolvedUrls.local[0]}switch-test?settings`, {
       waitUntil: 'domcontentloaded',
     });
-    await page.getByRole('tab', { name: '운영자', exact: true }).click();
-    await page.getByRole('tabpanel').getByText('디렉터 A', { exact: true }).waitFor();
+    const sections = page.getByRole('tablist', { name: '운영 설정 메뉴' });
+    const section = (label) => sections.getByRole('tab', { name: label, exact: true });
+    await section('기본 설정').waitFor();
+    assert.equal(await section('기본 설정').getAttribute('aria-selected'), 'true');
+    await section('상품 관리').click();
+    await page.getByRole('heading', { name: '패키지 · 옵션 관리', exact: true }).waitFor();
+    await page.route('**/api/templates', (route) =>
+      route.fulfill({ json: { data: { items: [] } } }),
+    );
+    await page.route('**/api/catalog', (route) => route.fulfill({ json: { data } }));
+    await section('안내 템플릿').click();
+    await page.getByRole('heading', { name: '안내 템플릿', exact: true }).waitFor();
+    await section('직원 관리').click();
+    await page
+      .getByRole('tabpanel', { name: '직원 관리' })
+      .getByText('디렉터 A', { exact: true })
+      .waitFor();
     assert.equal(await page.getByRole('button', { name: '디렉터 A 편집', exact: true }).count(), 0);
     await page.getByRole('button', { name: '직원 추가', exact: true }).click();
     const create = page.getByRole('dialog', { name: '직원 계정 등록', exact: true });
@@ -343,9 +362,10 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
       .click();
     await page.getByText('이 계정의 모든 로그인 세션을 종료했습니다.', { exact: true }).waitFor();
     assert.deepEqual(staffSubmissions[4], { version: 2 });
+    await section('기본 설정').click();
     await page.getByRole('tab', { name: '계좌', exact: true }).click();
     const paymentCard = page
-      .getByRole('tabpanel')
+      .getByRole('tabpanel', { name: '계좌', exact: true })
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: '입금 · 결제', exact: true }) });
     await paymentCard.getByRole('button', { name: '편집', exact: true }).click();

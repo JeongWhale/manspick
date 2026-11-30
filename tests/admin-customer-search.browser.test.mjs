@@ -141,6 +141,19 @@ test(
       await rows.first().focus();
       await page.keyboard.press('Enter');
       await page.getByRole('heading', { name: selected.customerName, exact: true }).waitFor();
+      const detailNotice = page
+        .getByRole('main')
+        .getByText('개발도중 임시 화면입니다.', { exact: true });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const noticeBounds = await detailNotice.boundingBox();
+        const titleBounds = await page
+          .getByRole('heading', { name: selected.customerName, exact: true })
+          .boundingBox();
+        assert.ok(
+          noticeBounds && titleBounds && noticeBounds.y + noticeBounds.height <= titleBounds.y,
+        );
+      }
       assert.equal(new URL(page.url()).pathname, `/shoots/${selected.id}`);
       assert.ok(detailRequests > 0);
       assert.equal(await page.getByRole('searchbox').count(), 0);

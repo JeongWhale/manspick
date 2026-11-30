@@ -67,7 +67,7 @@ test('디렉터 앱바는 뒤로가기 다음에 맨즈픽 로고를 표시한�
       }
       assert.equal(
         await back.getAttribute('href'),
-        screen === 'field' ? path + '?screen=manage' : '/?view=my-customers',
+        screen === 'field' ? path + '?screen=manage' : '/?view=my-schedule',
       );
       if (screen === 'field') {
         await back.focus();

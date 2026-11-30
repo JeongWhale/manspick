@@ -1,9 +1,13 @@
-// 실제 계좌·장소·직원·준비 안내를 조회하고 관리자 설정 변경을 저장합니다.
+// 운영 설정에서 장소·계좌·안내 템플릿·상품·직원 관리를 엽니다.
 import { useState } from 'react';
 import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { Dialog, InfoRow, Tabs, TextArea, TextField } from '@manspick/design-system/patterns';
 import type { OperationsSettingsDTO, SettingsSectionsDTO } from '@manspick/contracts';
+import type { StaffRole } from '@manspick/domain';
+import type { View } from '../workspace/model';
 import { PageHeading } from '../workspace/page-heading';
+import { Packages } from './packages';
+import { Templates } from './templates';
 import { useSettings } from './use-settings';
 import { SettingsHistory } from './settings-history';
 import { StaffAccounts } from './staff-accounts';
@@ -13,7 +17,47 @@ import styles from './management.module.css';
 
 type Neighborhood = OperationsSettingsDTO['neighborhoods'][number];
 
-export function Settings({ actorId }: { actorId: string }) {
+type SettingsView = 'settings' | 'templates' | 'packages' | 'accounts';
+
+export function Settings({
+  actorId,
+  role,
+  view,
+  onNavigate,
+}: {
+  actorId: string;
+  role: StaffRole;
+  view: SettingsView;
+  onNavigate: (view: View) => void;
+}) {
+  return (
+    <Tabs
+      label="운영 설정 메뉴"
+      value={view}
+      onValueChange={(value) => onNavigate(value as SettingsView)}
+      items={[
+        {
+          value: 'settings',
+          label: '기본 설정',
+          content: view === 'settings' && <OperationsSettings />,
+        },
+        {
+          value: 'templates',
+          label: '안내 템플릿',
+          content: view === 'templates' && <Templates role={role} />,
+        },
+        { value: 'packages', label: '상품 관리', content: view === 'packages' && <Packages /> },
+        {
+          value: 'accounts',
+          label: '직원 관리',
+          content: view === 'accounts' && <StaffAccounts actorId={actorId} standalone />,
+        },
+      ]}
+    />
+  );
+}
+
+function OperationsSettings() {
   const settings = useSettings('operations');
   const [tab, setTab] = useState('neighborhoods');
   const [place, setPlace] = useState<Neighborhood>();
@@ -59,14 +103,13 @@ export function Settings({ actorId }: { actorId: string }) {
       )}
       {settings.success && <Notice tone="success">{settings.success}</Notice>}
       <Tabs
-        label="운영 설정"
+        label="기본 설정"
         value={tab}
         onValueChange={setTab}
         variant="flush"
         items={(
           [
             ['neighborhoods', '동네 · 장소'],
-            ['operators', '운영자'],
             ['notifications', '준비 안내'],
             ['account', '계좌'],
           ] as const
@@ -75,9 +118,7 @@ export function Settings({ actorId }: { actorId: string }) {
           label,
           content:
             tab === value &&
-            (tab === 'operators' ? (
-              <StaffAccounts actorId={actorId} />
-            ) : !data ? (
+            (!data ? (
               !settings.error && <Loading />
             ) : (
               <>

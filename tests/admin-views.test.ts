@@ -3,30 +3,60 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   detailScreen,
-  needsShootList,
+  menuParent,
   resolveView,
   shootHref,
+  viewFromSearch,
+  viewHref,
   visibleMenu,
 } from '../apps/frontend-admin-page/src/features/workspace/model.ts';
 
-test('every employee can open all CEO menu items and operating deep links', () => {
-  const shared = visibleMenu('admin');
+test('shared navigation keeps customer workflows and groups settings and personal schedules', () => {
   for (const role of ['admin', 'staff', 'director'] as const) {
-    const items = visibleMenu(role);
-    assert.deepEqual(items.slice(0, shared.length), shared);
+    assert.deepEqual(
+      visibleMenu(role).map(({ id }) => id),
+      ['board', 'search', 'my-schedule', 'calendar', 'settings'],
+    );
     assert.equal(resolveView(null, role), 'board');
-    for (const { id } of shared) assert.equal(resolveView(id, role), id);
-    for (const id of ['settings', 'notifications', 'requests'] as const) {
-      assert.equal(resolveView(id, role), id);
-    }
     assert.equal(resolveView('detail', role), 'search');
+    assert.equal(resolveView('requests', role), 'requests');
+    assert.equal(resolveView('profile', role), 'profile');
+    assert.equal(resolveView('followups', role), 'settings');
+    assert.equal(resolveView('notifications', role), 'inbox');
+    for (const section of ['templates', 'packages', 'accounts'] as const) {
+      assert.equal(resolveView(section, role), section);
+      assert.equal(menuParent(section), 'settings');
+      assert.equal(
+        viewFromSearch(new URLSearchParams({ view: 'settings', section }), role),
+        section,
+      );
+    }
+    for (const view of ['today', 'my-days-off', 'inbox'] as const)
+      assert.equal(menuParent(view), 'my-schedule');
   }
 });
 
-test('directors keep their personal work routes alongside the shared customer overview', () => {
-  assert.equal(resolveView('my-customers', 'director'), 'my-customers');
+test('personal routes preserve director filters and only expose assigned shoots to directors', () => {
+  assert.equal(resolveView('my-customers', 'director'), 'my-schedule');
   assert.equal(resolveView('today', 'director'), 'today');
-  assert.equal(resolveView('my-customers', 'staff'), 'board');
+  for (const role of ['staff', 'admin'] as const) {
+    assert.equal(resolveView('my-customers', role), 'my-days-off');
+    assert.equal(resolveView('my-schedule', role), 'my-days-off');
+    assert.equal(resolveView('today', role), 'my-days-off');
+  }
+  for (const view of [
+    'my-days-off',
+    'inbox',
+    'today',
+    'my-schedule',
+    'templates',
+    'packages',
+    'accounts',
+  ] as const)
+    assert.equal(
+      viewFromSearch(new URL(viewHref(view), 'https://example.org').searchParams, 'director'),
+      view,
+    );
   assert.equal(shootHref('a/b', 'field'), '/shoots/a%2Fb?screen=field');
   assert.equal(detailScreen('field', 'director'), 'field');
   assert.equal(detailScreen('manage', 'director'), 'manage');
@@ -35,35 +65,34 @@ test('directors keep their personal work routes alongside the shared customer ov
   assert.equal(detailScreen('manage', 'admin'), 'overview');
 });
 
-test('all roles can manage accounts and share the same limited legacy fixture views', () => {
+test('limited fixture sessions retain their original read-only directory and profile access', () => {
   for (const role of ['admin', 'staff', 'director'] as const) {
-    assert.equal(resolveView('accounts', role), 'accounts');
-    assert.equal(resolveView('my-days-off', role), 'my-days-off');
-    const items = visibleMenu(role, true).map(({ id }) => id);
-    assert.deepEqual(items.slice(0, 3), ['board', 'accounts', 'profile']);
+    assert.deepEqual(
+      visibleMenu(role, true).map(({ id }) => id),
+      role === 'director' ? ['board', 'my-schedule', 'accounts'] : ['board', 'accounts'],
+    );
     assert.equal(resolveView('accounts', role, true), 'accounts');
-    for (const view of ['settings', 'search', 'requests', 'my-days-off']) {
+    assert.equal(resolveView('profile', role, true), 'profile');
+    for (const view of [
+      'settings',
+      'search',
+      'requests',
+      'my-days-off',
+      'inbox',
+      'notifications',
+      'followups',
+    ]) {
       assert.equal(resolveView(view, role, true), 'board');
     }
+    assert.equal(
+      viewFromSearch(new URLSearchParams('view=settings&section=packages'), role, true),
+      'board',
+    );
+    assert.equal(
+      resolveView('my-schedule', role, true),
+      role === 'director' ? 'my-schedule' : 'board',
+    );
   }
-});
-
-test('only views rendering the shared shoot list need that request before rendering', () => {
-  for (const view of ['my-customers', 'today'] as const)
-    assert.equal(needsShootList(view), true, view);
-  for (const view of [
-    'board',
-    'search',
-    'requests',
-    'calendar',
-    'notifications',
-    'templates',
-    'packages',
-    'followups',
-    'settings',
-    'profile',
-  ] as const)
-    assert.equal(needsShootList(view), false, view);
 });
 
 // 템플릿 조건은 차원 간 AND, 같은 차원의 여러 값은 OR로 적용합니다.

@@ -7,7 +7,7 @@ import { Button, DateCell, Loading, Notice, Panel } from '@manspick/design-syste
 import { Icon } from '@manspick/design-system/icons';
 import { koreaDate } from '@manspick/domain';
 import { api } from '@manspick/web/client';
-import { PageHeading } from '../workspace/page-heading';
+import { SectionHeader } from '@manspick/design-system/patterns';
 import styles from './my-days-off.module.css';
 
 export function MyDaysOff() {
@@ -63,7 +63,8 @@ export function MyDaysOff() {
 
   return (
     <div className={styles.screen}>
-      <PageHeading
+      <SectionHeader
+        heading="h2"
         title="근무 불가일"
         description="근무할 수 없는 날짜를 선택하세요. 선택 즉시 저장되며, 한 번 더 누르면 해제됩니다."
       />

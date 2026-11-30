@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { useStaffSession } from '../authentication';
-import { requestedView, resolveView, type View } from './model';
+import { resolveView, viewFromSearch, viewHref, type View } from './model';
 
 const navigationEvent = 'admin-view-change';
 
@@ -22,7 +22,10 @@ export function useWorkspace() {
   const fixture = staff.session?.fixture === true;
   const view = useSyncExternalStore(
     subscribeToNavigation,
-    () => (role && role !== 'customer' ? requestedView(role, fixture) : 'board'),
+    () =>
+      role && role !== 'customer'
+        ? viewFromSearch(new URLSearchParams(window.location.search), role, fixture)
+        : 'board',
     (): View => 'board',
   );
 
@@ -30,7 +33,7 @@ export function useWorkspace() {
     if (!role || role === 'customer') return;
     const available = resolveView(next, role, fixture);
     clearError();
-    window.history.pushState(null, '', `/?view=${available}`);
+    window.history.pushState(null, '', viewHref(available, fixture));
     window.dispatchEvent(new Event(navigationEvent));
   }
 

@@ -99,7 +99,7 @@ export function Schedule() {
   return (
     <div className={styles.screen}>
       <PageHeading
-        title="디렉터 배정 · 스케줄"
+        title="전체 스케줄"
         description="예약 접수 시 디렉터가 자동 배정됩니다. 고객이 설문을 제출하면 담당 디렉터가 희망 일정 중 하나와 촬영 장소를 확정합니다."
         actions={<Button onClick={() => setHoliday(true)}>휴무 · 불가 등록</Button>}
       />

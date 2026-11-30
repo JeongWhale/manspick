@@ -3,30 +3,24 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
-import type { ShootListGroup } from '@manspick/contracts';
 import { StaffLogin, useStaffLoginToken } from '../authentication';
 import { ChangePassword } from '../authentication/change-password';
-import { MyDaysOff } from '../my-days-off/my-days-off';
 import { StaffAccounts } from '../operations/staff-accounts';
 import { CustomerBoard } from '../board';
 import { CustomerSearch } from '../customer-search/customer-search';
-import { MyCustomers, MobileHeader } from '../director';
-import { Followups, Notifications, Packages, Settings, Templates } from '../operations';
+import { MySchedule, MobileHeader } from '../director';
+import { Settings } from '../operations';
 import { Schedule } from '../schedule';
 import { AdminShell } from '../shell';
 import { ShootDetailScreen } from '../shoot-detail';
-import { PageHeading } from './page-heading';
-import { StaffInbox } from '../operations/staff-inbox';
-import { useShootList } from './use-shoot-list';
 import { useWorkspace } from './use-workspace';
-import { needsShootList, resolveView, roles } from './model';
+import { roles } from './model';
 import styles from './workspace.module.css';
 
 export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   const workspace = useWorkspace();
   const staffLoginToken = useStaffLoginToken();
   const { session, checked, view, error, busy, navigate } = workspace;
-  const [groupChoice, setGroupChoice] = useState<{ view: string; group: ShootListGroup }>();
   const [loginNotice, setLoginNotice] = useState('');
   const fixture = session?.fixture === true;
   const demo = session?.staffWorkspace === 'demo';
@@ -34,12 +28,6 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   useEffect(() => {
     if (fixture && initialShootId) window.history.replaceState(null, '', '/');
   }, [fixture, initialShootId]);
-  const directorList = needsShootList(view);
-  const shootListKey =
-    !showShoot && session && directorList ? `${session.actor.id}/${view}` : undefined;
-  const group = groupChoice?.view === view ? groupChoice.group : view === 'today' ? 'today' : 'all';
-  const list = useShootList(shootListKey, directorList ? group : undefined);
-  const { error: listError, retry } = list;
   if (!checked)
     return (
       <main id="main" aria-label="직원 로그인 확인 중">
@@ -63,7 +51,6 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   const role = session.actor.role;
   if (role === 'customer') return null;
   const isCeo = session.actor.isCeo === true;
-  const available = resolveView(view, role, fixture) === view;
   return (
     <AdminShell
       actor={session.actor}
@@ -78,51 +65,37 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
         <ShootDetailScreen key={initialShootId} shootId={initialShootId} role={role} />
       ) : (
         <div className={styles.workspace}>
-          {(error || listError) && (
+          {error && (
             <div className={styles.feedback}>
-              <Notice tone="error">{listError || error}</Notice>
-              {listError && (
-                <Button size="sm" variant="secondary" onClick={retry}>
-                  다시 불러오기
-                </Button>
-              )}
+              <Notice tone="error">{error}</Notice>
             </div>
           )}
-          {!available ? (
-            <Notice tone="error">이 역할에서 사용할 수 없는 메뉴입니다.</Notice>
-          ) : directorList ? (
-            <MyCustomers
-              key={view}
-              list={list}
-              filter={group}
-              setFilter={(group) => setGroupChoice({ view, group })}
-              name={session.actor.name}
+          {view === 'my-schedule' ||
+          view === 'today' ||
+          view === 'my-days-off' ||
+          view === 'inbox' ? (
+            <MySchedule
+              key={session.actor.id}
+              actor={session.actor}
               fixture={fixture}
-              todayOnly={view === 'today'}
+              view={view}
+              onNavigate={navigate}
             />
           ) : view === 'calendar' ? (
             <Schedule />
-          ) : view === 'templates' ? (
-            <Templates key={session.actor.id} role={role} />
-          ) : view === 'packages' ? (
-            <Packages />
-          ) : view === 'followups' ? (
-            <Followups />
-          ) : view === 'settings' ? (
-            <Settings actorId={session.actor.id} />
-          ) : view === 'accounts' ? (
-            <StaffAccounts actorId={session.actor.id} readOnly={fixture} standalone />
-          ) : view === 'my-days-off' ? (
-            <MyDaysOff key={session.actor.id} />
-          ) : view === 'notifications' ? (
-            <>
-              <PageHeading
-                title="발송 대기"
-                description="서버에 기록된 안내와 수동 발송 상태를 확인합니다."
-              />
-              <Notifications />
-              <StaffInbox />
-            </>
+          ) : view === 'accounts' && fixture ? (
+            <StaffAccounts actorId={session.actor.id} readOnly standalone />
+          ) : view === 'settings' ||
+            view === 'templates' ||
+            view === 'packages' ||
+            view === 'accounts' ? (
+            <Settings
+              key={session.actor.id}
+              actorId={session.actor.id}
+              role={role}
+              view={view}
+              onNavigate={navigate}
+            />
           ) : view === 'search' ? (
             <CustomerSearch key={session.actor.id} />
           ) : view === 'profile' ? (
@@ -135,7 +108,6 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
               />
               <Panel>
                 <h2>{session.actor.name}</h2>
-                {role === 'director' && !fixture && <StaffInbox />}
                 <Button variant="secondary" loading={busy} onClick={workspace.logout}>
                   로그아웃
                 </Button>

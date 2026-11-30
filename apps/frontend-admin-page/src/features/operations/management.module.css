@@ -1,4 +1,4 @@
-/* 상품·설정·템플릿·후속 관리 원본의 카드와 표, 세 열 편집기를 배치합니다. */
+/* 상품·운영 설정과 안내 템플릿의 카드와 표, 세 열 편집기를 배치합니다. */
 .screen {
   display: grid;
   gap: 24px;
@@ -292,15 +292,6 @@
   line-height: 1.6;
   border-radius: 12px;
   background: color-mix(in srgb, var(--mp-color-text-on-accent), transparent 45%);
-}
-.campaignCard {
-  display: grid;
-  gap: 12px;
-  padding: 20px;
-  border-radius: 16px;
-}
-.campaignCard dl {
-  padding: 4px 0;
 }
 .queueFilters {
   display: flex;

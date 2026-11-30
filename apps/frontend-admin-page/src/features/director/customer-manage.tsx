@@ -10,7 +10,7 @@ import { PlanEditor } from '../shoot-detail/overview';
 import { PreparationEditor } from '../shoot-detail/preparation-editor';
 import { ShootMessages } from '../shoot-detail/messages';
 import type { PerformAction } from '../shoot-detail/use-shoot-detail';
-import { shootHref } from '../workspace/model';
+import { shootHref, viewHref } from '../workspace/model';
 import { BookingOperations } from '../shoot-detail/booking-operations';
 import { BookingSchedule } from '../shoot-detail/booking-schedule';
 import { MobileHeader } from './mobile-header';
@@ -34,7 +34,11 @@ export function CustomerManage({
   const answers = shoot.survey?.answers ?? {};
   return (
     <div className={styles.mobile}>
-      <MobileHeader title={shoot.customerName} subtitle="고객 관리" back="/?view=my-customers" />
+      <MobileHeader
+        title={shoot.customerName}
+        subtitle="고객 관리"
+        back={viewHref('my-schedule')}
+      />
       <Panel className={styles.summary}>
         <div className={styles.cardTop}>
           <h2>{shoot.startsAt ? dateTime(shoot.startsAt) : '촬영 일정 확정 전'}</h2>

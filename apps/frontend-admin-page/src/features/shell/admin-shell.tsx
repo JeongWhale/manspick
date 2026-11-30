@@ -4,7 +4,14 @@ import type { ReactNode } from 'react';
 import { AppBar, AppBarBrand, Button, NavItem, Notice } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import type { Actor } from '@manspick/contracts';
-import { developmentNotice, roles, visibleMenu, type View } from '../workspace/model';
+import {
+  developmentNotice,
+  menuParent,
+  roles,
+  viewHref,
+  visibleMenu,
+  type View,
+} from '../workspace/model';
 import styles from './admin-shell.module.css';
 
 type Props = {
@@ -31,8 +38,11 @@ export function AdminShell({
   if (actor.role === 'customer') return null;
   const roleLabel = actor.isCeo ? '대표' : roles.find((role) => role.id === actor.role)?.label;
   const items = visibleMenu(actor.role, fixture);
+  const activeMenu = fixture && view === 'accounts' ? view : menuParent(view);
   const showDevelopmentNotice =
-    !detail && items.some((item) => item.id === view && item.inDevelopment);
+    detail ||
+    view === 'profile' ||
+    items.some((item) => item.id === activeMenu && item.inDevelopment);
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -51,8 +61,8 @@ export function AdminShell({
           {items.map((item) => (
             <NavItem
               key={item.id}
-              href={`/?view=${item.id}`}
-              active={!detail && view === item.id}
+              href={viewHref(item.id, fixture)}
+              active={!detail && activeMenu === item.id}
               badge={item.inDevelopment && '(개발중)'}
               className={styles.navItem}
               icon={<Icon name={item.icon as IconName} size={18} />}
@@ -80,24 +90,30 @@ export function AdminShell({
             <NavItem
               href="/metrics"
               badge="(개발중)"
-              className={styles.navItem}
+              className={`${styles.navItem} ${styles.metricsLink}`}
               icon={<Icon name="board" size={18} />}
             >
-              사이트 통계
+              통계
             </NavItem>
           )}
         </nav>
         <div className={styles.sidebarBottom}>
           <div className={styles.identity}>
-            <span className={styles.avatar} aria-hidden="true">
-              {actor.name.slice(0, 1)}
-            </span>
-            <div className={styles.identityText}>
-              <strong>{actor.name}</strong>
-              <span>
-                {actor.role} · {roleLabel}
+            <a
+              className={styles.profileLink}
+              href={viewHref('profile')}
+              aria-label="내 정보"
+              title="내 정보"
+              aria-current={!detail && view === 'profile' ? 'page' : undefined}
+            >
+              <span className={styles.avatar} aria-hidden="true">
+                {actor.name.slice(0, 1)}
               </span>
-            </div>
+              <div className={styles.identityText}>
+                <strong>{actor.name}</strong>
+                <span>내 정보</span>
+              </div>
+            </a>
             <Button
               size="sm"
               variant="ghost"

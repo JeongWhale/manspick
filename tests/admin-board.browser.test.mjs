@@ -146,7 +146,7 @@ test(
         await page.goto(new URL('/shoots/private-id', appUrl).href);
         await page.getByText('가상 고객', { exact: true }).waitFor();
         assert.equal(await page.locator('a[href^="/shoots/"]').count(), 0);
-        assert.equal(await page.getByRole('link', { name: '사이트 통계' }).count(), 0);
+        assert.equal(await page.locator('a[href="/metrics"]').count(), 0);
         assert.equal(await page.getByRole('button', { name: '수동 등록' }).count(), 0);
         const action = page.getByRole('group', { name: '가상 고객 디렉터 배정' });
         if (role === 'admin') {
@@ -161,7 +161,7 @@ test(
         }
         if (role === 'director') {
           await action.getByRole('button', { name: '배정 해제' }).waitFor();
-          await page.getByRole('link', { name: '내 고객 (개발중)', exact: true }).click();
+          await page.getByRole('link', { name: '내 스케줄 (개발중)', exact: true }).click();
           assert.equal(await action.getByRole('button', { name: '배정 해제' }).count(), 0);
           await action.getByRole('button', { name: '배정 확인' }).click();
           await action.getByText('디렉터 확인 완료').waitFor();

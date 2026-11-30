@@ -6,17 +6,9 @@ import { fileURLToPath } from 'node:url';
 const appUrl = process.env.ADMIN_APP_URL;
 const noticeText = '개발도중 임시 화면입니다.';
 const views = [
-  ['calendar', '디렉터 배정 · 스케줄'],
-  ['templates', '안내 템플릿'],
-  ['notifications', '발송 대기'],
-  ['packages', '패키지 · 옵션 관리'],
-  ['followups', '후속 이벤트'],
+  ['my-schedule', '내 스케줄'],
+  ['calendar', '전체 스케줄'],
   ['settings', '운영 설정'],
-  ['accounts', '직원 계정 관리'],
-  ['profile', '내 정보'],
-  ['my-days-off', '근무 불가일'],
-  ['my-customers', '내 고객 · 김디렉터'],
-  ['today', '오늘 촬영 · 김디렉터'],
 ];
 
 test(
@@ -82,12 +74,21 @@ test(
         await main.getByRole('heading', { name: heading, exact: true }).waitFor();
         assert.ok(await notice.isVisible(), heading);
       }
+      await main.getByRole('tab', { name: '안내 템플릿', exact: true }).click();
+      await main.getByRole('heading', { name: '안내 템플릿', exact: true }).waitFor();
+      assert.equal(new URL(page.url()).search, '?view=settings&section=templates');
+      assert.match(await menu.locator('[aria-current="page"]').innerText(), /운영 설정/);
+      await page.goBack();
+      await main.getByRole('tab', { name: '기본 설정', selected: true }).waitFor();
+      await page.getByRole('link', { name: '내 정보', exact: true }).click();
+      await main.getByRole('heading', { name: '내 정보', exact: true }).waitFor();
+      assert.ok(await notice.isVisible(), '내 정보');
       await menu.getByRole('link', { name: '고객 검색', exact: true }).click();
       await main.getByRole('heading', { name: '고객 검색', exact: true }).waitFor();
       assert.equal(await notice.count(), 0);
       await menu.locator('a[href="/metrics"]').click();
       await main.getByRole('heading', { name: '랜딩페이지', exact: true }).waitFor();
-      assert.ok(await notice.isVisible(), '사이트 통계');
+      assert.ok(await notice.isVisible(), '통계');
     }
   },
 );

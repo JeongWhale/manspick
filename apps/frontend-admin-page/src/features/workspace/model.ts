@@ -6,12 +6,11 @@ export type View =
   | 'search'
   | 'calendar'
   | 'requests'
-  | 'notifications'
+  | 'inbox'
   | 'templates'
   | 'packages'
-  | 'followups'
   | 'settings'
-  | 'my-customers'
+  | 'my-schedule'
   | 'today'
   | 'accounts'
   | 'my-days-off'
@@ -30,53 +29,94 @@ export const roles: {
 
 export const developmentNotice = '개발도중 임시 화면입니다.';
 
-export const menu: { id: View; label: string; icon: string; inDevelopment?: boolean }[] = [
-  { id: 'board', label: '고객 보드', icon: 'board' },
+type MenuItem = { id: View; label: string; icon: string; inDevelopment?: boolean };
+
+const board: MenuItem = { id: 'board', label: '고객 보드', icon: 'board' };
+const personalSchedule: MenuItem = {
+  id: 'my-schedule',
+  label: '내 스케줄',
+  icon: 'calendar',
+  inDevelopment: true,
+};
+const menu: MenuItem[] = [
+  board,
   { id: 'search', label: '고객 검색', icon: 'search' },
-  { id: 'calendar', label: '디렉터 배정·스케줄', icon: 'calendar', inDevelopment: true },
-  { id: 'templates', label: '안내 템플릿', icon: 'solar/document-text-bold', inDevelopment: true },
-  { id: 'notifications', label: '발송 대기', icon: 'chat', inDevelopment: true },
-  { id: 'packages', label: '패키지·옵션', icon: 'solar/tag-price-bold', inDevelopment: true },
-  { id: 'followups', label: '후속 이벤트', icon: 'solar/gift-bold', inDevelopment: true },
+  personalSchedule,
+  { id: 'calendar', label: '전체 스케줄', icon: 'calendar', inDevelopment: true },
   { id: 'settings', label: '운영 설정', icon: 'settings', inDevelopment: true },
 ];
 
-const directorMenu: typeof menu = [
-  { id: 'my-customers', label: '내 고객', icon: 'people', inDevelopment: true },
-  { id: 'today', label: '오늘 촬영', icon: 'camera', inDevelopment: true },
-];
+export function visibleMenu(role: StaffRole, fixture = false): MenuItem[] {
+  if (!fixture) return menu;
+  const accounts: MenuItem = { id: 'accounts', label: '직원 목록', icon: 'people' };
+  return role === 'director' ? [board, personalSchedule, accounts] : [board, accounts];
+}
 
-const personalMenu: typeof menu = [
-  { id: 'profile', label: '내 정보', icon: 'solar/user-bold', inDevelopment: true },
-  { id: 'my-days-off', label: '근무 불가일', icon: 'calendar', inDevelopment: true },
-];
+const sections = {
+  templates: ['settings', 'templates'],
+  packages: ['settings', 'packages'],
+  accounts: ['settings', 'accounts'],
+  'my-days-off': ['my-schedule', 'days-off'],
+  inbox: ['my-schedule', 'inbox'],
+} as const;
 
-export function visibleMenu(role: StaffRole, fixture = false) {
-  const accounts = {
-    id: 'accounts',
-    label: fixture ? '직원 목록' : '직원 계정 관리',
-    icon: 'people',
-    inDevelopment: !fixture,
-  } as const;
-  const shared = fixture
-    ? [menu[0]!, accounts, personalMenu[0]!]
-    : [...menu, accounts, ...personalMenu];
-  return role === 'director' ? [...shared, ...directorMenu] : shared;
+export function menuParent(view: View): View {
+  if (view === 'today') return 'my-schedule';
+  if (Object.hasOwn(sections, view)) return sections[view as keyof typeof sections][0];
+  return view;
+}
+
+export function viewHref(view: View, fixture = false): string {
+  if (view === 'today') return '/?view=my-schedule&group=today';
+  if (!(fixture && view === 'accounts') && Object.hasOwn(sections, view)) {
+    const [parent, section] = sections[view as keyof typeof sections];
+    return '/?view=' + parent + '&section=' + section;
+  }
+  return '/?view=' + view;
 }
 
 export function resolveView(requested: string | null, role: StaffRole, fixture = false): View {
-  const available = visibleMenu(role, fixture);
-  if (!fixture && requested === 'requests') return requested;
-  const view = requested === 'detail' ? 'search' : requested;
-  return available.find((item) => item.id === view)?.id ?? available[0]!.id;
+  switch (requested) {
+    case 'board':
+    case 'accounts':
+    case 'profile':
+      return requested;
+    case 'my-customers':
+    case 'my-schedule':
+    case 'today':
+      if (role === 'director') return requested === 'today' ? 'today' : 'my-schedule';
+      return fixture ? 'board' : 'my-days-off';
+  }
+  if (fixture) return 'board';
+  switch (requested) {
+    case 'detail':
+      return 'search';
+    case 'notifications':
+      return 'inbox';
+    case 'followups':
+      return 'settings';
+    case 'search':
+    case 'calendar':
+    case 'requests':
+    case 'templates':
+    case 'packages':
+    case 'settings':
+    case 'my-days-off':
+    case 'inbox':
+      return requested;
+    default:
+      return 'board';
+  }
 }
 
-export function needsShootList(view: View) {
-  return view === 'my-customers' || view === 'today';
-}
-
-export function requestedView(role: StaffRole = 'staff', fixture = false): View {
-  return resolveView(new URLSearchParams(window.location.search).get('view'), role, fixture);
+export function viewFromSearch(params: URLSearchParams, role: StaffRole, fixture = false): View {
+  const parent = params.get('view');
+  const section = params.get('section');
+  const nested = Object.entries(sections).find(
+    ([, [view, key]]) => parent === view && section === key,
+  );
+  const today = parent === 'my-schedule' && params.get('group') === 'today';
+  return resolveView(nested?.[0] ?? (today ? 'today' : parent), role, fixture);
 }
 
 export function detailScreen(requested: string | null, role: StaffRole): DetailScreen {
