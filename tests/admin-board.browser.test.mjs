@@ -249,10 +249,43 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       assert.equal(await textColor('1/15 (목) 01:30'), neutral);
       assert.equal(await textColor('1/14 (수) 23:59'), neutral);
       assert.doesNotMatch(await board.innerText(), /이전 상태 문구|다음:/);
-      const badgeColors = await board
-        .locator('header [data-tone]')
-        .evaluateAll((badges) => badges.map((badge) => getComputedStyle(badge).color));
-      assert.equal(new Set(badgeColors).size, 6);
+      const dotTokens = [
+        '--mp-color-text-secondary',
+        '--mp-color-text-accent',
+        '--mp-color-status-warning',
+        '--mp-color-status-purple-label',
+        '--mp-color-status-pink',
+        '--mp-color-status-success',
+      ];
+      const badges = board.locator('header [data-tone]');
+      assert.equal(await badges.count(), dotTokens.length);
+      for (const [index, dotToken] of dotTokens.entries()) {
+        const { actual, expected } = await badges.nth(index).evaluate((badge, token) => {
+          const style = getComputedStyle(badge);
+          const ctx = document.createElement('canvas').getContext('2d');
+          const color = (value) => {
+            ctx.fillStyle = value;
+            return ctx.fillStyle;
+          };
+          const dot = badge.querySelector('[aria-hidden="true"]');
+          const text = [badge, ...badge.querySelectorAll(':not([aria-hidden="true"])')];
+          return {
+            actual: {
+              text: [...new Set(text.map((node) => color(getComputedStyle(node).color)))],
+              opacity: [...new Set(text.map((node) => getComputedStyle(node).opacity))],
+              fill: color(style.backgroundColor),
+              dot: color(getComputedStyle(dot).backgroundColor),
+            },
+            expected: {
+              text: [color(style.getPropertyValue('--mp-color-text-primary'))],
+              opacity: ['1'],
+              fill: color(style.getPropertyValue('--mp-color-bg-elevated')),
+              dot: color(style.getPropertyValue(token)),
+            },
+          };
+        }, dotToken);
+        assert.deepEqual(actual, expected, `${width}px 보드의 ${index + 1}단계 배지`);
+      }
     }
     assert.equal(
       await page.getByRole('button', { name: /리스트로 보기|보드로 보기|필터 저장/ }).count(),

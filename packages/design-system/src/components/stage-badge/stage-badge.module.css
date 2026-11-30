@@ -42,5 +42,5 @@
   height: 6px;
   flex: none;
   border-radius: var(--mp-radius-full);
-  background: currentColor;
+  background: var(--stage-fg);
 }

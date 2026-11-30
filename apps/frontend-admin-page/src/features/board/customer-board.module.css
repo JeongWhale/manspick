@@ -125,6 +125,8 @@
   min-height: 54px;
 }
 .columnHeader .stage {
+  color: var(--mp-color-text-primary);
+  background: var(--mp-color-bg-elevated);
   font-size: var(--mp-type-caption-size);
   padding: 5px 9px;
   white-space: pre-line;
