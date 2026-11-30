@@ -109,6 +109,42 @@ test('customer search pages distinct customers by their newest matching reservat
   );
 });
 
+test('customer search pages the confirmed Seoul shoot date before selecting each customer', async (t) => {
+  const { env, database } = setup();
+  t.after(() => database.close());
+  database.exec(`
+    UPDATE shoots SET starts_at=NULL;
+    UPDATE shoots SET starts_at='2026-12-01T14:59:59Z',created_at='2099-01-01' WHERE id='demo-preparation';
+    INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,created_at,starts_at)
+    SELECT 'older-scheduled',customer_id,'older-scheduled-hash','follow_up',package_id,package_snapshot,total_amount,
+           '2020-01-01','2026-12-01T15:00:00Z' FROM shoots WHERE id='demo-preparation';
+    UPDATE shoots SET starts_at='2026-12-01T15:00:00Z' WHERE id='demo-payment';
+    INSERT INTO booking_time_options(id,booking_id,starts_at) VALUES
+      ('pending-date','demo-payment','2026-12-01T15:00:00Z'),
+      ('confirmed-date','demo-selection','2026-12-02T14:59:59Z');
+    INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
+    VALUES('demo-selection','confirmed-date','demo-director','스튜디오','2026-11-01T00:00:00Z','2026-12-02T14:59:59Z','2026-12-02T16:59:59Z');
+    UPDATE shoots SET starts_at='2026-12-02T15:00:00Z' WHERE id='demo-result';
+  `);
+  const staff = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+  const filters = { shootDate: '2026-12-02', distinctCustomers: true, pageSize: 1 };
+  const first = await listShoots(env, staff, false, filters);
+  assert.equal(first.shoots[0]?.id, 'demo-selection');
+  assert.equal(first.shoots[0]?.startsAt, '2026-12-02T14:59:59Z');
+  assert.ok(first.nextCursor);
+  const more = await listShoots(env, staff, false, { ...filters, cursor: first.nextCursor });
+  assert.deepEqual(
+    more.shoots.map((shoot) => shoot.id),
+    ['older-scheduled'],
+  );
+  assert.equal(more.nextCursor, undefined);
+  const combined = { ...filters, packageId: 'hybrid', search: '1002' };
+  const result = await listShoots(env, staff, false, combined);
+  assert.equal(result.shoots[0]?.id, 'older-scheduled');
+  const own = { kind: 'customer', role: 'customer', id: 'demo-preparation', name: '고객' } as const;
+  assert.deepEqual((await listShoots(env, own, false, combined)).shoots, []);
+});
+
 test('only operators can read a booking’s assignment choices without loading the weekly schedule', async (t) => {
   const { env, database } = setup();
   t.after(() => database.close());

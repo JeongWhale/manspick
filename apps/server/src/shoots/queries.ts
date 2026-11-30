@@ -30,7 +30,7 @@ import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
 
-export function summary(shoot: ShootRow, actor: Actor): ShootSummary {
+export function summary(shoot: ShootRow, actor: Actor, startsAt = shoot.starts_at): ShootSummary {
   const pack = parseJSON<PackageDTO>(shoot.package_snapshot, {} as PackageDTO);
   return {
     id: shoot.id,
@@ -43,7 +43,7 @@ export function summary(shoot: ShootRow, actor: Actor): ShootSummary {
     packageName: pack.name,
     addons: parseJSON<ShootSummary['addons']>(shoot.addons_json, []),
     totalAmount: shoot.total_amount,
-    startsAt: shoot.starts_at,
+    startsAt,
     directorName: shoot.director_name,
     paymentState: shoot.payment_state,
     pendingRequests: shoot.pending_requests,
@@ -70,6 +70,14 @@ const listGroups = {
 const packageName =
   "CASE WHEN json_valid(package_snapshot) THEN json_extract(package_snapshot,'$.name') END";
 
+// 후보제 예약은 확정한 후보 시각을, 이전 고정 일정 예약은 촬영에 저장된 시각을 사용합니다.
+const scheduledStart = `COALESCE(
+  (SELECT t.starts_at FROM booking_confirmations c JOIN booking_time_options t ON t.id=c.option_id
+   WHERE c.booking_id=s.id),
+  CASE WHEN NOT EXISTS(SELECT 1 FROM booking_time_options t WHERE t.booking_id=s.id)
+       THEN s.starts_at END
+)`;
+
 export async function listShoots(
   env: Env,
   actor: Actor,
@@ -80,6 +88,7 @@ export async function listShoots(
     pageSize = 200,
     search = '',
     packageId,
+    shootDate,
     includePackages = false,
     distinctCustomers = false,
     group,
@@ -89,6 +98,7 @@ export async function listShoots(
     pageSize?: number;
     search?: string;
     packageId?: string;
+    shootDate?: string;
     includePackages?: boolean;
     distinctCustomers?: boolean;
     group?: string;
@@ -107,7 +117,11 @@ export async function listShoots(
   const constraints = [access.sql];
   if (!includeCancelled) constraints.push("s.status!='cancelled'");
   if (assignedOnly) constraints.push('s.director_id IS NOT NULL');
-  const scoped = `(${SHOOT_SELECT} WHERE ${constraints.join(' AND ')}) s`;
+  const listSelect =
+    distinctCustomers || shootDate
+      ? `SELECT s.*,${scheduledStart} AS scheduled_at FROM (${SHOOT_SELECT}) s`
+      : SHOOT_SELECT;
+  const scoped = `(${listSelect} WHERE ${constraints.join(' AND ')}) s`;
   const terms: string[] = [];
   const values: SqlValue[] = [...access.values];
   const query = search.trim().slice(0, 200);
@@ -118,6 +132,10 @@ export async function listShoots(
   if (packageId) {
     terms.push('s.package_id=?');
     values.push(packageId);
+  }
+  if (shootDate) {
+    terms.push("date(s.scheduled_at,'+09:00')=?");
+    values.push(shootDate);
   }
   const packages = includePackages
     ? await rows<{ id: string; name: string }>(
@@ -148,10 +166,16 @@ export async function listShoots(
     const ranked = `SELECT s.id,s.created_at,
       ROW_NUMBER() OVER (PARTITION BY s.customer_id ${order}) AS customer_rank ${matches}`;
     const customerPage = `SELECT s.id FROM (${ranked}) s WHERE s.customer_rank=1 ${page}`;
-    pageQuery = `${SHOOT_SELECT} WHERE s.id IN (${customerPage}) ${order}`;
+    pageQuery = `${listSelect} WHERE s.id IN (${customerPage}) ${order}`;
   }
-  const shoots = await rows<ShootRow>(env, pageQuery, ...values, ...(after ?? []), pageSize + 1);
-  const list = shoots.slice(0, pageSize).map((shoot) => summary(shoot, actor));
+  const shoots = await rows<ShootRow & { scheduled_at?: string | null }>(
+    env,
+    pageQuery,
+    ...values,
+    ...(after ?? []),
+    pageSize + 1,
+  );
+  const list = shoots.slice(0, pageSize).map((shoot) => summary(shoot, actor, shoot.scheduled_at));
   const last = shoots[pageSize - 1];
   return {
     shoots: list,
@@ -188,14 +212,8 @@ export async function listBoardShoots(
   const access = scope(actor);
   const includeCancelled = filters.get('includeCancelled') === 'true';
   const scopedShoots = `${SHOOT_SELECT} WHERE ${access.sql}${includeCancelled ? '' : " AND s.status!='cancelled'"}`;
-  // 후보제 예약은 확정한 후보의 시각을, 이전 고정 일정 예약은 촬영에 저장된 시각을 사용합니다.
   const accessible = `WITH scoped AS (${scopedShoots}), scheduled AS (
-    SELECT scoped.*, COALESCE(
-      (SELECT t.starts_at FROM booking_confirmations c JOIN booking_time_options t ON t.id=c.option_id
-       WHERE c.booking_id=scoped.id),
-      CASE WHEN NOT EXISTS(SELECT 1 FROM booking_time_options t WHERE t.booking_id=scoped.id)
-           THEN scoped.starts_at END
-    ) AS scheduled_at FROM scoped
+    SELECT s.*,${scheduledStart} AS scheduled_at FROM scoped s
   ), accessible AS (
     SELECT scheduled.*, CASE
       WHEN status='cancelled' THEN NULL

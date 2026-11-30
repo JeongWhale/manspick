@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const appUrl = process.env.ADMIN_APP_URL;
 
 test(
-  '고객 검색에서 예약을 더 보거나 이름·연락처·패키지로 찾아 상세를 연다',
+  '고객 검색에서 예약을 더 보거나 이름·연락처·패키지·촬영 날짜로 찾아 상세를 연다',
   { skip: !appUrl },
   async () => {
     process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
@@ -26,6 +26,7 @@ test(
         phoneMasked: `010-****-${1000 + index}`,
         packageId: packages[index % 2].id,
         packageName: packages[index % 2].name,
+        startsAt: index === 20 ? '2026-12-07T13:00:00+09:00' : '2026-12-06T13:00:00+09:00',
       }));
       const selected = shoots.at(-1);
       let detailRequests = 0;
@@ -40,6 +41,7 @@ test(
         const matches = shoots.filter(
           (shoot) =>
             (!params.get('packageId') || shoot.packageId === params.get('packageId')) &&
+            (!params.has('shootDate') || shoot.startsAt.slice(0, 10) === params.get('shootDate')) &&
             (shoot.customerName.includes(query) || shoot.phoneMasked.endsWith(query)),
         );
         const start = Number(params.get('cursor'));
@@ -91,17 +93,41 @@ test(
       await rows.nth(21).waitFor();
       assert.equal(await rows.first().getAttribute('href'), '/shoots/booking-0');
       assert.equal(await more.count(), 0);
-      for (const width of [1440, 390]) {
+      for (const width of [1440, 320, 390]) {
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const { nameToBooking, bookingToArrow } = await rows.first().evaluate((row) => {
+          const [identity, booking, arrow] = row.children;
+          const text = document.createRange();
+          text.selectNodeContents(booking);
+          return {
+            nameToBooking:
+              booking.getBoundingClientRect().left - identity.getBoundingClientRect().left,
+            bookingToArrow: arrow.getBoundingClientRect().left - text.getBoundingClientRect().right,
+          };
+        });
+        assert.ok(nameToBooking > 0 && nameToBooking <= 144);
+        assert.ok(bookingToArrow >= 0 && bookingToArrow <= 24);
       }
       const search = page.getByRole('searchbox');
+      const date = page.getByLabel('촬영 날짜', { exact: true });
+      await date.fill('2026-12-06');
+      await page.getByRole('heading', { name: '검색 결과', exact: true }).waitFor();
+      await more.click();
+      await page.getByText('21명 표시').waitFor();
       await search.fill('김민준');
+      await page.getByText('1명 표시', { exact: true }).waitFor();
+      assert.equal(await rows.first().getAttribute('href'), `/shoots/${selected.id}`);
+      await date.fill('');
       await page.getByText('2명 표시').waitFor();
       assert.equal(await rows.count(), 2);
       await page.getByRole('combobox', { name: '패키지' }).selectOption('hybrid');
       await page.getByText('1명 표시').waitFor();
       assert.equal(await rows.first().getAttribute('href'), `/shoots/${selected.id}`);
+      await date.fill('2026-12-07');
+      await page.getByText('검색 결과가 없습니다').waitFor();
+      await date.fill('2026-12-06');
+      await rows.first().waitFor();
       await search.fill('1020');
       await page.getByText('검색 결과가 없습니다').waitFor();
       await search.fill('1021');

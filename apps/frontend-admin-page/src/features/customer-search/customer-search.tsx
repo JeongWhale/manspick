@@ -1,4 +1,4 @@
-// 최근 예약 고객을 이름·전화번호·패키지로 찾아 해당 촬영의 고객 상세를 엽니다.
+// 최근 예약 고객을 이름·전화번호·패키지·촬영 날짜로 찾아 해당 촬영의 상세를 엽니다.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -18,10 +18,12 @@ type Packages = NonNullable<ShootListPageDTO['packages']>;
 export function CustomerSearch() {
   const [search, setSearch] = useState('');
   const [packageId, setPackageId] = useState('');
+  const [shootDate, setShootDate] = useState('');
   const [packages, setPackages] = useState<Packages>();
   const params = new URLSearchParams({ limit: '20', distinctCustomers: 'true' });
   if (search.trim()) params.set('q', search.trim());
   if (packageId) params.set('packageId', packageId);
+  if (shootDate) params.set('shootDate', shootDate);
   const query = params.toString();
 
   return (
@@ -46,11 +48,18 @@ export function CustomerSearch() {
             ...(packages ?? []).map((item) => ({ value: item.id, label: item.name })),
           ]}
         />
+        <TextField
+          label="촬영 날짜"
+          type="date"
+          className={styles.control}
+          value={shootDate}
+          onValueChange={setShootDate}
+        />
       </div>
       <SearchResults
         key={query}
         query={query}
-        filtered={Boolean(search.trim() || packageId)}
+        filtered={Boolean(search.trim() || packageId || shootDate)}
         needPackages={!packages}
         onPackages={setPackages}
       />

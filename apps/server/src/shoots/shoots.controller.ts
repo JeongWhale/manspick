@@ -34,6 +34,7 @@ export class ShootsController {
         cursor: query.get('cursor') ?? undefined,
         search: query.get('q') ?? '',
         packageId: query.get('packageId') ?? undefined,
+        shootDate: query.get('shootDate') ?? undefined,
         includePackages: query.get('includePackages') === 'true',
         distinctCustomers: query.get('distinctCustomers') === 'true',
         pageSize: query.has('limit') ? Number(query.get('limit')) : undefined,
