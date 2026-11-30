@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { MetricsDTO, SessionDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { Loading, Notice, Panel } from '@manspick/design-system/components';
+import { developmentNotice } from '../../features/workspace/model';
 import styles from './metrics.module.css';
 
 const orderStages = [
@@ -81,6 +82,7 @@ export default function MetricsPage() {
   return (
     <main id="main" className={styles.metrics}>
       <h1>운영 지표</h1>
+      <Notice>{developmentNotice}</Notice>
       <Link href="/">운영 홈</Link>
       {demo && <Notice>체험 공간의 방문·주문 기록입니다.</Notice>}
       {error ? (

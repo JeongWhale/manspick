@@ -1,10 +1,10 @@
 // 역할별 운영 메뉴와 로그인한 직원 정보를 공통 사이드바에 보여줍니다.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AppBar, AppBarBrand, Button, NavItem } from '@manspick/design-system/components';
+import { AppBar, AppBarBrand, Button, NavItem, Notice } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import type { Actor } from '@manspick/contracts';
-import { roles, visibleMenu, type View } from '../workspace/model';
+import { developmentNotice, roles, visibleMenu, type View } from '../workspace/model';
 import styles from './admin-shell.module.css';
 
 type Props = {
@@ -30,6 +30,9 @@ export function AdminShell({
 }: Props) {
   if (actor.role === 'customer') return null;
   const roleLabel = actor.isCeo ? '대표' : roles.find((role) => role.id === actor.role)?.label;
+  const items = visibleMenu(actor.role, fixture);
+  const showDevelopmentNotice =
+    !detail && items.some((item) => item.id === view && item.inDevelopment);
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -45,11 +48,12 @@ export function AdminShell({
           }
         />
         <nav className={styles.navigation} aria-label="운영 메뉴">
-          {visibleMenu(actor.role, fixture).map((item) => (
+          {items.map((item) => (
             <NavItem
               key={item.id}
               href={`/?view=${item.id}`}
               active={!detail && view === item.id}
+              badge={item.inDevelopment && '(개발중)'}
               className={styles.navItem}
               icon={<Icon name={item.icon as IconName} size={18} />}
               onClick={
@@ -75,6 +79,7 @@ export function AdminShell({
           {!fixture && (
             <NavItem
               href="/metrics"
+              badge="(개발중)"
               className={styles.navItem}
               icon={<Icon name="board" size={18} />}
             >
@@ -107,6 +112,9 @@ export function AdminShell({
       </aside>
       <div className={styles.content}>
         <main id="main" className={styles.main}>
+          {showDevelopmentNotice && (
+            <Notice className={styles.developmentNotice}>{developmentNotice}</Notice>
+          )}
           {children}
         </main>
       </div>

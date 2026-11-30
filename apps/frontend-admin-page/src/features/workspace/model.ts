@@ -28,25 +28,27 @@ export const roles: {
   { id: 'director', label: '디렉터' },
 ];
 
-export const menu: { id: View; label: string; icon: string }[] = [
+export const developmentNotice = '개발도중 임시 화면입니다.';
+
+export const menu: { id: View; label: string; icon: string; inDevelopment?: boolean }[] = [
   { id: 'board', label: '고객 보드', icon: 'board' },
   { id: 'search', label: '고객 검색', icon: 'search' },
-  { id: 'calendar', label: '디렉터 배정·스케줄', icon: 'calendar' },
-  { id: 'templates', label: '안내 템플릿', icon: 'solar/document-text-bold' },
-  { id: 'notifications', label: '발송 대기', icon: 'chat' },
-  { id: 'packages', label: '패키지·옵션', icon: 'solar/tag-price-bold' },
-  { id: 'followups', label: '후속 이벤트', icon: 'solar/gift-bold' },
-  { id: 'settings', label: '운영 설정', icon: 'settings' },
+  { id: 'calendar', label: '디렉터 배정·스케줄', icon: 'calendar', inDevelopment: true },
+  { id: 'templates', label: '안내 템플릿', icon: 'solar/document-text-bold', inDevelopment: true },
+  { id: 'notifications', label: '발송 대기', icon: 'chat', inDevelopment: true },
+  { id: 'packages', label: '패키지·옵션', icon: 'solar/tag-price-bold', inDevelopment: true },
+  { id: 'followups', label: '후속 이벤트', icon: 'solar/gift-bold', inDevelopment: true },
+  { id: 'settings', label: '운영 설정', icon: 'settings', inDevelopment: true },
 ];
 
 const directorMenu: typeof menu = [
-  { id: 'my-customers', label: '내 고객', icon: 'people' },
-  { id: 'today', label: '오늘 촬영', icon: 'camera' },
+  { id: 'my-customers', label: '내 고객', icon: 'people', inDevelopment: true },
+  { id: 'today', label: '오늘 촬영', icon: 'camera', inDevelopment: true },
 ];
 
 const personalMenu: typeof menu = [
-  { id: 'profile', label: '내 정보', icon: 'solar/user-bold' },
-  { id: 'my-days-off', label: '근무 불가일', icon: 'calendar' },
+  { id: 'profile', label: '내 정보', icon: 'solar/user-bold', inDevelopment: true },
+  { id: 'my-days-off', label: '근무 불가일', icon: 'calendar', inDevelopment: true },
 ];
 
 export function visibleMenu(role: StaffRole, fixture = false) {
@@ -54,6 +56,7 @@ export function visibleMenu(role: StaffRole, fixture = false) {
     id: 'accounts',
     label: fixture ? '직원 목록' : '직원 계정 관리',
     icon: 'people',
+    inDevelopment: !fixture,
   } as const;
   const shared = fixture
     ? [menu[0]!, accounts, personalMenu[0]!]

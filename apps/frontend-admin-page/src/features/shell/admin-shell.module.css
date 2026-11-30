@@ -105,6 +105,9 @@
   padding: 28px 32px;
   min-width: 0;
 }
+.developmentNotice {
+  margin-bottom: var(--mp-space-16);
+}
 @media (max-width: 760px) {
   .shell {
     display: block;

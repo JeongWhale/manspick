@@ -161,7 +161,7 @@ test(
         }
         if (role === 'director') {
           await action.getByRole('button', { name: '배정 해제' }).waitFor();
-          await page.getByRole('link', { name: '내 고객', exact: true }).click();
+          await page.getByRole('link', { name: '내 고객 (개발중)', exact: true }).click();
           assert.equal(await action.getByRole('button', { name: '배정 해제' }).count(), 0);
           await action.getByRole('button', { name: '배정 확인' }).click();
           await action.getByText('디렉터 확인 완료').waitFor();
@@ -395,17 +395,17 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             };
           }),
         );
-        const [date, survey, ...assignees] = rows;
-        assert.equal(survey.text, surveyText);
-        assert.ok(survey.top >= date.bottom, '설문 상태는 일정 바로 아래 줄에 표시');
-        assert.notEqual(phraseColors[0], survey.icon[2]);
         assert.deepEqual(
           rows.map((row) => row.name),
           shoots[index].startsAt
-            ? ['calendar', 'solar/document-text-bold', 'people']
+            ? ['calendar', 'people', 'solar/document-text-bold']
             : ['calendar', 'solar/document-text-bold'],
         );
-        for (const other of [date, ...assignees]) {
+        const survey = rows.at(-1);
+        assert.equal(survey.text, surveyText);
+        assert.notEqual(phraseColors[0], survey.icon[2]);
+        for (const [rowIndex, other] of rows.slice(0, -1).entries()) {
+          assert.ok(rows[rowIndex + 1].top >= other.bottom, '일정·디렉터·설문을 순서대로 줄바꿈');
           assert.deepEqual(survey.layout, other.layout);
           assert.deepEqual(survey.icon, other.icon);
         }

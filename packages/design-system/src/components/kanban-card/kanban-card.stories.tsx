@@ -36,10 +36,12 @@ export const WithSurvey: Story = {
 
   play: async ({ canvas }) => {
     const date = canvas.getByText('11. 14 (토) 14:00');
+    const director = canvas.getByText('담당 디렉터');
     const survey = canvas.getByText('설문 완료');
-    await expect(date.nextElementSibling).toBe(survey);
+    await expect(date.nextElementSibling).toBe(director);
+    await expect(director.nextElementSibling).toBe(survey);
     await expect(survey.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      date.getBoundingClientRect().bottom,
+      director.getBoundingClientRect().bottom,
     );
   },
 };
