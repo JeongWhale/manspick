@@ -96,18 +96,23 @@ test(
       for (const width of [1440, 320, 390]) {
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        const { nameToBooking, bookingToArrow } = await rows.first().evaluate((row) => {
-          const [identity, booking, arrow] = row.children;
-          const text = document.createRange();
-          text.selectNodeContents(booking);
-          return {
-            nameToBooking:
-              booking.getBoundingClientRect().left - identity.getBoundingClientRect().left,
-            bookingToArrow: arrow.getBoundingClientRect().left - text.getBoundingClientRect().right,
-          };
+        const [customer, pack, date, detail] = await rows.first().evaluate((row) => {
+          const bounds = row.getBoundingClientRect();
+          return Array.from(row.children, (cell) => {
+            const rect = cell.getBoundingClientRect();
+            return { left: (rect.left - bounds.left) / bounds.width, top: rect.top };
+          });
         });
-        assert.ok(nameToBooking > 0 && nameToBooking <= 144);
-        assert.ok(bookingToArrow >= 0 && bookingToArrow <= 24);
+        assert.ok(customer.left < pack.left && detail.left > 0.85);
+        if (width === 1440) {
+          assert.ok(pack.left > 0.2 && pack.left < 0.42);
+          assert.ok(date.left > 0.5 && date.left < detail.left);
+          assert.equal(pack.top, date.top);
+          assert.ok(await rows.first().getByText('상세', { exact: true }).isVisible());
+        } else {
+          assert.equal(pack.left, date.left);
+          assert.ok(pack.top < date.top);
+        }
       }
       const search = page.getByRole('searchbox');
       const date = page.getByLabel('촬영 날짜', { exact: true });

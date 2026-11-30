@@ -129,27 +129,37 @@ function SearchResults({
       </header>
       {page &&
         (page.shoots.length ? (
-          <ul className={styles.list}>
-            {page.shoots.map((shoot) => (
-              <li key={shoot.id}>
-                <Link href={shootHref(shoot.id)} prefetch={false} className={styles.row}>
-                  <span className={styles.identity}>
-                    <strong>{shoot.customerName}</strong>
-                    <span className={styles.secondary}>{shoot.phoneMasked}</span>
-                  </span>
-                  <span className={styles.booking}>
-                    <span>{shoot.packageName}</span>
-                    <span className={styles.secondary}>
-                      {shoot.startsAt
-                        ? `촬영 ${dateTime(shoot.startsAt, 'compact')}`
-                        : '촬영 일정 미정'}
+          <div>
+            <div className={styles.columns} aria-hidden="true">
+              <span>고객</span>
+              <span>패키지</span>
+              <span>촬영 일정</span>
+            </div>
+            <ul className={styles.list}>
+              {page.shoots.map((shoot) => (
+                <li key={shoot.id}>
+                  <Link href={shootHref(shoot.id)} prefetch={false} className={styles.row}>
+                    <span className={styles.identity}>
+                      <strong>{shoot.customerName}</strong>
+                      <span className={styles.secondary}>{shoot.phoneMasked}</span>
                     </span>
-                  </span>
-                  <Icon name="chevron" size={16} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <span className={styles.packageName}>{shoot.packageName}</span>
+                    <span className={styles.schedule}>
+                      {shoot.startsAt ? (
+                        <time dateTime={shoot.startsAt}>{dateTime(shoot.startsAt, 'compact')}</time>
+                      ) : (
+                        '일정 미정'
+                      )}
+                    </span>
+                    <span className={styles.detail}>
+                      <span>상세</span>
+                      <Icon name="arrow" size={16} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : (
           <EmptyState title={filtered ? '검색 결과가 없습니다' : '예약 고객이 없습니다'} />
         ))}
