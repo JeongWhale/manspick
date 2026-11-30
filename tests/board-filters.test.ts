@@ -260,7 +260,8 @@ test('operator board paginates all shootings with independent counts and search 
     database.exec(`
       WITH RECURSIVE sequence(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM sequence WHERE n<205)
       INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,starts_at,created_at)
-      SELECT printf('old-%03d',n),customer_id,'test-old-hash-'||n,'follow_up',package_id,package_snapshot,total_amount,'2025-01-01T00:00:00Z','2025-01-01 00:00:00'
+      SELECT printf('old-%03d',n),customer_id,'test-old-hash-'||n,'follow_up',package_id,package_snapshot,total_amount,
+             CASE WHEN n%4=0 THEN '2025-01-01T00:00:00Z' ELSE '2025-01-02T00:00:00Z' END,'2025-01-01 00:00:00'
       FROM sequence CROSS JOIN shoots WHERE id='demo-preparation';
       UPDATE shoots SET starts_at='2026-11-05T15:00:00Z' WHERE id='demo-preparation';
       UPDATE shoots SET starts_at='2026-11-05T14:59:59Z' WHERE id='demo-payment';
@@ -288,6 +289,25 @@ test('operator board paginates all shootings with independent counts and search 
     assert.ok(last.shoots.length > 0);
     assert.ok(!last.shoots.some((item) => result.shoots.some((first) => first.id === item.id)));
     assert.deepEqual(last.counts, result.counts);
+    const kanban = await listBoardShoots(env, operator, new URLSearchParams('kanban=true'), now);
+    assert.deepEqual(
+      new Set(kanban.shoots.map((shoot) => shoot.boardStage)),
+      new Set([3, 4, 5, 6]),
+    );
+    const followups = (page: number) =>
+      listBoardShoots(
+        env,
+        operator,
+        new URLSearchParams({ kanban: 'true', search: '후속관리중', page: String(page) }),
+        now,
+      );
+    const pageOne = await followups(1);
+    const pageTwo = await followups(2);
+    const earliest = '2025-01-01T00:00:00Z';
+    assert.ok(pageOne.shoots.every((shoot) => shoot.startsAt === earliest));
+    assert.equal(pageTwo.shoots[0]?.startsAt, earliest);
+    assert.ok(pageTwo.shoots.slice(1).every((shoot) => shoot.startsAt === '2025-01-02T00:00:00Z'));
+    assert.equal(new Set([...pageOne.shoots, ...pageTwo.shoots].map(({ id }) => id)).size, 100);
     const filtered = await listBoardShoots(
       env,
       operator,
@@ -382,6 +402,70 @@ test('board reports profile completion from each booking survey submission', asy
   assert.equal(profile('demo-selection'), false);
   assert.equal(profile('demo-preparation'), false);
   assert.equal(profile('demo-result'), true);
+});
+
+test('kanban orders waiting bookings by age and scheduled bookings by shoot time within each stage', async (context) => {
+  const { database, env } = setup();
+  context.after(() => database.close());
+  const operator = { kind: 'staff', role: 'admin', id: 'demo-admin', name: '대표' } as const;
+  const boardOn = (date: string) =>
+    listBoardShoots(env, operator, new URLSearchParams('kanban=true'), new Date(date));
+  const stageIds = async (stage: number, date: string) => {
+    const board = await boardOn(date);
+    return board.shoots.filter((shoot) => shoot.boardStage === stage).map(({ id }) => id);
+  };
+  const beforeShoot = '2026-11-01T00:00:00Z';
+  const shootDay = '2026-11-03T00:00:00Z';
+  database.exec(`
+    UPDATE shoots SET status='preparing',starts_at=NULL,created_at=CASE id
+      WHEN 'demo-payment' THEN '2026-10-01T00:30:00+09:00' WHEN 'demo-result' THEN '2026-09-30T16:00:00Z'
+      WHEN 'demo-selection' THEN '2026-10-03' ELSE '2026-10-04' END;
+    UPDATE bookings SET created_at=(SELECT created_at FROM shoots WHERE id=bookings.id);
+    UPDATE payments SET state='confirmed' WHERE kind='base';
+    UPDATE shoots SET starts_at='2030-01-01T04:00:00Z' WHERE id='demo-payment';
+    INSERT INTO booking_time_options(id,booking_id,starts_at)
+    VALUES('sort-option','demo-payment','2026-11-03T09:00:00+09:00');
+  `);
+  assert.deepEqual(await stageIds(1, beforeShoot), [
+    'demo-payment',
+    'demo-result',
+    'demo-selection',
+    'demo-preparation',
+  ]);
+
+  database.exec(`
+    INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
+    VALUES('demo-payment','sort-option','demo-director','스튜디오','2026-11-01T00:00:00Z','2026-11-03T00:00:00Z','2026-11-03T01:00:00Z');
+    UPDATE shoots SET starts_at='2026-11-03T00:30:00Z' WHERE id='demo-selection';
+    UPDATE shoots SET starts_at='2026-11-03T01:00:00Z' WHERE id='demo-preparation';
+  `);
+  const scheduled = ['demo-payment', 'demo-selection', 'demo-preparation'];
+  assert.deepEqual(await stageIds(2, beforeShoot), scheduled);
+  const confirmed = (await boardOn(beforeShoot)).shoots.find(
+    (shoot) => shoot.id === 'demo-payment',
+  );
+  assert.equal(confirmed?.startsAt, '2026-11-03T09:00:00+09:00');
+
+  database.exec(`
+    UPDATE shoots SET starts_at='2026-11-03T00:00:00Z' WHERE id='demo-preparation';
+    INSERT INTO shoot_workspace(shoot_id,profile_json) VALUES('demo-preparation','{"bookingName":"강한결"}')
+    ON CONFLICT(shoot_id) DO UPDATE SET profile_json=excluded.profile_json;
+  `);
+  assert.deepEqual(await stageIds(3, shootDay), [
+    'demo-preparation',
+    'demo-payment',
+    'demo-selection',
+  ]);
+
+  database.exec("UPDATE shoots SET starts_at='2026-11-03T01:00:00Z' WHERE id='demo-preparation'");
+  for (const [stage, status] of [
+    [4, 'shoot_complete'],
+    [5, 'delivered'],
+    [6, 'follow_up'],
+  ] as const) {
+    database.prepare('UPDATE shoots SET status=?').run(status);
+    assert.deepEqual(await stageIds(stage, shootDay), [...scheduled, 'demo-result']);
+  }
 });
 
 test('kanban stages follow payment, confirmed Seoul schedule, shoot, delivery and review milestones', async (context) => {

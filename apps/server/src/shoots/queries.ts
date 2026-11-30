@@ -239,6 +239,7 @@ export async function listBoardShoots(
   operator(actor);
   const { select, access } = listSource(actor);
   const includeCancelled = filters.get('includeCancelled') === 'true';
+  const kanban = filters.get('kanban') === 'true';
   const scopedShoots = `${select} WHERE ${access.sql}${includeCancelled ? '' : " AND s.status!='cancelled'"}`;
   const accessible = `WITH scoped AS (${scopedShoots}), scheduled AS (
     SELECT s.*,${scheduledStart} AS scheduled_at FROM scoped s
@@ -260,7 +261,7 @@ export async function listBoardShoots(
   const todayStart = `${today}T00:00:00+09:00`;
   const tomorrowStart = `${datePlusDays(today, 1)}T00:00:00+09:00`;
   const dateFilter = 'julianday(starts_at)>=julianday(?) AND julianday(starts_at)<julianday(?)';
-  if (filters.get('kanban') === 'true') terms.push('board_stage IS NOT NULL');
+  if (kanban) terms.push('board_stage IS NOT NULL');
 
   for (const [field, column] of [
     ['packageId', 'package_id'],
@@ -359,15 +360,28 @@ export async function listBoardShoots(
       Math.ceil(totalMatches / pageSize),
     ),
   );
+  // 한 페이지에 여러 단계의 우선 카드를 함께 보여 주고 다음 페이지에서도 단계별 순서를 잇습니다.
+  const orderBy = kanban
+    ? `ROW_NUMBER() OVER (PARTITION BY board_stage ORDER BY
+        julianday(CASE WHEN board_stage=1 THEN COALESCE(
+          (SELECT b.created_at FROM bookings b WHERE b.id=accessible.id),created_at
+        ) ELSE scheduled_at END) ASC NULLS LAST,
+        CASE WHEN board_stage=3 THEN customer_name END COLLATE NOCASE,
+        id),board_stage`
+    : 'COALESCE(julianday(starts_at),julianday(created_at)) DESC,id DESC';
   const shoots = await rows<
-    ShootRow & { board_stage: ShootBoardRowDTO['boardStage']; profile_submitted: number }
+    ShootRow & {
+      board_stage: ShootBoardRowDTO['boardStage'];
+      scheduled_at: string | null;
+      profile_submitted: number;
+    }
   >(
     env,
     `${accessible} SELECT accessible.*,
       EXISTS(SELECT 1 FROM booking_surveys survey
         WHERE survey.booking_id=accessible.id AND survey.submitted_at IS NOT NULL) AS profile_submitted
     FROM accessible WHERE ${where}
-    ORDER BY COALESCE(julianday(starts_at),julianday(created_at)) DESC,id DESC LIMIT ? OFFSET ?`,
+    ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
     ...access.values,
     today,
     ...values,
@@ -385,7 +399,7 @@ export async function listBoardShoots(
   }
   return {
     shoots: shoots.map((shoot) => ({
-      ...summary(shoot, actor),
+      ...summary(shoot, actor, kanban ? shoot.scheduled_at : shoot.starts_at),
       boardStage: shoot.board_stage,
       profileSubmitted: Boolean(shoot.profile_submitted),
     })),
