@@ -223,18 +223,18 @@
   font-size: var(--mp-type-caption-size);
 }
 .boardDialog[data-presentation='modal'] {
-  max-width: 360px;
-  border-radius: var(--mp-radius-16);
-  background: var(--mp-color-bg-elevated);
+  max-width: 400px;
+  border-radius: var(--mp-radius-20);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.boardDialog > div:first-child {
-  display: grid;
-  gap: var(--mp-space-24);
-  margin: 0;
+.noticeConfirm {
+  min-inline-size: 96px;
 }
-.boardDialog button {
-  justify-self: end;
-  padding-inline: var(--mp-space-16);
+@media (max-width: 440px) {
+  .noticeConfirm {
+    width: 100%;
+  }
 }
 
 .cards {

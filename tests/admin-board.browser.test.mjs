@@ -384,24 +384,28 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             const row = icon.parentElement;
             const style = getComputedStyle(row);
             const svg = getComputedStyle(icon);
+            const { top, bottom } = row.getBoundingClientRect();
             return {
               name: icon.dataset.icon,
               text: row.textContent.trim(),
+              top,
+              bottom,
               layout: [style.fontSize, style.lineHeight, style.columnGap, style.alignItems],
               icon: [svg.width, svg.height, svg.color, icon.getAttribute('aria-hidden')],
             };
           }),
         );
-        const [survey, ...details] = rows;
+        const [date, survey, ...assignees] = rows;
         assert.equal(survey.text, surveyText);
+        assert.ok(survey.top >= date.bottom, '설문 상태는 일정 바로 아래 줄에 표시');
         assert.notEqual(phraseColors[0], survey.icon[2]);
         assert.deepEqual(
           rows.map((row) => row.name),
           shoots[index].startsAt
-            ? ['solar/document-text-bold', 'calendar', 'people']
-            : ['solar/document-text-bold', 'calendar'],
+            ? ['calendar', 'solar/document-text-bold', 'people']
+            : ['calendar', 'solar/document-text-bold'],
         );
-        for (const other of details) {
+        for (const other of [date, ...assignees]) {
           assert.deepEqual(survey.layout, other.layout);
           assert.deepEqual(survey.icon, other.icon);
         }

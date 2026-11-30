@@ -31,7 +31,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
-export const WithSurvey: Story = { args: { surveyLabel: '설문 완료' } };
+export const WithSurvey: Story = {
+  args: { surveyLabel: '설문 완료' },
+
+  play: async ({ canvas }) => {
+    const date = canvas.getByText('11. 14 (토) 14:00');
+    const survey = canvas.getByText('설문 완료');
+    await expect(date.nextElementSibling).toBe(survey);
+    await expect(survey.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      date.getBoundingClientRect().bottom,
+    );
+  },
+};
 export const ReadOnly: Story = {
   args: { href: undefined, nextAction: undefined },
 

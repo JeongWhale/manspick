@@ -38,6 +38,9 @@
   flex-wrap: wrap;
   gap: var(--mp-space-8);
 }
+.surveyRow {
+  flex-basis: 100%;
+}
 .kanbanMeta > span,
 .kanbanNext {
   display: flex;

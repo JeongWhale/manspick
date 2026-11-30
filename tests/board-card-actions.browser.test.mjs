@@ -46,7 +46,9 @@ async function checkSurface(card) {
     return {
       column: color(node.closest('[data-stage]')),
       card: cardFill,
-      buttons: Array.from(node.querySelectorAll('button'), color),
+      buttons: Array.from(node.querySelectorAll('button'))
+        .filter((button) => button.checkVisibility())
+        .map(color),
     };
   });
   const brightness = ([r, g, b]) => r * 0.2126 + g * 0.7152 + b * 0.0722;
@@ -208,12 +210,29 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
       const url = page.url();
       const beforeModal = [...requests];
       for (const label of [schedule, remind]) {
-        await card('복수').getByRole('button', { name: label, exact: true }).click();
+        const trigger = card('복수').getByRole('button', { name: label, exact: true });
+        await trigger.click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByText('개발중입니다.', { exact: true }).waitFor();
+        await dialog.waitFor();
+        const heading = dialog.getByRole('heading', { name: label, exact: true });
+        assert.equal(await heading.count(), 1, '누른 동작을 모달 제목에 표시');
+        const description = page.locator('id=' + (await dialog.getAttribute('aria-describedby')));
+        assert.ok((await description.innerText()).trim(), '안내 문구');
+        const confirm = dialog.getByRole('button', { name: '확인', exact: true });
+        const frame = await dialog.boundingBox();
+        const viewport = page.viewportSize();
+        assert.ok(frame.x > 0 && frame.y > 0, '뷰포트 안쪽 여백');
+        assert.ok(Math.abs(frame.x * 2 + frame.width - viewport.width) <= 2, '가로 중앙 정렬');
+        assert.ok(Math.abs(frame.y * 2 + frame.height - viewport.height) <= 2, '세로 중앙 정렬');
+        assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
+        const bodyBox = await description.boundingBox();
+        const actionBox = await confirm.boundingBox();
+        assert.ok(bodyBox.y + bodyBox.height <= actionBox.y, '안내 문구 아래 확인 버튼');
+        assert.ok(actionBox.y + actionBox.height <= frame.y + frame.height, '확인 버튼 하단 잘림');
         if (label === schedule) await page.keyboard.press('Escape');
-        else await dialog.getByRole('button', { name: '확인', exact: true }).click();
+        else await confirm.click();
         await dialog.waitFor({ state: 'hidden' });
+        assert.ok(await trigger.evaluate((button) => button === document.activeElement));
       }
       assert.equal(page.url(), url);
       assert.deepEqual(requests, beforeModal, '안내 모달은 API를 호출하지 않음');

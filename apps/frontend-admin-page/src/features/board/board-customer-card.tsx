@@ -13,6 +13,13 @@ const cardButton = {
   trailingIcon: <Icon name="solar/arrow-right-linear" size={14} />,
 } as const;
 
+const noticeDescriptions = {
+  '일정 선택':
+    '보드에서 일정을 선택하는 기능은 준비 중입니다. 설문 제출 후 담당 디렉터가 ‘내 고객’에서 촬영 일정을 확정할 수 있습니다.',
+  '설문 요청 알림':
+    '보드에서 설문 요청 알림을 보내는 기능은 준비 중입니다. 지금은 카카오채널에서 고객에게 설문 작성을 요청해 주세요.',
+};
+
 export function BoardCustomerCard({
   shoot,
   onRefresh,
@@ -22,7 +29,7 @@ export function BoardCustomerCard({
   onRefresh?: () => void;
   children: ReactNode;
 }) {
-  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [notice, setNotice] = useState<keyof typeof noticeDescriptions | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const stage = shoot.boardStage;
@@ -58,7 +65,8 @@ export function BoardCustomerCard({
             <Button
               {...cardButton}
               trailingIcon={<Icon name="calendar" size={14} />}
-              onClick={() => setNoticeOpen(true)}
+              aria-haspopup="dialog"
+              onClick={() => setNotice('일정 선택')}
             >
               일정 선택
             </Button>
@@ -67,7 +75,8 @@ export function BoardCustomerCard({
             <Button
               {...cardButton}
               trailingIcon={<Icon name="bell" size={14} />}
-              onClick={() => setNoticeOpen(true)}
+              aria-haspopup="dialog"
+              onClick={() => setNotice('설문 요청 알림')}
             >
               설문 요청 알림
             </Button>
@@ -91,11 +100,18 @@ export function BoardCustomerCard({
       )}
       {(needsSchedule || needsReminder) && (
         <Dialog
-          open={noticeOpen}
-          onOpenChange={setNoticeOpen}
-          title="개발중입니다."
-          closeLabel="확인"
+          open={notice !== null}
+          onOpenChange={(open) => {
+            if (!open) setNotice(null);
+          }}
+          title={notice ?? ''}
+          description={notice ? noticeDescriptions[notice] : undefined}
           className={styles.boardDialog}
+          actions={
+            <Button size="md" className={styles.noticeConfirm} onClick={() => setNotice(null)}>
+              확인
+            </Button>
+          }
         >
           {null}
         </Dialog>

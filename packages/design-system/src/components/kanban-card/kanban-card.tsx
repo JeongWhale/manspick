@@ -33,16 +33,16 @@ export function KanbanCard({
       </div>
       <div className={styles.kanbanStatus}>{status}</div>
       <div className={styles.kanbanMeta}>
-        {surveyLabel && (
-          <span>
-            <Icon name="solar/document-text-bold" size={14} />
-            {surveyLabel}
-          </span>
-        )}
         <span>
           <Icon name="calendar" size={14} />
           {dateLabel}
         </span>
+        {surveyLabel && (
+          <span className={styles.surveyRow}>
+            <Icon name="solar/document-text-bold" size={14} />
+            {surveyLabel}
+          </span>
+        )}
         {assignee && (
           <span>
             <Icon name="people" size={14} />
