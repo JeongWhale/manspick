@@ -8,8 +8,22 @@
 
 .filters .control {
   min-height: 48px;
-  padding-block: var(--mp-space-12);
+  padding: var(--mp-space-12) var(--mp-space-16);
   border-radius: var(--mp-radius-12);
+  background-color: var(--mp-color-bg-glass-on-base);
+  line-height: var(--mp-type-body-m-line-height);
+}
+
+.filters label {
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+  line-height: var(--mp-type-label-s-line-height);
+}
+
+.reset {
+  grid-column: 4;
+  justify-self: end;
 }
 
 .results {
@@ -128,6 +142,10 @@
   }
 
   .filters > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .reset {
     grid-column: 1 / -1;
   }
 }
