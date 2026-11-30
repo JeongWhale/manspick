@@ -192,10 +192,14 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
           assert.equal(await icons.count(), 2);
           continue;
         }
-        const surveyText = `설문입력 ${shoots[index].profileSubmitted ? '완료' : '미완료'}`;
-        const surveyLabel = card.getByText(surveyText, { exact: true });
-        assert.ok(await surveyLabel.isVisible());
-        const [tint, accent] = await surveyLabel.evaluate((node, submitted) => {
+        const state = shoots[index].profileSubmitted ? '완료' : '미완료';
+        const surveyText = `설문입력 ${state}`;
+        assert.ok(await column.getByRole('link', { name: new RegExp(surveyText) }).isVisible());
+        const prefixColor = await card
+          .getByText('설문입력')
+          .evaluate((node) => getComputedStyle(node).color);
+        const stateLabel = card.getByText(state, { exact: true });
+        const [tint, accent] = await stateLabel.evaluate((node, submitted) => {
           const style = getComputedStyle(node);
           const ctx = document.createElement('canvas').getContext('2d');
           return [
@@ -228,6 +232,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         assert.equal(rows.length, 3);
         const [survey, date, director] = rows;
         assert.equal(survey.text, surveyText);
+        assert.equal(prefixColor, survey.icon[2]);
         assert.deepEqual(
           rows.map((row) => row.name),
           ['solar/document-text-bold', 'calendar', 'people'],
@@ -242,9 +247,9 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
           .getByText(label, { exact: true })
           .first()
           .evaluate((node) => getComputedStyle(node).color);
-      const incomplete = await textColor('설문입력 미완료');
+      const incomplete = await textColor('미완료');
       assert.equal(await textColor('일정 선택 전'), incomplete);
-      const complete = await textColor('설문입력 완료');
+      const complete = await textColor('완료');
       assert.equal(await textColor('1/15 (목) 00:00'), complete);
       assert.equal(await textColor('1/16 (금) 13:00'), complete);
       const neutral = await board

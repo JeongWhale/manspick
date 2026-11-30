@@ -74,10 +74,13 @@ export function KanbanBoard({
                   surveyLabel={
                     stage !== null &&
                     stage <= 3 && (
-                      <span
-                        className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
-                      >
-                        설문입력 {shoot.profileSubmitted ? '완료' : '미완료'}
+                      <span>
+                        설문입력{' '}
+                        <span
+                          className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
+                        >
+                          {shoot.profileSubmitted ? '완료' : '미완료'}
+                        </span>
                       </span>
                     )
                   }
