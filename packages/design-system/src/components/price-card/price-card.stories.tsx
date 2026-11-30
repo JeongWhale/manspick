@@ -17,7 +17,7 @@ const meta = {
     description: '스타일링과 촬영을 함께',
     price: '160,000',
     priceSuffix: '원',
-    features: ['스타일링 컨설팅', '사진 촬영', '보정본 7장'],
+    features: ['스타일링 컨설팅', '사진 촬영'],
     recommendation: '추천',
     action: <Button fullWidth>이 옵션 선택하기</Button>,
   },

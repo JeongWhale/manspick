@@ -107,7 +107,7 @@ test(
           const consultation = page.getByRole('link', { name: '이 구성으로 상담하기' });
           assert.equal(new URL(await consultation.getAttribute('href')).hostname, 'pf.kakao.com');
           assert.equal(await page.getByRole('button', { name: '접기', exact: true }).count(), 0);
-          await page.getByText('프리미엄 보정 5장', { exact: true }).waitFor();
+          await page.getByText('원본 300장+', { exact: true }).waitFor();
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
           await page.getByText('의류 스타일링 · 대여', { exact: true }).click();
           await page.getByRole('button', { name: '내 맞춤 패키지 확인하기' }).click();
@@ -222,38 +222,58 @@ test(
           await expectTotal(page, 160000);
         },
       );
-      await scenario('source geometry at 390 and 1440, no overflow at 320', async (page) => {
-        for (const width of [320, 390, 1440]) {
-          await page.setViewportSize({ width, height: 900 });
-          await openRecommendation(page);
-          await page.evaluate(() => document.fonts.ready);
-          await expectFit(page);
-          if (width !== 320) {
+      await scenario(
+        'quiz header and actions align with the content across screen sizes',
+        async (page) => {
+          for (const width of [320, 360, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await openRecommendation(page);
+            await page.evaluate(() => document.fonts.ready);
+            await expectFit(page);
+            const inset = Math.max(0, (width - 768) / 2) + (width <= 360 ? 16 : 24);
+            const backButton = page.getByRole('button', { name: '뒤로가기' });
+            const back = await backButton.boundingBox();
+            const svg = await backButton
+              .locator('svg[data-icon="solar/arrow-left-linear"]')
+              .boundingBox();
+            const logo = await page
+              .getByRole('link', { name: 'MANSPICK 홈' })
+              .locator('img')
+              .boundingBox();
+            // The 24-unit arrow reaches x=4, with a rounded 1.5-unit stroke.
+            const inkLeft = svg.x + ((4 - 1.5 / 2) * svg.width) / 24;
+            assert.ok(back.width >= 48 && back.height >= 48);
+            assert.ok(back.x + back.width <= logo.x);
+            assert.equal(logo.width, 118);
+            assert.equal(logo.height, 28);
             const box = await page.locator('fieldset label').first().boundingBox();
-            assert.deepEqual(box, {
-              x: width === 390 ? 16 : 360,
-              y: width === 390 ? 284 : 288,
-              width: width === 390 ? 358 : 720,
-              height: 76,
+            assert.equal(box.x, inset);
+            assert.equal(inkLeft, box.x);
+            assert.equal(box.x + box.width, width - inset);
+            if (width >= 390) {
+              assert.equal(box.y, width === 390 ? 284 : 288);
+              assert.equal(box.height, 76);
+            }
+            await page.screenshot({
+              path: `${screenshots}/local-question-${width}.png`,
+              fullPage: true,
             });
+            await openRecommendation(page, '?pkg=hybrid');
+            await expectTotal(page, 160000);
+            await expectFit(page);
+            const restart = await page.getByRole('button', { name: '다시 해보기' }).boundingBox();
+            assert.equal(restart.x + restart.width, width - inset);
+            await page.screenshot({
+              path: `${screenshots}/local-result-${width}.png`,
+              fullPage: true,
+            });
+            assert.equal(
+              await page.getByRole('link', { name: '이 구성으로 상담하기' }).isVisible(),
+              true,
+            );
           }
-          await page.screenshot({
-            path: `${screenshots}/local-question-${width}.png`,
-            fullPage: true,
-          });
-          await openRecommendation(page, '?pkg=hybrid');
-          await expectTotal(page, 160000);
-          await expectFit(page);
-          await page.screenshot({
-            path: `${screenshots}/local-result-${width}.png`,
-            fullPage: true,
-          });
-          assert.equal(
-            await page.getByRole('link', { name: '이 구성으로 상담하기' }).isVisible(),
-            true,
-          );
-        }
-      });
+        },
+      );
       await scenario(
         'single choice waits 300ms and step entry animates with heading focus',
         async (page) => {

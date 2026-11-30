@@ -134,7 +134,7 @@ test('checked-in site images are fresh, smaller and contain no private metadata'
   const result = generate(resolve('packages/design-system/src/assets/site'), true);
   assert.equal(result.status, 0, result.stderr);
   const summary = JSON.parse(result.stdout);
-  assert.equal(summary.images, 72);
+  assert.equal(summary.images, 64);
   assert.equal(summary.encoded, 0);
   assert.ok(summary.generatedBytes < summary.originalBytes);
 });

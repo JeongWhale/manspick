@@ -3,8 +3,10 @@
 
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppBar, AppBarBrand, Button, Notice } from '@manspick/design-system/components';
+import { customerLogo } from '@manspick/design-system/assets';
+import { AppBar, Button, Notice } from '@manspick/design-system/components';
 import { ChoiceCard } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { quizQuestions } from './quiz-data';
@@ -173,10 +175,18 @@ export function PackageQuiz({
   return (
     <div className={styles.quiz} aria-busy={!ready || !restored} inert={!ready || !restored}>
       <AppBar
+        variant="customer"
         className={styles.navigation}
         brand={
           <Link href="/" aria-label="MANSPICK 홈" scroll>
-            <AppBarBrand />
+            <Image
+              className={styles.logo}
+              src={customerLogo}
+              width={118}
+              height={28}
+              alt=""
+              unoptimized
+            />
           </Link>
         }
         actions={

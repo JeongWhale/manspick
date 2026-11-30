@@ -18,7 +18,6 @@ const packages: PackageDTO[] = ['one', 'hybrid', 'allday'].map((id, index) => ({
   originalPrice: 135000 * (index + 1),
   duration: 90,
   outfits: [1, 2, 4][index],
-  retouchCount: 5,
   description: '',
   active: true,
   ...defaultPackageRules(id),

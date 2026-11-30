@@ -46,7 +46,7 @@ yarn storybook:build    # 정적 결과물은 .local/storybook-static
 
 ### 사진
 
-- **브랜드 사진**은 Figma에서 PNG로 내보내 보관하고 `brandImages[name]`으로 WebP와 치수를 제공한다. 프로젝트에 제공된 사진만 여기에 둔다. 고객 업로드·설문·보정본은 인가된 파일 저장소에서 관리한다. [Figma 99 Assets](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=12-4) · [원본과 WebP 해시](src/assets/brand/figma-export-manifest.json)
+- **브랜드 사진**은 Figma에서 PNG로 내보내 보관하고 `brandImages[name]`으로 WebP와 치수를 제공한다. 프로젝트에 제공된 사진만 여기에 둔다. 고객이 설문에 첨부한 사진과 내부 촬영 사진은 인가된 파일 저장소에서 관리한다. [Figma 99 Assets](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=12-4) · [원본과 WebP 해시](src/assets/brand/figma-export-manifest.json)
 - **랜딩 사진**은 `sourceImages[name]`의 `src`, `srcSet`, 치수와 표시 폭에 맞는 `sizes`를 사용한다. 작은 사진에는 `thumbnailSrc`를 쓴다. 교체 시 원본과 목록의 크기·SHA-256을 갱신하고 `yarn images:generate`, `yarn images:check`를 실행한다. 방향·투명도는 보존하고 EXIF·GPS를 제거한 WebP, manifest, `src/assets/site/source-images.ts`를 함께 반영한다. [원본 저장소](https://github.com/JeongWhale/manspick-site/tree/54f4a375b5c3babe9f9bb82ac423c4be6686fb60) · [원본 목록](src/assets/site/originals/manifest.json) · [웹용 사본 목록](src/assets/site/generated/manifest.json)
 
 ### 아이콘

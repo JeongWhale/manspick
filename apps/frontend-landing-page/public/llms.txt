@@ -7,7 +7,7 @@
 ## 서비스 안내
 
 - [공식 홈페이지](https://www.manspick.co.kr/): 맨즈픽 서비스 소개와 업체 정보.
-- [서비스 구성](https://www.manspick.co.kr/#how): 스타일링, 촬영과 보정 안내.
+- [서비스 구성](https://www.manspick.co.kr/#how): 스타일링과 촬영 안내.
 - [진행 절차](https://www.manspick.co.kr/#process): 신청부터 결과 전달까지의 과정.
 - [촬영 상품](https://www.manspick.co.kr/#pricing): ONE, HYBRID, ALLDAY의 구성과 가격.
 - [자주 묻는 질문](https://www.manspick.co.kr/#faq): 촬영 준비와 서비스 이용 안내.

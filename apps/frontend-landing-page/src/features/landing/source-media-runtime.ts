@@ -16,7 +16,6 @@ function setImageSource(image: HTMLImageElement, name: SourceImageName, sizes: s
 export function renderTeamGallery(scope: Scope, key: string | undefined) {
   const teams = {
     influencer: { eyebrow: 'Fashion', title: '인플루언서팀', prefix: 'team-influencer' },
-    retouch: { eyebrow: 'Retouching', title: '보정팀', prefix: 'team-retouch' },
     hair: { eyebrow: 'Hair & Design', title: '헤어/패션디자이너팀', prefix: 'team-hair' },
   };
   const team = teams[key as keyof typeof teams];
@@ -24,18 +23,10 @@ export function renderTeamGallery(scope: Scope, key: string | undefined) {
   const title = scope.query('#team-modal-title');
   const eyebrow = scope.query('#team-modal-eyebrow');
   if (!team || !grid || !title || !eyebrow) return false;
-  let sources = Array.from({ length: 9 }, (_, index) => {
+  const sources = Array.from({ length: 9 }, (_, index) => {
     const extension = key === 'influencer' && index === 6 ? 'JPG' : 'jpg';
     return `${team.prefix}-${index + 1}.${extension}`;
   });
-  if (key === 'retouch') {
-    const pool = Array.from({ length: 12 }, (_, index) => `스타일링 포트폴리오 ${index + 1}.png`);
-    for (let index = pool.length - 1; index > 0; index -= 1) {
-      const random = Math.floor(Math.random() * (index + 1));
-      [pool[index], pool[random]] = [pool[random], pool[index]];
-    }
-    sources = pool.slice(0, 9);
-  }
   const frames = sources.map((filename, index) => {
     const frame = document.createElement('div');
     frame.className = 'relative aspect-square overflow-hidden bg-zinc-900';

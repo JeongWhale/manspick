@@ -114,7 +114,7 @@ test('후기 두 줄의 원본과 애니메이션용 복사본을 구분한다',
   }
 });
 
-test('JavaScript 없이 FAQ 11개를 모두 펼쳐 읽을 수 있다', { skip: !appUrl }, async () => {
+test('JavaScript 없이 FAQ 10개를 모두 펼쳐 읽을 수 있다', { skip: !appUrl }, async () => {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
     new URL('../.local/playwright', import.meta.url),
   );
@@ -126,7 +126,7 @@ test('JavaScript 없이 FAQ 11개를 모두 펼쳐 읽을 수 있다', { skip: !
     assert.equal((await page.goto(appUrl)).status(), 200);
     assert.equal(await page.locator('#faq-toggle').isVisible(), false);
     const questions = page.locator('#faq details');
-    assert.equal(await questions.count(), 11);
+    assert.equal(await questions.count(), 10);
     for (const question of await questions.all()) {
       await question.locator('summary').click();
       assert.equal(await question.locator('p').isVisible(), true);
@@ -360,7 +360,7 @@ test(
       assert.match(await reducedPage.title(), /맨즈픽 MANSPICK/);
       assert.equal(await reducedPage.locator('#before-after .ba-tag').count(), 6);
       assert.equal(await reducedPage.locator('#before-after img').count(), 12);
-      assert.equal(await reducedPage.locator('#faq details').count(), 11);
+      assert.equal(await reducedPage.locator('#faq details').count(), 10);
       assert.match(await reducedPage.locator('#pricing').textContent(), /85,000/);
       await reducedPage.locator('img').evaluateAll(async (images) => {
         images.forEach((image) => {

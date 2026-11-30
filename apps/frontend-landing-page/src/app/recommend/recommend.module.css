@@ -1,5 +1,6 @@
-/* recommend.html의 768px 틀·56px 전용 탐색과 원본 Tailwind 수치를 보존합니다. */
+/* 추천 화면의 앱바와 본문을 같은 폭과 좌우 여백에 맞춥니다. */
 .shell {
+  --recommend-content-width: 768px;
   min-height: 100dvh;
   background: #0a0a0a;
   color: #f4f4f5;
@@ -8,65 +9,9 @@
   line-height: 1.5;
   word-break: keep-all;
 }
-.navigation {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 40;
-  border-bottom: 1px solid rgb(255 255 255 / 5%);
-  background: rgb(9 9 11 / 80%);
-  backdrop-filter: blur(24px);
-}
-.navInner {
-  max-width: 768px;
-  height: 56px;
-  margin: 0 auto;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: white;
-  font-family: var(--mp-site-type-font-family-geist-pretendard-system-ui-sans-serif);
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.05em;
-}
-.camera {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #2d76f6;
-}
-.homeLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #71717a;
-  font-size: 14px;
-  line-height: 20px;
-  transition: color 150ms;
-}
-.homeLink:hover {
-  color: white;
-}
 .main {
-  max-width: 768px;
+  max-width: var(--recommend-content-width);
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 96px 16px 128px;
-}
-@media (min-width: 640px) {
-  .navInner,
-  .main {
-    padding-left: 24px;
-    padding-right: 24px;
-  }
+  padding: 96px var(--mp-customer-page-gutter) 128px;
 }

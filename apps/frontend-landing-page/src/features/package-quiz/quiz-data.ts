@@ -157,7 +157,7 @@ export const quizQuestions: readonly QuizQuestion[] = [
       {
         value: 'dslr',
         title: 'DSLR 스냅 추가 촬영',
-        description: '소니 카메라 스냅 + 보정 2장',
+        description: '소니 카메라 스냅 촬영',
         icon: 'solar/camera-bold',
       },
       {

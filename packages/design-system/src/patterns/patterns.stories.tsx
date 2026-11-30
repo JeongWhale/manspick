@@ -164,7 +164,7 @@ function ChoiceCardExample() {
   const [actor, setActor] = useState('customer');
   return (
     <fieldset style={{ border: 0, margin: 0, padding: 0, ...stack }}>
-      <legend style={{ marginBottom: 16 }}>셀렉 주체</legend>
+      <legend style={{ marginBottom: 16 }}>준비 담당자</legend>
       <ChoiceCard
         name="selection-actor"
         value="customer"
@@ -231,7 +231,7 @@ export const SelectedPackage: Story = {
       <SummaryCard
         label="선택한 옵션"
         value="하이브리드 · 160,000원"
-        description="2시간 · 2벌 · 보정 7장"
+        description="2시간 · 2벌"
         action={<a href="#option-change-example">변경</a>}
       />
       <p id="option-change-example">

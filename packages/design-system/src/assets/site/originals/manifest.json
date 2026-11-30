@@ -4,16 +4,6 @@
   "live": "https://www.manspick.co.kr/",
   "files": [
     {
-      "file": "cross-check-1.jpg",
-      "bytes": 3818436,
-      "sha256": "bcd7aabb0a2c08ed183eab1f4b6db8446ded4542a0ab1388d39f019b42942b30"
-    },
-    {
-      "file": "cross-check-2.jpg",
-      "bytes": 378436,
-      "sha256": "9ad300e935ee6fb2fc8f81bdcd1aa9a7d2f0145479ae1b69983ca2e47cf1d539"
-    },
-    {
       "file": "grooming-guide.jpg",
       "bytes": 68902,
       "sha256": "489f1756432b9cd1fb94f2325a9502c9105e137fe8dc2133600cba45a94d64da"
@@ -137,36 +127,6 @@
       "file": "props-8.jpg",
       "bytes": 204484,
       "sha256": "19d6c70cac52010ad86af4a084d569491a303872a409b8d1f39242a64b88d0a6"
-    },
-    {
-      "file": "retouch-after-1.jpg",
-      "bytes": 155665,
-      "sha256": "5a67c88add8c69eb50c181a073a4ab1373a5f8d3ff87d1a9870d01f13b69e2b1"
-    },
-    {
-      "file": "retouch-after-2.jpg",
-      "bytes": 176117,
-      "sha256": "d7cd4770aae2819b4d2598721195ae4ebe3c6525826f58a75f7601064367b334"
-    },
-    {
-      "file": "retouch-after-3.jpg",
-      "bytes": 174524,
-      "sha256": "30817822eca249dd54c1a2f82e6ef87f43b84102fa8422522ac9ae0cde85cfd7"
-    },
-    {
-      "file": "retouch-before-1.jpg",
-      "bytes": 157698,
-      "sha256": "4bbe432f63e59ca3243a010d1b7f2437811b10c14940444c7ef90cdfdb7a9f43"
-    },
-    {
-      "file": "retouch-before-2.jpg",
-      "bytes": 190491,
-      "sha256": "f04bde8845ce7078141f946a5bfe292a02bd6aa934b44339ef2d513e41b1873c"
-    },
-    {
-      "file": "retouch-before-3.jpg",
-      "bytes": 177617,
-      "sha256": "21760201656957ec85cc0a71b151f206cf38458edab4e34e11362bca09e98c2f"
     },
     {
       "file": "team-hair-1 2.jpg",
@@ -362,6 +322,48 @@
       "file": "스타일링 포트폴리오 9.png",
       "bytes": 79695,
       "sha256": "a737b86316e6ce99ed81836459c3f3ded7dc7c94432323f5007fb49b93f73973"
+    }
+  ],
+  "archivedFiles": [
+    {
+      "file": "cross-check-1.jpg",
+      "bytes": 3818436,
+      "sha256": "bcd7aabb0a2c08ed183eab1f4b6db8446ded4542a0ab1388d39f019b42942b30"
+    },
+    {
+      "file": "cross-check-2.jpg",
+      "bytes": 378436,
+      "sha256": "9ad300e935ee6fb2fc8f81bdcd1aa9a7d2f0145479ae1b69983ca2e47cf1d539"
+    },
+    {
+      "file": "retouch-after-1.jpg",
+      "bytes": 155665,
+      "sha256": "5a67c88add8c69eb50c181a073a4ab1373a5f8d3ff87d1a9870d01f13b69e2b1"
+    },
+    {
+      "file": "retouch-after-2.jpg",
+      "bytes": 176117,
+      "sha256": "d7cd4770aae2819b4d2598721195ae4ebe3c6525826f58a75f7601064367b334"
+    },
+    {
+      "file": "retouch-after-3.jpg",
+      "bytes": 174524,
+      "sha256": "30817822eca249dd54c1a2f82e6ef87f43b84102fa8422522ac9ae0cde85cfd7"
+    },
+    {
+      "file": "retouch-before-1.jpg",
+      "bytes": 157698,
+      "sha256": "4bbe432f63e59ca3243a010d1b7f2437811b10c14940444c7ef90cdfdb7a9f43"
+    },
+    {
+      "file": "retouch-before-2.jpg",
+      "bytes": 190491,
+      "sha256": "f04bde8845ce7078141f946a5bfe292a02bd6aa934b44339ef2d513e41b1873c"
+    },
+    {
+      "file": "retouch-before-3.jpg",
+      "bytes": 177617,
+      "sha256": "21760201656957ec85cc0a71b151f206cf38458edab4e34e11362bca09e98c2f"
     }
   ]
 }

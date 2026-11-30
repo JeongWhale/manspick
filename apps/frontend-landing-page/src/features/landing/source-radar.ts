@@ -100,7 +100,7 @@ function radarConfiguration(
   return {
     type: 'radar',
     data: {
-      labels: ['앵글·구도', '포즈·자세', '표정·시선', '의상·스타일링', '조명·색감', '보정 완성도'],
+      labels: ['앵글·구도', '포즈·자세', '표정·시선', '의상·스타일링', '조명·색감', '공간 활용'],
       datasets: [
         {
           label: '현재 상태',
@@ -195,7 +195,7 @@ export function attachSourceRadar(root: HTMLElement, reduced: boolean): () => vo
       // The same descriptive copy and concern controls stay available offline.
       canvas?.setAttribute(
         'aria-label',
-        '앵글·구도, 포즈·자세, 표정·시선, 의상·스타일링, 조명·색감, 보정 완성도를 비교하는 맨즈픽 촬영 진단',
+        '앵글·구도, 포즈·자세, 표정·시선, 의상·스타일링, 조명·색감, 공간 활용를 비교하는 맨즈픽 촬영 진단',
       );
     }
   };

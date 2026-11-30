@@ -1,6 +1,4 @@
 // 피그마 브랜드 사진을 이름으로 찾아 쓸 수 있게 공개합니다.
-import crossCheck1 from './cross-check-1.webp?url';
-import crossCheck2 from './cross-check-2.webp?url';
 import groomingGuide from './grooming-guide.webp?url';
 import heroAfter1 from './hero-after-1.webp?url';
 import heroAfter2 from './hero-after-2.webp?url';
@@ -26,12 +24,6 @@ import props5 from './props-5.webp?url';
 import props6 from './props-6.webp?url';
 import props7 from './props-7.webp?url';
 import props8 from './props-8.webp?url';
-import retouchAfter1 from './retouch-after-1.webp?url';
-import retouchAfter2 from './retouch-after-2.webp?url';
-import retouchAfter3 from './retouch-after-3.webp?url';
-import retouchBefore1 from './retouch-before-1.webp?url';
-import retouchBefore2 from './retouch-before-2.webp?url';
-import retouchBefore3 from './retouch-before-3.webp?url';
 import styling1 from './styling-1.webp?url';
 import styling10 from './styling-10.webp?url';
 import styling11 from './styling-11.webp?url';
@@ -48,16 +40,6 @@ import teamInfluencer3 from './team-influencer-3.webp?url';
 import teamInfluencer5 from './team-influencer-5.webp?url';
 
 export const brandImages = {
-  'cross-check-1': {
-    src: crossCheck1,
-    width: 540,
-    height: 720,
-  },
-  'cross-check-2': {
-    src: crossCheck2,
-    width: 540,
-    height: 720,
-  },
   'grooming-guide': {
     src: groomingGuide,
     width: 540,
@@ -147,36 +129,6 @@ export const brandImages = {
   'props-6': { src: props6, width: 540, height: 720 },
   'props-7': { src: props7, width: 540, height: 720 },
   'props-8': { src: props8, width: 540, height: 720 },
-  'retouch-after-1': {
-    src: retouchAfter1,
-    width: 540,
-    height: 720,
-  },
-  'retouch-after-2': {
-    src: retouchAfter2,
-    width: 540,
-    height: 720,
-  },
-  'retouch-after-3': {
-    src: retouchAfter3,
-    width: 540,
-    height: 720,
-  },
-  'retouch-before-1': {
-    src: retouchBefore1,
-    width: 540,
-    height: 720,
-  },
-  'retouch-before-2': {
-    src: retouchBefore2,
-    width: 540,
-    height: 720,
-  },
-  'retouch-before-3': {
-    src: retouchBefore3,
-    width: 540,
-    height: 720,
-  },
   'styling-1': { src: styling1, width: 540, height: 720 },
   'styling-10': {
     src: styling10,

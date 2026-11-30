@@ -52,7 +52,7 @@ export function SourceHero() {
             >
               {'\n          '}
               <span className="text-white font-medium">
-                7명의 전문가가 패션·헤어·보정까지
+                촬영 디렉터가 의상부터 포즈까지
                 <br className="sm:hidden" /> 알아서 다 해드립니다.
               </span>
               <br />

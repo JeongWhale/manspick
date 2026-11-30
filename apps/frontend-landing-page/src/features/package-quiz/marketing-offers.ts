@@ -81,7 +81,7 @@ const sourceAddons = [
     'dslr',
     'DSLR 스냅 촬영 추가',
     120000,
-    '전문직/기업 프로필 추천. 소니 카메라를 활용한 스냅 촬영이 포함되며, 프리미엄 보정본 2장이 추가 제공됩니다.',
+    '전문직/기업 프로필 추천. 소니 카메라를 활용한 스냅 촬영이 포함됩니다.',
   ],
 ] as const;
 export const marketingAddons: AddonDTO[] = sourceAddons.map(([id, name, price, description]) => ({
@@ -105,8 +105,6 @@ export const marketingIncludes: Record<string, string[]> = {
     '1시간30분 촬영 · 1벌 · 스팟7',
     '포즈·표정 디렉팅',
     '원본 300장+',
-    '프리미엄 보정 5장',
-    '무제한 수정',
     '무료 재촬영',
   ],
   hybrid: [
@@ -116,8 +114,6 @@ export const marketingIncludes: Record<string, string[]> = {
     '2시간 촬영 · 2벌 · 스팟14',
     '포즈·표정 디렉팅',
     '원본 500장+',
-    '프리미엄 보정 7장',
-    '무제한 수정',
     '무료 재촬영',
   ],
   allday: [
@@ -129,8 +125,6 @@ export const marketingIncludes: Record<string, string[]> = {
     '차량 이동',
     '포즈·표정 디렉팅',
     '원본 700장+',
-    '프리미엄 보정 12장',
-    '무제한 수정',
     '무료 재촬영',
   ],
 };

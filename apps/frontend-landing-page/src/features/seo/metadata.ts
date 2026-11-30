@@ -19,7 +19,7 @@ export const socialImageUrl = new URL(
 ).href;
 export const siteTitle = '맨즈픽 MANSPICK | 남자 프로필사진·소개팅사진·이미지컨설팅';
 export const siteDescription =
-  '남성을 위한 프로필 사진과 이미지 컨설팅. 사전 스타일링부터 의상, 포즈 디렉팅, 촬영과 보정까지 맨즈픽과 함께 나다운 첫인상을 완성하세요.';
+  '남성을 위한 프로필 사진과 이미지 컨설팅. 사전 스타일링부터 의상, 포즈 디렉팅, 촬영까지 맨즈픽과 함께 나다운 첫인상을 완성하세요.';
 
 export function pageMetadata({
   title,
