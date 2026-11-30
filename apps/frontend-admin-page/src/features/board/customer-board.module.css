@@ -207,12 +207,12 @@
 }
 @media (max-width: 760px) {
   .screen {
-    gap: var(--mp-space-16);
+    gap: var(--mp-space-4);
   }
   .toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--mp-space-8);
+    gap: 0;
     padding-bottom: 0;
     border: 0;
   }
@@ -226,6 +226,7 @@
     padding-inline: 0;
     border: 0;
     color: var(--mp-color-text-primary);
+    font-size: var(--mp-type-label-m-size);
   }
   .filterToggle svg {
     color: var(--mp-color-text-secondary);
@@ -248,7 +249,7 @@
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
-    padding-block: var(--mp-space-4);
+    padding-block: var(--mp-space-4) var(--mp-space-12);
   }
   .filterGroup {
     flex-wrap: nowrap;
@@ -272,6 +273,9 @@
   }
   .kanban {
     grid-auto-columns: clamp(224px, 70%, 280px);
+  }
+  .pagination {
+    margin-block-start: var(--mp-space-12);
   }
 }
 .form {
