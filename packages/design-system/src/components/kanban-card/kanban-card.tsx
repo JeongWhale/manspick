@@ -8,6 +8,7 @@ export type KanbanCardProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'tit
   title: string;
   packageLabel?: string;
   status: ReactNode;
+  surveyLabel?: ReactNode;
   dateLabel: ReactNode;
   assignee?: ReactNode;
   nextAction?: string;
@@ -18,6 +19,7 @@ export function KanbanCard({
   title,
   packageLabel,
   status,
+  surveyLabel,
   dateLabel,
   assignee,
   nextAction,
@@ -32,6 +34,12 @@ export function KanbanCard({
       </div>
       <div className={styles.kanbanStatus}>{status}</div>
       <div className={styles.kanbanMeta}>
+        {surveyLabel && (
+          <span>
+            <Icon name="solar/document-text-bold" size={14} />
+            {surveyLabel}
+          </span>
+        )}
         <span>
           <Icon name="calendar" size={14} />
           {dateLabel}

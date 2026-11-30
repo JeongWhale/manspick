@@ -173,9 +173,9 @@
   display: none;
 }
 .card > div:nth-child(3) {
+  display: grid;
   gap: 6px;
   font-size: var(--mp-type-overline-size);
-  flex-wrap: wrap;
 }
 .card > div:nth-child(3) svg {
   width: 11px;

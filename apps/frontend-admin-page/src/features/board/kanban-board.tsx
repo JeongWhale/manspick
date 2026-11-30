@@ -1,4 +1,4 @@
-// 촬영을 여섯 단계로 나누고 고객별 내 정보 제출 여부를 표시합니다.
+// 촬영을 여섯 단계로 나누고 고객별 설문 입력 여부를 표시합니다.
 import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
 import { KanbanCard, StageBadge } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
@@ -64,22 +64,22 @@ export function KanbanBoard({
                   status={
                     <>
                       {stage === null && shoot.statusLabel}
-                      {stage !== null && stage <= 3 && (
-                        <>
-                          내정보 입력{' '}
-                          <span
-                            className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
-                          >
-                            {shoot.profileSubmitted ? '완료' : '미완료'}
-                          </span>
-                        </>
-                      )}
                       {showPendingNotifications && shoot.pendingNotifications > 0 && (
                         <span className={styles.pendingNotice}>
                           미발송 안내 {shoot.pendingNotifications}건
                         </span>
                       )}
                     </>
+                  }
+                  surveyLabel={
+                    stage !== null &&
+                    stage <= 3 && (
+                      <span
+                        className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
+                      >
+                        설문입력 {shoot.profileSubmitted ? '완료' : '미완료'}
+                      </span>
+                    )
                   }
                   dateLabel={
                     <span className={scheduleClass(shoot, today)}>

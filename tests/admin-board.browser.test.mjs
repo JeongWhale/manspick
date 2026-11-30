@@ -185,55 +185,72 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             return range.getClientRects().length;
           });
         assert.equal(packageLines, 1);
-        const submitted = shoots[index].profileSubmitted;
-        const status = card.getByText(submitted ? '완료' : '미완료', { exact: true });
         assert.equal(await card.getAttribute('href'), `/shoots/sample-${index}`);
+        const icons = card.locator('svg[data-icon]');
         if (index >= 3) {
-          assert.doesNotMatch(await card.innerText(), /내정보 입력/);
-          assert.equal(await card.locator(':scope > div:visible').count(), 2);
+          assert.doesNotMatch(await card.innerText(), /설문입력/);
+          assert.equal(await icons.count(), 2);
           continue;
         }
-        assert.ok(await status.isVisible());
-        const colors = await status.evaluate((node, done) => {
-          const ctx = document.createElement('canvas').getContext('2d');
-          const rgb = (color) => {
-            ctx.fillStyle = color;
-            ctx.fillRect(0, 0, 1, 1);
-            return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
-          };
+        const surveyText = `설문입력 ${shoots[index].profileSubmitted ? '완료' : '미완료'}`;
+        const surveyLabel = card.getByText(surveyText, { exact: true });
+        assert.ok(await surveyLabel.isVisible());
+        const [tint, accent] = await surveyLabel.evaluate((node, submitted) => {
           const style = getComputedStyle(node);
-          return {
-            label: node.parentElement.textContent,
-            prefix: rgb(getComputedStyle(node.parentElement).color),
-            neutral: rgb(style.getPropertyValue('--mp-color-text-secondary')),
-            status: rgb(style.color),
-            accent: rgb(
-              style.getPropertyValue(
-                done ? '--mp-color-status-success' : '--mp-color-status-danger',
-              ),
+          const ctx = document.createElement('canvas').getContext('2d');
+          return [
+            style.color,
+            style.getPropertyValue(
+              submitted ? '--mp-color-status-success' : '--mp-color-status-danger',
             ),
-          };
-        }, submitted);
-        assert.equal(colors.label, `내정보 입력 ${submitted ? '완료' : '미완료'}`);
-        assert.deepEqual(colors.prefix, colors.neutral);
-        const [red, green] = colors.status;
-        assert.ok(submitted ? green > red : red > green);
-        assert.ok(Math.abs(red - green) < Math.abs(colors.accent[0] - colors.accent[1]));
+          ].map((value) => {
+            ctx.fillStyle = value;
+            ctx.fillRect(0, 0, 1, 1);
+            const [red, green] = ctx.getImageData(0, 0, 1, 1).data;
+            return green - red;
+          });
+        }, shoots[index].profileSubmitted);
+        assert.ok(shoots[index].profileSubmitted ? tint > 0 : tint < 0);
+        assert.ok(Math.abs(tint) < Math.abs(accent));
+        const rows = await icons.evaluateAll((nodes) =>
+          nodes.map((icon) => {
+            const row = icon.parentElement;
+            const style = getComputedStyle(row);
+            const svg = getComputedStyle(icon);
+            return {
+              name: icon.dataset.icon,
+              text: row.textContent.trim(),
+              layout: [style.fontSize, style.lineHeight, style.columnGap, style.alignItems],
+              icon: [svg.width, svg.height, svg.color, icon.getAttribute('aria-hidden')],
+            };
+          }),
+        );
+        assert.equal(rows.length, 3);
+        const [survey, date, director] = rows;
+        assert.equal(survey.text, surveyText);
+        assert.deepEqual(
+          rows.map((row) => row.name),
+          ['solar/document-text-bold', 'calendar', 'people'],
+        );
+        for (const other of [date, director]) {
+          assert.deepEqual(survey.layout, other.layout);
+          assert.deepEqual(survey.icon, other.icon);
+        }
       }
       const textColor = (label) =>
         board
           .getByText(label, { exact: true })
           .first()
           .evaluate((node) => getComputedStyle(node).color);
-      const incomplete = await textColor('미완료');
+      const incomplete = await textColor('설문입력 미완료');
       assert.equal(await textColor('일정 선택 전'), incomplete);
-      const complete = await textColor('완료');
+      const complete = await textColor('설문입력 완료');
       assert.equal(await textColor('1/15 (목) 00:00'), complete);
       assert.equal(await textColor('1/16 (금) 13:00'), complete);
       const neutral = await board
-        .getByText('완료', { exact: true })
+        .locator('svg[data-icon="calendar"]')
         .first()
-        .evaluate((node) => getComputedStyle(node.parentElement).color);
+        .evaluate((node) => getComputedStyle(node).color);
       for (const shoot of shoots) {
         const card = board.locator(`a[href="/shoots/${shoot.id}"]`);
         const director = card.getByText(shoot.directorName ?? '디렉터 미정', { exact: true });
@@ -244,7 +261,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       assert.equal(await textColor('1/16 (금) 14:00'), neutral);
       assert.equal(await textColor('1/15 (목) 01:30'), neutral);
       assert.equal(await textColor('1/14 (수) 23:59'), neutral);
-      assert.doesNotMatch(await board.innerText(), /이전 상태 문구|다음:/);
+      assert.doesNotMatch(await board.innerText(), /내정보 입력|이전 상태 문구|다음:/);
       const dotTokens = [
         '--mp-color-text-secondary',
         '--mp-color-text-accent',
