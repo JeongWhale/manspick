@@ -288,6 +288,13 @@
   display: block;
   color: var(--mp-color-status-warning);
 }
+.confirmedSchedule {
+  color: color-mix(
+    in srgb,
+    var(--mp-color-status-warning-label) 55%,
+    var(--mp-color-text-secondary)
+  );
+}
 .director[data-state='assigned'],
 .complete {
   color: color-mix(in srgb, var(--mp-color-status-success) 70%, var(--mp-color-text-secondary));

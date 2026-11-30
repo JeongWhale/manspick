@@ -47,7 +47,11 @@ async function surfaceColors(locator) {
       ctx.fillRect(0, 0, 1, 1);
       return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
     };
-    return { border: rgb(style.borderTopColor), fill: rgb(style.backgroundColor) };
+    return {
+      border: rgb(style.borderTopColor),
+      fill: rgb(style.backgroundColor),
+      text: rgb(style.color),
+    };
   });
 }
 
@@ -196,9 +200,9 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     const page = await openStaffPage(browser);
     await page.clock.setFixedTime(new Date('2026-01-14T15:30:00Z'));
     const startTimes = [
-      '2026-01-14T15:00:00Z',
       null,
       '2026-01-16T04:00:00Z',
+      '2026-01-14T15:00:00Z',
       '2026-01-16T05:00:00Z',
       '2026-01-14T16:30:00Z',
       '2026-01-14T14:59:00Z',
@@ -287,7 +291,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         const fontSize = (node) => parseFloat(getComputedStyle(node).fontSize);
         assert.ok((await menu.getByRole('link', { name: '고객 보드' }).evaluate(fontSize)) >= 15);
         assert.ok((await card.getByText(shoots[0].customerName).evaluate(fontSize)) >= 16);
-        for (const label of ['1/15 (목) 00:00', '설문 완료']) {
+        for (const label of ['일정 선택 전', '설문 완료']) {
           assert.ok((await card.getByText(label, { exact: true }).evaluate(fontSize)) >= 14, label);
         }
         const action = card.getByRole('button', { name: '일정 선택', exact: true });
@@ -434,8 +438,10 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       const incomplete = await textColor('설문 미완료');
       assert.equal(await textColor('일정 선택 전'), incomplete);
       const complete = await textColor('설문 완료');
-      assert.equal(await textColor('1/15 (목) 00:00'), complete);
-      assert.equal(await textColor('1/16 (금) 13:00'), complete);
+      const confirmed = board.getByText('1/16 (금) 13:00', { exact: true });
+      const [red, green, blue] = (await surfaceColors(confirmed)).text;
+      assert.ok(red > green && green > blue && red - blue < 120, '확정 일정은 차분한 노란색');
+      assert.equal(await textColor('1/15 (목) 00:00'), await textColor('1/16 (금) 13:00'));
       const neutral = await board
         .locator('svg[data-icon="calendar"]')
         .first()

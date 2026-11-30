@@ -20,6 +20,7 @@ const boardStages = [
 function scheduleClass({ boardStage, startsAt }: ShootBoardRowDTO, today: string) {
   if (boardStage !== null && boardStage >= 4) return undefined;
   if (!startsAt) return styles.incomplete;
+  if (boardStage === 2 || boardStage === 3) return styles.confirmedSchedule;
   return koreaDate(new Date(startsAt)) >= today ? styles.complete : undefined;
 }
 
