@@ -1,2 +1,2 @@
-// 운영 화면의 고객 보드를 공개합니다.
+// 운영 화면의 진행 보드를 공개합니다.
 export { CustomerBoard } from './customer-board';

@@ -91,7 +91,7 @@ export function KanbanBoard({
                           {stage === null && shoot.statusLabel}
                           {showPendingNotifications && shoot.pendingNotifications > 0 && (
                             <span className={styles.pendingNotice}>
-                              미발송 안내 {shoot.pendingNotifications}건
+                              고객 안내 발송 미확인 {shoot.pendingNotifications}건
                             </span>
                           )}
                         </>

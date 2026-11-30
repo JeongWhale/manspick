@@ -31,7 +31,7 @@ export const developmentNotice = '개발도중 임시 화면입니다.';
 
 type MenuItem = { id: View; label: string; icon: string; inDevelopment?: boolean };
 
-const board: MenuItem = { id: 'board', label: '고객 보드', icon: 'board' };
+const board: MenuItem = { id: 'board', label: '진행 보드', icon: 'board' };
 const personalSchedule: MenuItem = {
   id: 'my-schedule',
   label: '내 스케줄',

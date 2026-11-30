@@ -12,7 +12,7 @@ const meta = {
       url: 'https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/Manspick-OS?node-id=1-3',
     },
   },
-  args: { href: '#board', children: '고객 보드', icon: <Icon name="board" size={18} /> },
+  args: { href: '#board', children: '진행 보드', icon: <Icon name="board" size={18} /> },
   decorators: [
     (Story) => (
       <nav aria-label="운영 메뉴" style={{ width: 208 }}>

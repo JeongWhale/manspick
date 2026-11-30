@@ -87,7 +87,7 @@ export function ShootDetailScreen({
             </div>
           </header>
           <Link href="/?view=board" className={styles.back}>
-            고객 보드로 돌아가기
+            진행 보드로 돌아가기
           </Link>
           {tab === 'overview' ? (
             <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />

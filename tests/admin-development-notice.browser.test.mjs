@@ -63,7 +63,7 @@ test(
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(new URL('/?view=board', appUrl).href);
-      await main.getByRole('heading', { name: '고객 보드', exact: true }).waitFor();
+      await main.getByRole('heading', { name: '진행 보드', exact: true }).waitFor();
       assert.equal(await notice.count(), 0);
       assert.deepEqual(
         await marked.evaluateAll((links) => links.map((link) => link.getAttribute('href')).sort()),

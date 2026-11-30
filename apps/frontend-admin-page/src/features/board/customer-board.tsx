@@ -1,4 +1,4 @@
-// 고객 보드의 촬영을 검색·필터링하고 단계별 카드로 표시합니다.
+// 진행 보드의 촬영을 검색·필터링하고 단계별 카드로 표시합니다.
 import { useEffect, useId, useState } from 'react';
 import { datePlusDays, koreaDate } from '@manspick/domain';
 import type { ShootBoardDTO } from '@manspick/contracts';
@@ -100,7 +100,7 @@ export function CustomerBoard({
   return (
     <div className={styles.screen}>
       <PageHeading
-        title={requestsOnly ? '고객 요청함' : '고객 보드'}
+        title={requestsOnly ? '고객 요청함' : '진행 보드'}
         actions={
           <>
             {refreshFixture && (
@@ -224,7 +224,7 @@ export function CustomerBoard({
                 aria-pressed={filters.pending}
                 onClick={() => set('pending', !filters.pending)}
               >
-                미발송 안내만
+                고객 안내 발송 확인 필요
               </button>
               <button
                 type="button"
@@ -256,6 +256,11 @@ export function CustomerBoard({
           </div>
         </div>
       </div>
+      {filters.pending && (
+        <Notice>
+          예약 접수, 입금 확인 등 고객 안내의 발송 완료 기록이 없는 촬영을 표시합니다.
+        </Notice>
+      )}
       {current?.error ? (
         <Notice tone="error">
           {current.error}

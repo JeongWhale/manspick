@@ -1,4 +1,4 @@
-// 고객 보드의 단계, 디렉터 배정 상태와 미발송 안내 필터를 검증합니다.
+// 진행 보드의 단계, 디렉터 배정 상태와 고객 안내 발송 확인 필터를 검증합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -194,7 +194,7 @@ test(
   },
 );
 
-test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', { skip: !appUrl }, async () => {
+test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', { skip: !appUrl }, async () => {
   const browser = await launchBrowser();
   try {
     const page = await openStaffPage(browser);
@@ -278,7 +278,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         main.getByRole('button', { name: '오늘 촬영', exact: true }),
         week,
         ...['디렉터', '패키지', '부가서비스'].map((name) => main.getByRole('combobox', { name })),
-        main.getByRole('button', { name: '미발송 안내만' }),
+        main.getByRole('button', { name: '고객 안내 발송 확인 필요' }),
         main.getByRole('button', { name: /요청 있음/ }),
       ];
       if (width === 390) {
@@ -289,7 +289,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         assert.ok(titleGap >= 0 && titleGap <= 20, `메뉴와 보드 제목 사이 간격: ${titleGap}px`);
         const card = board.getByRole('article', { name: shoots[0].customerName, exact: true });
         const fontSize = (node) => parseFloat(getComputedStyle(node).fontSize);
-        assert.ok((await menu.getByRole('link', { name: '고객 보드' }).evaluate(fontSize)) >= 15);
+        assert.ok((await menu.getByRole('link', { name: '진행 보드' }).evaluate(fontSize)) >= 15);
         assert.ok((await card.getByText(shoots[0].customerName).evaluate(fontSize)) >= 16);
         for (const label of ['일정 선택 전', '설문 완료']) {
           assert.ok((await card.getByText(label, { exact: true }).evaluate(fontSize)) >= 14, label);
@@ -337,7 +337,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         for (const chip of chips) assert.ok(await chip.isVisible());
         assert.equal(await week.getAttribute('aria-pressed'), 'false');
       }
-      const heading = main.getByRole('heading', { level: 1, name: '고객 보드' });
+      const heading = main.getByRole('heading', { level: 1, name: '진행 보드' });
       assert.ok(await heading.isVisible());
       assert.equal(
         await main
@@ -563,7 +563,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
 });
 
 test(
-  '미발송 안내 필터는 검색 조건을 유지하고 촬영별 대기 건수를 표시한다',
+  '고객 안내 발송 확인 필터는 검색 조건을 유지하고 촬영별 대기 건수를 표시한다',
   { skip: !appUrl },
   async (t) => {
     const browser = await launchBrowser();
@@ -611,7 +611,7 @@ test(
     await page.goto(new URL('/?view=board', appUrl).href);
     const board = page.getByRole('region', { name: '6단계 촬영 보드' });
     const search = page.getByRole('searchbox');
-    const toggle = page.getByRole('button', { name: '미발송 안내만', exact: true });
+    const toggle = page.getByRole('button', { name: '고객 안내 발송 확인 필요', exact: true });
     await board.waitFor();
     assert.equal(await board.getByRole('link').count(), 1);
 
@@ -619,23 +619,25 @@ test(
     await toggle.click();
     await board
       .getByRole('link', { name: /김test/ })
-      .getByText('미발송 안내 2건')
+      .getByText('고객 안내 발송 미확인 2건')
       .waitFor();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    assert.ok(await page.getByText(/예약 접수, 입금 확인 등 고객 안내/).isVisible());
     assert.equal(await search.inputValue(), '김test');
     assert.equal(await board.getByRole('link').count(), 1);
     await toggle.click();
-    await board.getByText('미발송 안내 2건').waitFor({ state: 'detached' });
+    await board.getByText('고객 안내 발송 미확인 2건').waitFor({ state: 'detached' });
+    assert.equal(await page.getByText(/예약 접수, 입금 확인 등 고객 안내/).count(), 0);
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     await search.fill('');
     await toggle.click();
     await board
       .getByRole('link', { name: /이test/ })
-      .getByText('미발송 안내 1건')
+      .getByText('고객 안내 발송 미확인 1건')
       .waitFor();
     await board
       .getByRole('link', { name: /박test/ })
-      .getByText('미발송 안내 1건')
+      .getByText('고객 안내 발송 미확인 1건')
       .waitFor();
     assert.equal(await board.getByRole('link').count(), 3);
     assert.ok(await page.getByText('검색 결과 3건 · 페이지당 20건 · 1/1 페이지').isVisible());
