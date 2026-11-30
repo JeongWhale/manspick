@@ -96,7 +96,6 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-3 / 2-4"
         title="디렉터 배정 · 스케줄"
         description="고객이 일정을 고르는 순간 자동 배정 · 즉시 확정 → 필요할 때만 수동 변경 (사유 필수)"
         actions={

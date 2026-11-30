@@ -50,7 +50,6 @@ function CatalogPackages() {
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-5"
         title="패키지 · 옵션 관리"
         description="고객 옵션 선택 화면과 배정 기준에 사용하는 실제 상품 정보"
       />
@@ -87,7 +86,6 @@ function ManagedPackages() {
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-5"
         title="패키지 · 옵션 관리"
         description="고객 옵션 선택 화면(고객 1단계)과 디렉터 자동 배정의 기준 데이터 · 패키지 v1 (AI · DSLR · 강의 판매 종료)"
         actions={

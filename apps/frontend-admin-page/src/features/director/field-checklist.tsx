@@ -53,15 +53,14 @@ export function FieldChecklist({
     <div className={styles.mobile}>
       <MobileHeader
         title="촬영 당일"
-        subtitle="DIRECTOR · 3-3"
         back={shootHref(shoot.id, 'manage')}
         actions={<StageBadge stage={5} label="촬영" />}
       />
       <Panel className={styles.summary}>
         <div className={styles.cardTop}>
-          <h1>
+          <h2>
             {shoot.customerName} · {dateTime(shoot.startsAt)}
-          </h1>
+          </h2>
           <span className={styles.status}>{finished ? '완료' : '진행 중'}</span>
         </div>
         <p>

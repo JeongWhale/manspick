@@ -116,6 +116,10 @@ test('legacy saved filters retain existing values and default the new addon cond
   assert.equal(legacy.pending, true);
   assert.equal(legacy.addonId, '');
   assert.equal(legacy.packageId, 'all');
+  assert.deepEqual(restoreBoardFilters(JSON.stringify({ scope: 'deposit', search: '김' })), {
+    ...defaultBoardFilters,
+    search: '김',
+  });
   assert.equal(
     restoreBoardFilters(JSON.stringify({ director: '데모 디렉터' })).director,
     '디렉터1',

@@ -23,7 +23,12 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     const page = await browser.newPage();
     await page.route('**/api/session', (route) =>
       route.fulfill({
-        json: { data: { actor: { kind: 'staff', role: 'staff', id: 'operator', name: '직원' } } },
+        json: {
+          data: {
+            staffWorkspace: 'demo',
+            actor: { kind: 'staff', role: 'staff', id: 'operator', name: '직원' },
+          },
+        },
       }),
     );
     const shoots = labels.map((_, index) => ({
@@ -59,6 +64,12 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     await board.waitFor();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      const main = page.getByRole('main');
+      const heading = main.getByRole('heading', { level: 1, name: '고객 보드' });
+      assert.ok(await heading.isVisible());
+      assert.equal(await main.locator('header').first().locator('h1:first-child').count(), 1);
+      assert.equal(await main.getByText(/공개 체험 공간입니다|ADMIN · 2-1/).count(), 0);
+      assert.equal(await main.locator('[aria-label="운영 현황"]').count(), 0);
       for (const [index, label] of labels.entries()) {
         const column = board.getByRole('region', {
           name: `${label} 검색 결과 ${index === 0 ? 2 : 1}건`,
@@ -121,6 +132,27 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     await page.getByRole('region', { name: '촬영 목록' }).waitFor();
     await page.getByRole('button', { name: '보드로 보기' }).click();
     await board.waitFor();
+    const search = page.getByRole('searchbox');
+    const allDates = page.getByRole('button', { name: '전체', exact: true });
+    await search.fill('고객');
+    for (const [label, scope] of [
+      ['오늘 촬영', 'today'],
+      ['이번 주', 'week'],
+    ]) {
+      const chip = page.getByRole('button', { name: label, exact: true });
+      for (const expected of [scope, 'all']) {
+        const request = page.waitForRequest((req) => {
+          const url = new URL(req.url());
+          return url.pathname === '/api/shoots/board' && url.searchParams.get('scope') === expected;
+        });
+        await chip.click();
+        const query = new URL((await request).url()).searchParams;
+        assert.equal(query.get('search'), '고객');
+        assert.equal(query.get('page'), '1');
+        assert.equal(await chip.getAttribute('aria-pressed'), String(expected === scope));
+        assert.equal(await allDates.getAttribute('aria-pressed'), String(expected === 'all'));
+      }
+    }
   } finally {
     await browser.close();
   }

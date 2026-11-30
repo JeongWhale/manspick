@@ -34,14 +34,10 @@ export function CustomerManage({
   const answers = shoot.survey?.answers ?? {};
   return (
     <div className={styles.mobile}>
-      <MobileHeader
-        title={shoot.customerName}
-        subtitle="DIRECTOR · 3-2 · 고객 관리"
-        back="/?view=my-customers"
-      />
+      <MobileHeader title={shoot.customerName} subtitle="고객 관리" back="/?view=my-customers" />
       <Panel className={styles.summary}>
         <div className={styles.cardTop}>
-          <h1>{dateTime(shoot.startsAt)}</h1>
+          <h2>{dateTime(shoot.startsAt)}</h2>
           <StageBadge
             stage={Math.max(1, Math.min(5, shoot.stage)) as 1 | 2 | 3 | 4 | 5 | 6 | 7}
             label={shoot.stage > 5 ? '촬영 완료' : STAGE_LABELS[Math.max(0, shoot.stage - 1)]!}

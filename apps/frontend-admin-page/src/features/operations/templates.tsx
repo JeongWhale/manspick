@@ -199,7 +199,6 @@ export function Templates({ role }: { role: StaffRole }) {
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-6 · SHARED 6-1"
         title="안내 템플릿"
         description="카카오채널 복붙용 안내문 · 자동 발송 없음 · 고객 상세/디렉터 화면에 조건별로 노출"
         actions={

@@ -30,7 +30,15 @@ function serverScreen() {
   return null;
 }
 
-export function ShootDetailScreen({ shootId, role }: { shootId: string; role: StaffRole }) {
+export function ShootDetailScreen({
+  shootId,
+  role,
+  heading: Heading = 'h1',
+}: {
+  shootId: string;
+  role: StaffRole;
+  heading?: 'h1' | 'h2';
+}) {
   const { shoot, busy, loading, error, success, perform, reload, refresh } =
     useShootDetail(shootId);
   const [tab, setTab] = useState('overview');
@@ -60,13 +68,10 @@ export function ShootDetailScreen({ shootId, role }: { shootId: string; role: St
         )
       ) : (
         <>
-          <Link href="/?view=board" className={styles.back}>
-            고객 보드 / {shoot.customerName}
-          </Link>
           <header className={styles.detailHeading}>
             <div className={styles.stackSmall}>
               <div className={styles.row}>
-                <h1>{shoot.customerName}</h1>
+                <Heading>{shoot.customerName}</Heading>
                 {shoot.stage > 0 ? (
                   <StageBadge
                     stage={shoot.stage as 1 | 2 | 3 | 4 | 5 | 6 | 7}
@@ -96,6 +101,9 @@ export function ShootDetailScreen({ shootId, role }: { shootId: string; role: St
               </Button>
             </div>
           </header>
+          <Link href="/?view=board" className={styles.back}>
+            고객 보드로 돌아가기
+          </Link>
           {tab === 'overview' ? (
             <ShootOverview
               shoot={shoot}

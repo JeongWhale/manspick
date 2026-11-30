@@ -33,10 +33,7 @@ export function MyCustomers({
   const todo = list.groupCounts?.preparation ?? 0;
   return (
     <div className={styles.mobile}>
-      <MobileHeader
-        title={`${todayOnly ? '오늘 촬영' : '내 고객'} · ${name}`}
-        subtitle="DIRECTOR · 3-1"
-      />
+      <MobileHeader title={`${todayOnly ? '오늘 촬영' : '내 고객'} · ${name}`} />
       <ShootListControls list={list} />
       <div className={styles.filters}>
         {groups.map((g) => (

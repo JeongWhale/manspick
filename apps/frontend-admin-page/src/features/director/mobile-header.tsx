@@ -11,7 +11,7 @@ export function MobileHeader({
   actions,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   back?: string;
   actions?: ReactNode;
 }) {
@@ -29,8 +29,8 @@ export function MobileHeader({
         <>
           {back && <AppBarBrand />}
           <div className={styles.headerTitle}>
-            <strong>{title}</strong>
-            <span>{subtitle}</span>
+            <h1>{title}</h1>
+            {subtitle && <span>{subtitle}</span>}
           </div>
         </>
       }

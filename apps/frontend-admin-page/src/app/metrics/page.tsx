@@ -70,8 +70,8 @@ export default function MetricsPage() {
   }, []);
   return (
     <main id="main" className={styles.metrics}>
-      <Link href="/">운영 홈</Link>
       <h1>운영 지표</h1>
+      <Link href="/">운영 홈</Link>
       {error ? (
         <p role="alert">{error} 운영 홈에서 관리자 계정으로 로그인해주세요.</p>
       ) : !data ? (

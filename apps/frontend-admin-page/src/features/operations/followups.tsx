@@ -47,7 +47,6 @@ export function Followups({ role }: { role: StaffRole }) {
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-7"
         title="후속 이벤트"
         description="캠페인별 혜택 금액과 운영 여부를 관리합니다."
         actions={

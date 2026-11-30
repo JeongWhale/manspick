@@ -23,7 +23,6 @@ export function Settings({ actorId }: { actorId: string }) {
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-8"
         title="운영 설정"
         description="동네별 만남 장소 · 제휴 헤어샵, 입금 계좌, 운영 시간 값. 바꾸면 고객 화면 · 알림에 바로 반영돼요."
         actions={

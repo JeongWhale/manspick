@@ -9,7 +9,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
-  min-height: 80px;
 }
 .title {
   gap: 6px;
@@ -18,21 +17,10 @@
   font-size: var(--mp-type-h1-size);
   line-height: 32px;
 }
-.title > p:first-child {
-  font-size: var(--mp-type-overline-size);
-  letter-spacing: 0.08em;
-  line-height: 16px;
-}
-.title > p:last-child {
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-label-s-size);
-  line-height: 22px;
-}
 .actions {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding-top: 18px;
   flex-shrink: 0;
 }
 .heading .actions > button[data-size],
@@ -52,9 +40,6 @@
 @media (max-width: 1000px) {
   .heading {
     flex-wrap: wrap;
-  }
-  .actions {
-    padding-top: 0;
   }
 }
 @media (max-width: 600px) {

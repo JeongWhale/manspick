@@ -27,6 +27,7 @@ export function restoreBoardFilters(saved: string | null): BoardFilters {
       return { ...defaultBoardFilters };
     const values = parsed as Partial<BoardFilters>;
     if (values.director === '데모 디렉터') values.director = '디렉터1';
+    if (values.scope === 'deposit') values.scope = 'all';
     return Object.fromEntries(
       Object.entries(defaultBoardFilters).map(([name, fallback]) => [
         name,

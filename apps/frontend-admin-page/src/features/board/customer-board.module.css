@@ -1,65 +1,11 @@
-/* 운영 지표와 필터, 여섯 단계의 고객 카드를 배치합니다. */
+/* 촬영 필터와 여섯 단계의 고객 카드를 배치합니다. */
 .screen {
   display: grid;
   gap: 24px;
   min-width: 0;
 }
-.screen > header {
-  min-height: 78px;
-}
 .screen > header > div:last-child > button {
   min-width: 168px;
-}
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.metric {
-  display: grid;
-  gap: 6px;
-  min-height: 117px;
-  padding: 18px;
-  border: 1px solid var(--mp-color-border-subtle);
-  border-radius: 16px;
-  background: var(--mp-color-bg-surface);
-  text-align: left;
-  color: var(--mp-color-text-primary);
-}
-.metric > span {
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.metric i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--mp-color-text-accent);
-}
-.metric[data-tone='amber'] i {
-  background: var(--mp-color-status-warning);
-}
-.metric[data-tone='purple'] i {
-  background: var(--mp-color-status-info-purple);
-}
-.metric[data-tone='red'] i {
-  background: var(--mp-color-status-danger);
-}
-.metric strong {
-  font-size: calc(var(--mp-type-h1-size) + 2px);
-  line-height: 30px;
-  font-weight: var(--mp-type-h1-weight);
-}
-.metric > .metricHint {
-  font-size: var(--mp-type-overline-size);
-  color: var(--mp-color-text-tertiary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
 }
 .toolbar {
   display: flex;
@@ -257,12 +203,6 @@
   color: var(--mp-color-text-tertiary);
 }
 @media (max-width: 760px) {
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .metric {
-    padding: 14px;
-  }
   .toolbar > div:first-child {
     width: 100%;
   }

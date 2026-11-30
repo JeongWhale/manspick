@@ -1,4 +1,4 @@
-// 고객 보드의 실제 운영 집계와 저장 가능한 검색 조건을 원본 순서로 보여줍니다.
+// 고객 보드의 촬영 목록과 저장 가능한 검색 조건을 표시합니다.
 import { useEffect, useState } from 'react';
 import type { ShootBoardDTO } from '@manspick/contracts';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
@@ -81,32 +81,6 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
     setPage(1);
     setFilters((current) => ({ ...current, [field]: value }));
   };
-  const metrics = [
-    {
-      label: '오늘 촬영',
-      count: counts?.today,
-      hint: '오늘 예정된 촬영',
-      tone: 'cyan',
-      onClick: () => set('scope', 'today'),
-    },
-    {
-      label: '미발송 템플릿',
-      count: counts?.pendingTemplates,
-      hint: '발송 완료 체크 필요',
-      tone: 'amber',
-      onClick: () => set('pending', !filters.pending),
-    },
-    {
-      label: '입금 확인 요청',
-      count: counts?.depositRequests,
-      hint: '입금 확인 요청을 확인해주세요',
-      tone: 'purple',
-      onClick: () => {
-        set('scope', 'deposit');
-        if (view === 'board') onViewChange('list');
-      },
-    },
-  ];
 
   function saveFilters() {
     try {
@@ -120,13 +94,8 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
   return (
     <div className={styles.screen}>
       <PageHeading
-        eyebrow="ADMIN · 2-1"
         title={view === 'requests' ? '고객 요청함' : view === 'list' ? '고객 목록' : '고객 보드'}
-        description={
-          counts
-            ? `전체 촬영 ${counts.total}건 · 오늘 촬영 ${counts.today}건 · 미발송 템플릿 ${counts.pendingTemplates}건`
-            : '촬영과 고객 요청을 확인합니다.'
-        }
+        description={counts ? `전체 촬영 ${counts.total}건` : '전체 촬영'}
         actions={
           <>
             <Button variant="secondary" onClick={saveFilters}>
@@ -142,24 +111,6 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
         }
       />
       {feedback && <Notice>{feedback}</Notice>}
-      <div className={styles.metrics} aria-label="운영 현황">
-        {metrics.map((metric) => (
-          <button
-            type="button"
-            key={metric.label}
-            className={styles.metric}
-            data-tone={metric.tone}
-            onClick={metric.onClick}
-          >
-            <span>
-              <i />
-              {metric.label}
-            </span>
-            <strong>{metric.count ?? '–'}</strong>
-            <span className={styles.metricHint}>{metric.hint}</span>
-          </button>
-        ))}
-      </div>
       <div className={styles.toolbar}>
         <TextField
           className={styles.search}
@@ -180,8 +131,9 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
             type="button"
             className={styles.pill}
             data-active={filters.scope === value}
+            aria-pressed={filters.scope === value}
             key={value}
-            onClick={() => set('scope', value)}
+            onClick={() => set('scope', filters.scope === value ? 'all' : value)}
           >
             {label}
           </button>

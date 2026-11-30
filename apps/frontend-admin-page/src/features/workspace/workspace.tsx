@@ -91,7 +91,6 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
           ) : view === 'notifications' ? (
             <>
               <PageHeading
-                eyebrow="ADMIN · MESSAGES"
                 title="발송 대기"
                 description="서버에 기록된 안내와 수동 발송 상태를 확인합니다."
               />
@@ -100,6 +99,7 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
             </>
           ) : view === 'detail' ? (
             <>
+              <PageHeading title="고객 상세" />
               <ShootListControls list={list} />
               <label className={styles.customerSelect}>
                 고객 선택
@@ -115,7 +115,7 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
                 </select>
               </label>
               {current ? (
-                <ShootDetailScreen key={current.id} shootId={current.id} role={role} />
+                <ShootDetailScreen key={current.id} shootId={current.id} role={role} heading="h2" />
               ) : shoots ? (
                 <Notice>해당하는 고객이 없습니다.</Notice>
               ) : (
@@ -126,7 +126,7 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
             <>
               <MobileHeader title="내 정보" subtitle="디렉터" />
               <Panel>
-                <h1>{session.actor.name}</h1>
+                <h2>{session.actor.name}</h2>
                 <p>본인에게 배정된 예약의 알림을 받습니다.</p>
                 <StaffInbox />
                 <Button variant="secondary" loading={busy} onClick={workspace.logout}>

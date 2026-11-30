@@ -27,7 +27,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.headerTitle strong {
+.headerTitle h1 {
   display: block;
   font-size: var(--mp-type-body-m-size);
   font-weight: var(--mp-type-label-s-weight);
@@ -102,7 +102,7 @@
   color: var(--mp-color-text-accent);
   font-size: var(--mp-type-caption-size);
 }
-.cardTop h1 {
+.cardTop h2 {
   font-size: var(--mp-type-h2-size);
   line-height: 28px;
 }
