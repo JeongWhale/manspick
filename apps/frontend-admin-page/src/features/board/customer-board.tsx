@@ -195,7 +195,7 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
           ● 요청 있음 {counts?.requests ?? '–'}
         </button>
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           leadingIcon={
             <Icon name={view === 'list' ? 'board' : 'solar/hamburger-menu-linear'} size={16} />

@@ -4,6 +4,11 @@
   gap: 24px;
   min-width: 0;
 }
+.screen > header > :first-child {
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: var(--mp-space-12);
+}
 .screen > header > div:last-child > button {
   min-width: 168px;
 }

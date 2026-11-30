@@ -67,6 +67,12 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       const main = page.getByRole('main');
       const heading = main.getByRole('heading', { level: 1, name: '고객 보드' });
       assert.ok(await heading.isVisible());
+      const titleBox = await heading.boundingBox();
+      const countBox = await main.getByText('전체 촬영 7건', { exact: true }).boundingBox();
+      assert.ok(countBox.x > titleBox.x + titleBox.width);
+      assert.ok(
+        countBox.y < titleBox.y + titleBox.height && countBox.y + countBox.height > titleBox.y,
+      );
       assert.equal(await main.locator('header').first().locator('h1:first-child').count(), 1);
       assert.equal(await main.getByText(/공개 체험 공간입니다|ADMIN · 2-1/).count(), 0);
       assert.equal(await main.locator('[aria-label="운영 현황"]').count(), 0);
@@ -127,10 +133,13 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       assert.equal(new Set(badgeColors).size, 6);
     }
     const listToggle = page.getByRole('button', { name: '리스트로 보기' });
+    assert.equal(await listToggle.getAttribute('data-variant'), 'secondary');
     assert.ok(await listToggle.locator('svg').isVisible());
     await listToggle.click();
     await page.getByRole('region', { name: '촬영 목록' }).waitFor();
-    await page.getByRole('button', { name: '보드로 보기' }).click();
+    const boardToggle = page.getByRole('button', { name: '보드로 보기' });
+    assert.equal(await boardToggle.getAttribute('data-variant'), 'secondary');
+    await boardToggle.click();
     await board.waitFor();
     const search = page.getByRole('searchbox');
     const allDates = page.getByRole('button', { name: '전체', exact: true });
