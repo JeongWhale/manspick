@@ -122,8 +122,12 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--mp-space-8);
-  min-height: 72px;
-  padding: var(--mp-space-16) var(--mp-space-12) var(--mp-space-12);
+  min-height: 56px;
+  margin: var(--mp-space-12) var(--mp-space-12) var(--mp-space-8);
+  padding: var(--mp-space-8);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-12);
+  background: var(--mp-color-bg-glass);
 }
 .stageHeading {
   display: grid;
@@ -181,13 +185,8 @@
   text-align: start;
   word-break: keep-all;
 }
-.cardActions button[data-variant='secondary'] {
-  background: var(--mp-color-bg-glass);
-  border-color: var(--mp-color-border-strong);
-}
-.cardActions button[data-variant='ghost'] {
-  border-color: var(--mp-color-border-subtle);
-  color: var(--mp-color-text-secondary);
+.cardActions button svg {
+  flex: none;
 }
 .cardActions button[data-variant]:hover:not(:disabled) {
   color: var(--mp-color-text-primary);

@@ -7,6 +7,12 @@ import { Dialog } from '@manspick/design-system/patterns';
 import { advanceBoardStage } from './advance-board-stage';
 import styles from './customer-board.module.css';
 
+const cardButton = {
+  variant: 'secondary',
+  size: 'sm',
+  trailingIcon: <Icon name="solar/arrow-right-linear" size={14} />,
+} as const;
+
 export function BoardCustomerCard({
   shoot,
   onRefresh,
@@ -49,23 +55,17 @@ export function BoardCustomerCard({
       {(needsSchedule || needsReminder || (milestone && onRefresh)) && (
         <div className={styles.cardActions}>
           {needsSchedule && (
-            <Button variant="secondary" size="sm" onClick={() => setNoticeOpen(true)}>
+            <Button {...cardButton} onClick={() => setNoticeOpen(true)}>
               일정 선택
             </Button>
           )}
           {needsReminder && (
-            <Button variant="ghost" size="sm" onClick={() => setNoticeOpen(true)}>
-              내정보 입력 알림
+            <Button {...cardButton} onClick={() => setNoticeOpen(true)}>
+              설문 요청 알림
             </Button>
           )}
           {milestone && onRefresh && (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={saving}
-              trailingIcon={<Icon name="solar/arrow-right-linear" size={14} />}
-              onClick={advance}
-            >
+            <Button {...cardButton} loading={saving} onClick={advance}>
               {stage === 4 ? '보정 전달 완료' : '후기 및 설문 완료'}
             </Button>
           )}
@@ -74,7 +74,7 @@ export function BoardCustomerCard({
               <p role="alert" className={styles.actionError}>
                 {error}
               </p>
-              <Button variant="ghost" size="sm" onClick={onRefresh}>
+              <Button {...cardButton} onClick={onRefresh}>
                 보드 새로고침
               </Button>
             </>

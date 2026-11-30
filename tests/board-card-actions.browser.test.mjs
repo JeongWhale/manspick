@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const appUrl = process.env.ADMIN_APP_URL;
 const schedule = '일정 선택';
-const remind = '내정보 입력 알림';
+const remind = '설문 요청 알림';
 const deliver = '보정 전달 완료';
 const review = '후기 및 설문 완료';
 
@@ -81,6 +81,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         makeShoot('준비완료', 2),
         makeShoot('촬영당일', 3, { directorName: null, profileSubmitted: false }),
         makeShoot('전달대상', 4),
+        makeShoot('후기대기', 5),
         makeShoot('설문완료', 6),
       ];
       const moving = shots.find((shot) => shot.id === '전달대상');
@@ -150,6 +151,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         ['준비완료', []],
         ['촬영당일', []],
         ['전달대상', [deliver]],
+        ['후기대기', [review]],
         ['설문완료', []],
       ]) {
         assert.equal(await card(name).getByRole('button').count(), labels.length, name);
@@ -162,6 +164,34 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         assert.equal(await card(name).locator('a button').count(), 0);
       }
       await checkSurface(card('복수'));
+      const appearances = await board.getByRole('button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const style = getComputedStyle(button);
+          const arrow = button.querySelector(
+            ':scope > svg[data-icon="solar/arrow-right-linear"]:last-child',
+          );
+          return {
+            colors: [style.backgroundColor, style.borderColor, style.color],
+            arrowInset:
+              arrow && button.getBoundingClientRect().right - arrow.getBoundingClientRect().right,
+          };
+        }),
+      );
+      for (const { colors, arrowInset } of appearances) {
+        assert.deepEqual(colors, appearances[0].colors);
+        assert.ok(arrowInset !== null && arrowInset > 0 && arrowInset < 16);
+      }
+      const headers = await board.locator('[data-stage] > header').evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const style = getComputedStyle(node);
+          return (
+            style.borderTopStyle === 'solid' &&
+            parseFloat(style.borderRadius) > 0 &&
+            node.scrollWidth <= node.clientWidth
+          );
+        }),
+      );
+      assert.deepEqual(headers, Array(6).fill(true));
       const top = await card('복수').getByRole('button', { name: schedule }).boundingBox();
       const bottom = await card('복수').getByRole('button', { name: remind }).boundingBox();
       assert.ok(top.y + top.height <= bottom.y && Math.abs(top.x - bottom.x) < 2);
