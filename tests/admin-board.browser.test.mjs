@@ -43,7 +43,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     const shoots = labels.map((_, index) => ({
       id: `sample-${index}`,
       customerName: index === 0 ? '긴이름테스트고객입니다' : `고객 ${index + 1}`,
-      directorName: index === 0 ? null : '정디렉터',
+      directorName: index < 2 ? null : '정디렉터',
       packageName: index % 2 === 0 ? '하이브리드' : '원',
       boardStage: index + 1,
       stage: 5,
@@ -232,15 +232,16 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             };
           }),
         );
-        assert.equal(rows.length, 3);
-        const [survey, date, director] = rows;
+        const [survey, ...details] = rows;
         assert.equal(survey.text, surveyText);
         assert.notEqual(phraseColors[0], survey.icon[2]);
         assert.deepEqual(
           rows.map((row) => row.name),
-          ['solar/document-text-bold', 'calendar', 'people'],
+          shoots[index].startsAt
+            ? ['solar/document-text-bold', 'calendar', 'people']
+            : ['solar/document-text-bold', 'calendar'],
         );
-        for (const other of [date, director]) {
+        for (const other of details) {
           assert.deepEqual(survey.layout, other.layout);
           assert.deepEqual(survey.icon, other.icon);
         }
@@ -262,6 +263,10 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       for (const shoot of shoots) {
         const card = board.locator(`a[href="/shoots/${shoot.id}"]`);
         const director = card.getByText(shoot.directorName ?? '디렉터 미정', { exact: true });
+        if (!shoot.startsAt) {
+          assert.equal(await director.count(), 0);
+          continue;
+        }
         const color = await director.evaluate((node) => getComputedStyle(node).color);
         const assignedColor = shoot.boardStage >= 4 ? neutral : complete;
         assert.equal(color, shoot.directorName ? assignedColor : incomplete);

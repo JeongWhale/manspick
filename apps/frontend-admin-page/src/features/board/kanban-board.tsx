@@ -103,12 +103,14 @@ export function KanbanBoard({
                       </span>
                     }
                     assignee={
-                      <span
-                        className={styles.director}
-                        data-state={shoot.directorName ? 'assigned' : 'unassigned'}
-                      >
-                        {shoot.directorName ?? '디렉터 미정'}
-                      </span>
+                      shoot.startsAt && (
+                        <span
+                          className={styles.director}
+                          data-state={shoot.directorName ? 'assigned' : 'unassigned'}
+                        >
+                          {shoot.directorName ?? '디렉터 미정'}
+                        </span>
+                      )
                     }
                     className={styles.card}
                   />
