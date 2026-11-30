@@ -18,7 +18,7 @@
 ## 운영 화면
 
 - 디렉터 담당 목록은 `GET /shoots?mine=true`를 사용한다. 서버가 조회 권한과 검색·기간·상태 조건을 적용한 뒤 커서로 페이지를 나눈다. 단계별 집계와 칸반은 `GET /shoots/board`, 주간 시간 점유는 `GET /schedule`에서 읽는다.
-- 고객 검색은 `GET /customers?limit=20`에서 소셜 가입 회원만 조회한다. 첫 소셜 계정 연결 시각이 최근인 회원부터 표시하며, 예약이 없는 회원도 포함한다. `q`로 이름 일부 또는 전화번호 뒤 4자리를 찾고, `packageId`와 `shootDate`로 예약을 좁힌다. 회원별로 조건에 맞는 최신 예약의 상세를 열 수 있다. 다음 페이지는 `cursor`, 패키지 선택지는 `includePackages=true`로 요청한다.
+- 고객 검색은 `GET /customers?limit=20`에서 첫 소셜 계정 연결 시각이 최근인 회원을 먼저 조회한다. 가입 기록이 없는 예약 고객과 별도로 등록한 임시 고객도 조회하며, 가입일은 기록이 있는 고객에게만 표시한다. `q`로 이름 일부 또는 전화번호 뒤 4자리를 찾고, `packageId`와 `shootDate`로 예약을 좁힌다. 고객별로 조건에 맞는 최신 예약의 상세를 열 수 있다. 다음 페이지는 `cursor`, 패키지 선택지는 `includePackages=true`로 요청한다.
 - 촬영 상세는 `?assignment=deferred`로 배정 후보 계산을 미룰 수 있다. 배정창을 열 때 `GET /shoots/:id/assignment-options`로 후보를 읽고, `POST /bookings/:id/assignments`로 담당자와 변경 사유를 저장한다. 기본 응답에는 담당 디렉터, 변경 버전과 이력이 담긴다.
 - 내부 메모는 `POST /bookings/:id/notes`에 `Idempotency-Key`를 보낸다. 같은 직원·예약·키로 재전송하면 작성된 메모와 이력을 반환한다. 같은 키에 다른 본문을 보내면 409를 반환한다.
 - 운영 정책과 상품 구성은 각각 `GET /settings/operations`, `GET /settings/catalog`로 읽는다. 저장은 `POST /settings/:section`으로 운영 정책·상품·근무/자격·휴무·캠페인에 필요한 값만 변경한다. 캠페인 목록은 `GET /campaigns`에서 읽는다.

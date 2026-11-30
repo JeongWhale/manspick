@@ -97,7 +97,7 @@ export interface CustomerListPageDTO {
     id: string;
     name: string;
     phoneMasked: string;
-    joinedAt: string;
+    joinedAt: string | null;
     shoot: Pick<ShootSummary, 'id' | 'packageName' | 'startsAt'> | null;
   }[];
   nextCursor?: string;

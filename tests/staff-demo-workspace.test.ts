@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type {
   BookingResultDTO,
+  CustomerListPageDTO,
   SessionDTO,
   ShootDetail,
   StaffAccountDTO,
@@ -91,10 +92,21 @@ test('public staff use the role workflows and share only synthetic data in the p
   db.prepare("UPDATE customers SET name='실제 영역 테스트' WHERE id='demo-customer-2'").run();
   db.exec(`INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject)
     VALUES('production-member','demo-customer-2','google','production-member')`);
-  assert.deepEqual(await data(await request('customers?includePackages=true', staff)), {
-    customers: [],
-    packages: [],
-  });
+  const directory = await data<CustomerListPageDTO>(
+    await request('customers?includePackages=true&limit=200', staff),
+  );
+  const demoCustomers = db.prepare('SELECT id,name FROM staff_demo_customers').all();
+  const demoNames = new Map(demoCustomers.map((c) => [c.id, c.name]));
+  assert.ok(directory.customers.length > 0);
+  assert.ok(directory.packages?.length);
+  for (const customer of directory.customers) {
+    assert.equal(customer.name, demoNames.get(customer.id));
+    assert.equal(customer.joinedAt, null);
+  }
+  assert.deepEqual(
+    await data(await request('customers?q=' + encodeURIComponent('실제 영역 테스트'), staff)),
+    { customers: [] },
+  );
   for (const [cookie, paths] of [
     [ceo, ['settings', 'settings/history', 'analytics/metrics', 'staff', 'shoots/board']],
     [

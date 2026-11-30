@@ -1,4 +1,4 @@
-// 소셜 가입 회원을 최근 가입순으로 검색하고 연결된 예약의 상세를 엽니다.
+// 최근 가입 회원과 예약 고객을 검색하고 연결된 예약의 상세를 엽니다.
 'use client';
 
 import { useEffect, useId, useState } from 'react';
@@ -160,7 +160,7 @@ function SearchResults({
             </ul>
           </div>
         ) : (
-          <EmptyState title={filtered ? '검색 결과가 없습니다' : '가입한 회원이 없습니다'} />
+          <EmptyState title={filtered ? '검색 결과가 없습니다' : '등록된 고객이 없습니다'} />
         ))}
       {loading && !page && <Loading />}
       {error && <Notice tone="error">{error}</Notice>}
@@ -191,9 +191,11 @@ function CustomerRow({ customer }: { customer: CustomerListPageDTO['customers'][
           <strong>{name}</strong>
           <span className={styles.secondary}>{phoneMasked}</span>
         </span>
-        <span className={styles.secondary}>
-          가입일 <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
-        </span>
+        {joinedAt && (
+          <span className={styles.secondary}>
+            가입일 <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
+          </span>
+        )}
       </span>
       <span className={styles.packageName}>{shoot?.packageName ?? '예약 내역 없음'}</span>
       {shoot && (

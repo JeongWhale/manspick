@@ -12,25 +12,41 @@ type CustomerRow = {
   id: string;
   name: string;
   phone: string;
-  joined_at: string;
+  joined_at: string | null;
   shoot_id: string | null;
   package_name: string;
   starts_at: string | null;
 };
 
-const directory = `WITH members AS (
-    SELECT c.id,c.name,c.phone,MIN(strftime('%Y-%m-%dT%H:%M:%fZ',a.created_at)) AS joined_at
-    FROM customer_social_accounts a JOIN customers c ON c.id=a.customer_id
-    GROUP BY c.id
-  ), reservations AS (
-    SELECT s.id,COALESCE(o.customer_id,s.customer_id) AS customer_id,
-      ${bookingCustomerName} AS customer_name,c.phone,s.created_at,s.package_id,
-      COALESCE(CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS package_name,
-      ${scheduledStart} AS starts_at
-    FROM shoots s JOIN customers c ON c.id=s.customer_id
-    LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id
-    WHERE s.status!='cancelled'
-  )`;
+function directorySource(actor: Actor) {
+  if (staffFixtureActor in actor) {
+    // 이전 체험 세션은 공개 뷰의 가상 고객만 볼 수 있습니다.
+    return {
+      customers: `SELECT id||'-customer' AS id,customer_name AS name,phone,NULL AS joined_at,0 AS without_booking
+        FROM staff_fixture_board`,
+      shoots: `SELECT id,id||'-customer' AS customer_id,customer_name,phone,created_at,
+        package_id,json_extract(package_snapshot,'$.name') AS package_name,starts_at
+        FROM staff_fixture_board WHERE status!='cancelled'`,
+    };
+  }
+  return {
+    customers: `SELECT c.id,c.name,c.phone,a.joined_at,c.id NOT IN (
+        SELECT customer_id FROM shoots
+        UNION SELECT o.customer_id FROM bookings b JOIN orders o ON o.id=b.order_id WHERE o.customer_id IS NOT NULL
+      ) AS without_booking FROM customers c
+      LEFT JOIN (
+        SELECT customer_id,MIN(strftime('%Y-%m-%dT%H:%M:%fZ',created_at)) AS joined_at
+        FROM customer_social_accounts GROUP BY customer_id
+      ) a ON a.customer_id=c.id`,
+    shoots: `SELECT s.id,COALESCE(o.customer_id,s.customer_id) AS customer_id,
+        ${bookingCustomerName} AS customer_name,c.phone,s.created_at,s.package_id,
+        COALESCE(CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS package_name,
+        ${scheduledStart} AS starts_at
+      FROM shoots s JOIN customers c ON c.id=s.customer_id
+      LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id
+      WHERE s.status!='cancelled'`,
+  };
+}
 
 export async function listCustomers(
   env: Env,
@@ -38,13 +54,10 @@ export async function listCustomers(
   params: URLSearchParams,
 ): Promise<CustomerListPageDTO> {
   operator(actor);
-  const includePackages = params.get('includePackages') === 'true';
-  // 이전 체험 세션에 공개된 가상 예약에는 소셜 가입 기록이 없습니다.
-  if (staffFixtureActor in actor)
-    return { customers: [], ...(includePackages && { packages: [] }) };
+  const source = directorySource(actor);
   const pageSize = Number(params.get('limit') ?? 20);
   const limit = Number.isInteger(pageSize) ? Math.min(200, Math.max(1, pageSize)) : 20;
-  const terms: string[] = [];
+  const terms = ['(c.joined_at IS NOT NULL OR s.id IS NOT NULL OR c.without_booking)'];
   const values: SqlValue[] = [];
   const query = params.get('q')?.trim().slice(0, 200);
   if (query) {
@@ -62,32 +75,32 @@ export async function listCustomers(
     terms.push("date(s.starts_at,'+09:00')=?");
     values.push(shootDate);
   }
+  // 빈 가입일은 모든 가입 회원 다음에 위치합니다. 고객 ID로 동률과 미가입 영역의 순서를 고정합니다.
   const cursor = parseJSON<unknown>(params.get('cursor'), null);
   if (Array.isArray(cursor) && cursor.length === 2 && cursor.every((v) => typeof v === 'string')) {
-    terms.push('(c.joined_at,c.id)<(?,?)');
+    terms.push("(COALESCE(c.joined_at,''),c.id)<(?,?)");
     values.push(cursor[0], cursor[1]);
   }
   const [result, packages] = await Promise.all([
     rows<CustomerRow>(
       env,
-      `${directory}, ranked AS (
+      `WITH contacts AS (${source.customers}), reservations AS (${source.shoots}),
+       ranked AS (
          SELECT c.id,c.name,c.phone,c.joined_at,s.id AS shoot_id,s.package_name,s.starts_at,
            ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY s.created_at DESC,s.id DESC) AS position
-         FROM members c LEFT JOIN reservations s ON s.customer_id=c.id
-         ${terms.length ? 'WHERE ' + terms.join(' AND ') : ''}
+         FROM contacts c LEFT JOIN reservations s ON s.customer_id=c.id
+         WHERE ${terms.join(' AND ')}
        )
        SELECT id,name,phone,joined_at,shoot_id,package_name,starts_at FROM ranked WHERE position=1
-       ORDER BY joined_at DESC,id DESC LIMIT ?`,
+       ORDER BY COALESCE(joined_at,'') DESC,id DESC LIMIT ?`,
       ...values,
       limit + 1,
     ),
-    includePackages
+    params.get('includePackages') === 'true'
       ? rows<{ id: string; name: string }>(
           env,
-          `${directory}
-           SELECT s.package_id AS id,MAX(s.package_name) AS name
-           FROM reservations s JOIN members c ON c.id=s.customer_id
-           GROUP BY s.package_id ORDER BY name,id`,
+          `SELECT package_id AS id,MAX(package_name) AS name FROM (${source.shoots}) s
+           GROUP BY package_id ORDER BY name,id`,
         )
       : undefined,
   ]);
@@ -104,6 +117,7 @@ export async function listCustomers(
   return {
     customers,
     ...(packages && { packages }),
-    ...(result.length > limit && last && { nextCursor: JSON.stringify([last.joinedAt, last.id]) }),
+    ...(result.length > limit &&
+      last && { nextCursor: JSON.stringify([last.joinedAt ?? '', last.id]) }),
   };
 }
