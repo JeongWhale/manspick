@@ -37,6 +37,7 @@ export function KanbanBoard({
         return (
           <section
             className={styles.column}
+            data-stage={stage ?? undefined}
             key={label}
             aria-label={stage === null ? label : `${label} 검색 결과 ${count}건`}
           >

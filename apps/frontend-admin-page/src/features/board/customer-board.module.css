@@ -125,12 +125,15 @@
   min-height: 54px;
 }
 .columnHeader .stage {
-  color: var(--mp-color-text-primary);
+  color: var(--mp-color-text-secondary);
   background: var(--mp-color-bg-elevated);
   font-size: var(--mp-type-caption-size);
   padding: 5px 9px;
   white-space: pre-line;
   word-break: keep-all;
+}
+.column[data-stage='3'] .stage {
+  color: var(--mp-color-text-primary);
 }
 .columnHeader > span:last-child {
   color: var(--mp-color-text-tertiary);
@@ -185,6 +188,9 @@
 .director[data-state='assigned'],
 .complete {
   color: color-mix(in srgb, var(--mp-color-status-success) 70%, var(--mp-color-text-secondary));
+}
+.column:is([data-stage='4'], [data-stage='5'], [data-stage='6']) .director[data-state='assigned'] {
+  color: inherit;
 }
 .director[data-state='unassigned'],
 .incomplete {

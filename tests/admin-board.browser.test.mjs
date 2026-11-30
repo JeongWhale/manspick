@@ -43,7 +43,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     const shoots = labels.map((_, index) => ({
       id: `sample-${index}`,
       customerName: index === 0 ? '긴이름테스트고객입니다' : `고객 ${index + 1}`,
-      directorName: index % 2 === 0 ? null : '정디렉터',
+      directorName: index === 0 ? null : '정디렉터',
       packageName: index % 2 === 0 ? '하이브리드' : '원',
       boardStage: index + 1,
       stage: 5,
@@ -185,15 +185,6 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             return range.getClientRects().length;
           });
         assert.equal(packageLines, 1);
-        const name = shoots[index].directorName;
-        const director = card.getByText(name ?? '디렉터 미정', { exact: true });
-        const [directorRed, directorGreen] = await director.evaluate((node) => {
-          const ctx = document.createElement('canvas').getContext('2d');
-          ctx.fillStyle = getComputedStyle(node).color;
-          ctx.fillRect(0, 0, 1, 1);
-          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
-        });
-        assert.ok(name ? directorGreen > directorRed : directorRed > directorGreen);
         const submitted = shoots[index].profileSubmitted;
         const status = card.getByText(submitted ? '완료' : '미완료', { exact: true });
         assert.equal(await card.getAttribute('href'), `/shoots/sample-${index}`);
@@ -235,16 +226,21 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
           .first()
           .evaluate((node) => getComputedStyle(node).color);
       const incomplete = await textColor('미완료');
-      assert.equal(await textColor('디렉터 미정'), incomplete);
       assert.equal(await textColor('일정 선택 전'), incomplete);
       const complete = await textColor('완료');
-      assert.equal(await textColor('정디렉터'), complete);
       assert.equal(await textColor('1/15 (목) 00:00'), complete);
       assert.equal(await textColor('1/16 (금) 13:00'), complete);
       const neutral = await board
         .getByText('완료', { exact: true })
         .first()
         .evaluate((node) => getComputedStyle(node.parentElement).color);
+      for (const shoot of shoots) {
+        const card = board.locator(`a[href="/shoots/${shoot.id}"]`);
+        const director = card.getByText(shoot.directorName ?? '디렉터 미정', { exact: true });
+        const color = await director.evaluate((node) => getComputedStyle(node).color);
+        const assignedColor = shoot.boardStage >= 4 ? neutral : complete;
+        assert.equal(color, shoot.directorName ? assignedColor : incomplete);
+      }
       assert.equal(await textColor('1/16 (금) 14:00'), neutral);
       assert.equal(await textColor('1/15 (목) 01:30'), neutral);
       assert.equal(await textColor('1/14 (수) 23:59'), neutral);
@@ -260,7 +256,11 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       const badges = board.locator('header [data-tone]');
       assert.equal(await badges.count(), dotTokens.length);
       for (const [index, dotToken] of dotTokens.entries()) {
-        const { actual, expected } = await badges.nth(index).evaluate((badge, token) => {
+        const tokens = {
+          dot: dotToken,
+          text: index === 2 ? '--mp-color-text-primary' : '--mp-color-text-secondary',
+        };
+        const { actual, expected } = await badges.nth(index).evaluate((badge, tokens) => {
           const style = getComputedStyle(badge);
           const ctx = document.createElement('canvas').getContext('2d');
           const color = (value) => {
@@ -277,13 +277,13 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
               dot: color(getComputedStyle(dot).backgroundColor),
             },
             expected: {
-              text: [color(style.getPropertyValue('--mp-color-text-primary'))],
+              text: [color(style.getPropertyValue(tokens.text))],
               opacity: ['1'],
               fill: color(style.getPropertyValue('--mp-color-bg-elevated')),
-              dot: color(style.getPropertyValue(token)),
+              dot: color(style.getPropertyValue(tokens.dot)),
             },
           };
-        }, dotToken);
+        }, tokens);
         assert.deepEqual(actual, expected, `${width}px 보드의 ${index + 1}단계 배지`);
       }
     }
