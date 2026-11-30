@@ -180,21 +180,17 @@
   width: 11px;
   height: 11px;
 }
-.director[data-state='assigned'] {
-  color: var(--mp-color-status-success);
-}
-.director[data-state='unassigned'] {
-  color: var(--mp-color-status-danger);
-}
 .pendingNotice {
   display: block;
   color: var(--mp-color-status-warning);
 }
+.director[data-state='assigned'],
 .complete {
   color: color-mix(in srgb, var(--mp-color-status-success) 70%, var(--mp-color-text-secondary));
 }
+.director[data-state='unassigned'],
 .incomplete {
-  color: color-mix(in srgb, var(--mp-color-status-danger) 70%, var(--mp-color-text-secondary));
+  color: color-mix(in srgb, var(--mp-color-status-danger) 45%, var(--mp-color-text-secondary));
 }
 .attention {
   border-color: var(--mp-color-status-danger);

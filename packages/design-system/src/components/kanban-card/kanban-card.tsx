@@ -8,7 +8,7 @@ export type KanbanCardProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'tit
   title: string;
   packageLabel?: string;
   status: ReactNode;
-  dateLabel: string;
+  dateLabel: ReactNode;
   assignee?: ReactNode;
   nextAction?: string;
 };

@@ -1,5 +1,5 @@
 // 촬영을 여섯 단계로 나누고 고객별 내 정보 제출 여부를 표시합니다.
-import { BOARD_STAGE_LABELS } from '@manspick/domain';
+import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
 import { KanbanCard, StageBadge } from '@manspick/design-system/components';
 import type { ShootBoardDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
@@ -15,11 +15,17 @@ const boardStages = [
   { stage: 6, tone: 'green' },
 ] as const;
 
+function scheduleClass(startsAt: string | null, today: string) {
+  if (!startsAt) return styles.incomplete;
+  return koreaDate(new Date(startsAt)) >= today ? styles.complete : undefined;
+}
+
 export function KanbanBoard({
   shoots,
   matchesByStage,
   showPendingNotifications = false,
 }: Pick<ShootBoardDTO, 'shoots' | 'matchesByStage'> & { showPendingNotifications?: boolean }) {
+  const today = koreaDate();
   return (
     <div className={styles.kanban} role="region" aria-label="6단계 촬영 보드" tabIndex={0}>
       {boardStages.map(({ stage, tone }) => {
@@ -73,7 +79,11 @@ export function KanbanBoard({
                       )}
                     </>
                   }
-                  dateLabel={dateTime(shoot.startsAt, 'compact')}
+                  dateLabel={
+                    <span className={scheduleClass(shoot.startsAt, today)}>
+                      {dateTime(shoot.startsAt, 'compact')}
+                    </span>
+                  }
                   assignee={
                     <span
                       className={styles.director}

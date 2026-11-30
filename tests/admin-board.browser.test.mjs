@@ -31,6 +31,13 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         },
       }),
     );
+    await page.clock.setFixedTime(new Date('2026-01-14T15:30:00Z'));
+    const startTimes = [
+      '2026-01-14T15:00:00Z',
+      null,
+      '2026-01-14T14:59:00Z',
+      '2026-01-16T04:00:00Z',
+    ];
     const shoots = labels.map((_, index) => ({
       id: `sample-${index}`,
       customerName: index === 0 ? '긴이름테스트고객입니다' : `고객 ${index + 1}`,
@@ -41,7 +48,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       profileSubmitted: index % 2 === 0,
       statusLabel: '이전 상태 문구',
       nextAction: '이전 다음 동작',
-      startsAt: null,
+      startsAt: startTimes[index] ?? null,
     }));
     await page.route('**/api/shoots/board?*', (route) => {
       const query = new URL(route.request().url()).searchParams;
@@ -193,6 +200,23 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         assert.ok(submitted ? green > red : red > green);
         assert.ok(Math.abs(red - green) < Math.abs(colors.accent[0] - colors.accent[1]));
       }
+      const textColor = (label) =>
+        board
+          .getByText(label, { exact: true })
+          .first()
+          .evaluate((node) => getComputedStyle(node).color);
+      const incomplete = await textColor('미완료');
+      assert.equal(await textColor('디렉터 미정'), incomplete);
+      assert.equal(await textColor('일정 선택 전'), incomplete);
+      const complete = await textColor('완료');
+      assert.equal(await textColor('정디렉터'), complete);
+      assert.equal(await textColor('1/15 (목) 00:00'), complete);
+      assert.equal(await textColor('1/16 (금) 13:00'), complete);
+      const neutral = await board
+        .getByText('완료', { exact: true })
+        .first()
+        .evaluate((node) => getComputedStyle(node.parentElement).color);
+      assert.equal(await textColor('1/14 (수) 23:59'), neutral);
       assert.doesNotMatch(await board.innerText(), /이전 상태 문구|다음:/);
       const badgeColors = await board
         .locator('header [data-tone]')
