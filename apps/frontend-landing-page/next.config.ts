@@ -1,10 +1,8 @@
 // Vinext에서 읽는 공개 사이트의 Next.js 호환 설정입니다.
 import type { NextConfig } from 'next';
-import { cloudflareOrigin, productionOrigin } from './src/features/seo/settings.ts';
+import { productionOrigin } from './src/features/seo/settings.ts';
 
-const publicHosts = `(${[productionOrigin, cloudflareOrigin]
-  .map((origin) => new URL(origin).hostname.replaceAll('.', '\\.'))
-  .join('|')})`;
+const publicHost = new URL(productionOrigin).hostname.replaceAll('.', '\\.');
 const excluded = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, noimageindex' }];
 
 const config: NextConfig = {
@@ -14,7 +12,7 @@ const config: NextConfig = {
     return [
       {
         source: '/:path*',
-        missing: [{ type: 'host', value: publicHosts }],
+        missing: [{ type: 'host', value: publicHost }],
         headers: excluded,
       },
       ...['/recommend/:path*', '/api/:path*'].map((source) => ({ source, headers: excluded })),

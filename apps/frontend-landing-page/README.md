@@ -15,7 +15,7 @@
 
 ## 검색과 캐시
 
-운영 빌드는 `https://www.manspick.co.kr`, 테스트 빌드는 `https://manspick-landing-test.winningant8.workers.dev`를 기본 주소로 사용합니다. 두 주소의 홈·약관·개인정보 페이지가 검색과 사이트맵에 포함됩니다. 추천·API와 로컬 개발 주소는 검색에서 제외합니다. 대표 주소, OG, 구조화 데이터의 기준은 [SEO 설정](src/features/seo/settings.ts)과 [빌드 설정](vite.config.ts)에서 확인할 수 있습니다.
+운영 빌드는 `https://www.manspick.co.kr`를 기본 주소로 사용합니다. 운영 도메인의 홈·약관·개인정보 페이지가 검색과 사이트맵에 포함됩니다. 대표 주소, OG, 구조화 데이터의 기준은 [SEO 설정](src/features/seo/settings.ts)과 [빌드 설정](vite.config.ts)에서 확인할 수 있습니다.
 
 공개 페이지를 수정하면 다시 빌드합니다. 브라우저는 HTML을 재검증하고, Worker는 배포 버전에 해당하는 사전 생성 파일을 사용합니다. 해시가 붙은 정적 자산만 장기 캐시하며 내부 `/_vinext/static-cache/*` 파일은 직접 제공하지 않습니다.
 

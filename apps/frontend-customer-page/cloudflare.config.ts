@@ -6,21 +6,15 @@ export default defineConfig({
     const environment = process.env.CLOUDFLARE_ENV;
     if (
       isPreview ||
-      (mode !== 'production' && mode !== 'development' && mode !== 'test') ||
+      (mode !== 'production' && mode !== 'development') ||
       (environment && environment !== mode)
     ) {
-      throw new Error('고객 앱은 로컬 개발, 공개 테스트, 운영 모드를 지원합니다.');
+      throw new Error('고객 앱은 로컬 개발과 운영 배포를 지원합니다.');
     }
     const production = mode === 'production';
-    const publicTest = mode === 'test';
     return {
-      name: publicTest
-        ? 'manspick-customer-test'
-        : production
-          ? 'manspick-user'
-          : 'manspick-user-local',
-      workersDev: production || publicTest,
-      ...(publicTest && { observability: { enabled: false } }),
+      name: production ? 'manspick-user' : 'manspick-user-local',
+      workersDev: production,
       previewUrls: false,
       entrypoint: 'vinext/server/fetch-handler',
       compatibilityDate: '2026-11-06',
@@ -33,11 +27,7 @@ export default defineConfig({
       env: {
         ASSETS: bindings.assets(),
         MANSPICK_API: bindings.worker({
-          worker: publicTest
-            ? 'manspick-public-api-test'
-            : production
-              ? 'manspick-api'
-              : 'manspick-api-local',
+          worker: production ? 'manspick-api' : 'manspick-api-local',
         }),
       },
     };

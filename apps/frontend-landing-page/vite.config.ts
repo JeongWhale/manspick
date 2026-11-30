@@ -3,12 +3,12 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { staticAssetsAdapter } from '@vinext/cloudflare/cache/static-assets-adapter';
 import { defineConfig } from 'vite';
 import vinext from 'vinext';
-import { cloudflareOrigin, resolveSiteSettings } from './src/features/seo/settings.ts';
+import { resolveSiteSettings } from './src/features/seo/settings.ts';
 
 export default defineConfig(({ command, mode }) => {
   const site = resolveSiteSettings(
-    mode === 'test' ? cloudflareOrigin : process.env.NEXT_PUBLIC_SITE_ORIGIN,
-    command === 'build' && ['production', 'test'].includes(mode),
+    process.env.NEXT_PUBLIC_SITE_ORIGIN,
+    command === 'build' && mode === 'production',
   );
   return {
     define: {
@@ -22,16 +22,6 @@ export default defineConfig(({ command, mode }) => {
       'process.env.MANSPICK_SITE_ORIGIN': JSON.stringify(site.origin),
       'process.env.MANSPICK_SITE_INDEXABLE': JSON.stringify(String(site.indexable)),
       'process.env.MANSPICK_DEPLOYMENT_ORIGIN': JSON.stringify(site.origin),
-      ...(mode === 'test'
-        ? {
-            'process.env.NEXT_PUBLIC_CUSTOMER_APP_ORIGIN': JSON.stringify(
-              'https://manspick-customer-test.winningant8.workers.dev',
-            ),
-            'process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN': JSON.stringify(
-              'https://manspick-admin-test.winningant8.workers.dev',
-            ),
-          }
-        : {}),
     },
     // SSR과 브라우저에서 같은 아이콘 URL을 사용해 hydration 불일치를 막습니다.
     build: { assetsInlineLimit: 0 },

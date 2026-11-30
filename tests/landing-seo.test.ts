@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   brandedPageTitle,
-  cloudflareOrigin,
   productionOrigin,
   resolveSiteSettings,
   serializeStructuredData,
@@ -33,11 +32,6 @@ test('only an explicit public build at a known site origin can be indexed', () =
   });
   assert.equal(resolveSiteSettings(`${productionOrigin}/`, true).indexable, true);
   assert.equal(resolveSiteSettings(productionOrigin, false).indexable, false);
-  assert.deepEqual(resolveSiteSettings(cloudflareOrigin, true), {
-    origin: cloudflareOrigin,
-    indexable: true,
-  });
-  assert.equal(resolveSiteSettings(cloudflareOrigin, false).indexable, false);
   for (const origin of [
     'https://manspick.kr',
     'https://manspick.co.kr',
@@ -54,6 +48,7 @@ test('only an explicit public build at a known site origin can be indexed', () =
     'https://172.16.1.2',
     'https://preview.example.com',
     'http://manspick-landing-test.winningant8.workers.dev',
+    'https://manspick-landing-test.winningant8.workers.dev',
     'https://manspick-landing-test.winningant8.workers.dev.evil.example',
     'https://manspick-landing-test.winningant8.workers.dev:3000',
     'https://preview-manspick-landing-test.winningant8.workers.dev',
@@ -90,12 +85,10 @@ test('HTTP rules keep preview hosts, recommendations and API responses excluded'
   assert.equal(preview.missing.length, 1);
   assert.equal(preview.missing[0].type, 'host');
   const publicHosts = new RegExp(`^(?:${preview.missing[0].value})$`);
-  for (const origin of [productionOrigin, cloudflareOrigin]) {
-    const host = new URL(origin).hostname;
-    assert.ok(publicHosts.test(host), host);
-    assert.equal(publicHosts.test(`${host}.evil.example`), false);
-    assert.equal(publicHosts.test(`preview-${host}`), false);
-  }
+  const host = new URL(productionOrigin).hostname;
+  assert.ok(publicHosts.test(host));
+  assert.equal(publicHosts.test(`${host}.evil.example`), false);
+  assert.equal(publicHosts.test(`preview-${host}`), false);
   assert.equal(publicHosts.test('localhost'), false);
   assert.equal(publicHosts.test('preview.example.com'), false);
   const assetHeaders = (
@@ -105,9 +98,8 @@ test('HTTP rules keep preview hosts, recommendations and API responses excluded'
     )
   ).replaceAll('\r\n', '\n');
   assert.match(assetHeaders, /^\/\*\n\s+X-Robots-Tag: noindex/m);
-  for (const origin of [productionOrigin, cloudflareOrigin]) {
-    assert.ok(assetHeaders.includes(`${origin}/*\n  ! X-Robots-Tag`), origin);
-  }
+  assert.ok(assetHeaders.includes(`${productionOrigin}/*\n  ! X-Robots-Tag`));
+  assert.doesNotMatch(assetHeaders, /winningant8/);
   for (const source of ['/:path*', '/recommend/:path*', '/api/:path*']) {
     assert.match(
       rules

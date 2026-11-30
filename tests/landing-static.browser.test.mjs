@@ -7,10 +7,7 @@ import path from 'node:path';
 const appUrl = process.env.LANDING_APP_URL;
 const buildRoot = process.env.LANDING_BUILD_ROOT;
 const indexable = process.env.LANDING_INDEXABLE === 'true';
-const publicOrigins = [
-  'https://www.manspick.co.kr',
-  'https://manspick-landing-test.winningant8.workers.dev',
-];
+const productionOrigin = 'https://www.manspick.co.kr';
 
 test(
   'landing serves prebuilt HTML and RSC while query routes remain dynamic',
@@ -36,7 +33,7 @@ test(
         assert.equal(response.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
         assert.equal(
           /noindex/.test(response.headers.get('x-robots-tag') ?? ''),
-          !publicOrigins.includes(new URL(appUrl).origin),
+          new URL(appUrl).origin !== productionOrigin,
           `${url}: only known public hosts may omit search exclusion headers`,
         );
         const body = await response.text();

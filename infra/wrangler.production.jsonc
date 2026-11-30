@@ -1,0 +1,36 @@
+// 맨즈픽 운영 계정의 비공개 API와 예약 DB, 사진 저장소를 연결합니다.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "account_id": "80146ad5cbca5e9bfc8da0b50fe4ff8b",
+  "name": "manspick-api",
+  "main": "../apps/server/src/worker.ts",
+  "compatibility_date": "2026-11-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "class-validator": "../apps/server/src/runtime/unsupported.ts",
+    "class-transformer": "../apps/server/src/runtime/unsupported.ts",
+    "@nestjs/microservices": "../apps/server/src/runtime/unsupported.ts",
+    "@nestjs/websockets/socket-module.js": "../apps/server/src/runtime/unsupported.ts",
+    "@nestjs/microservices/microservices-module.js": "../apps/server/src/runtime/unsupported.ts",
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "STAFF_APP_ORIGIN": "https://manspick-admin.manspick.workers.dev",
+    "CUSTOMER_APP_ORIGIN": "https://manspick-user.manspick.workers.dev",
+    "BOOKING_TEST_CHECKOUT": "true",
+    "CUSTOMER_FIXTURE_LOGIN": "true",
+    "STAFF_FIXTURE_LOGIN": "true",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "manspick-db",
+      "database_id": "ce474d48-ec91-41d8-a77f-55403c6cb660",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "manspick-media" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+}

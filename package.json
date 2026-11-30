@@ -21,11 +21,7 @@
     "deploy:server": "wrangler deploy --config infra/wrangler.production.jsonc",
     "deploy:landing-page": "yarn workspace @manspick/frontend-landing-page deploy",
     "deploy:customer-page": "yarn workspace @manspick/frontend-customer-page deploy",
-    "deploy:customer-page-test": "yarn workspace @manspick/frontend-customer-page deploy:test",
     "deploy:admin-page": "yarn workspace @manspick/frontend-admin-page deploy",
-    "deploy:admin-page-test": "yarn workspace @manspick/frontend-admin-page deploy:test",
-    "deploy:empty": "yarn workspace @manspick/frontend-empty-page build && yarn wrangler deploy --config apps/frontend-empty-page/wrangler.jsonc",
-    "deploy:storybook": "yarn storybook:build && yarn wrangler deploy --config infra/wrangler.storybook-test.jsonc",
     "db:init": "node scripts/init-db.mjs",
     "typecheck": "node scripts/check.mjs",
     "lint": "eslint apps packages tests scripts --max-warnings 0",
@@ -41,10 +37,7 @@
     "storybook:build": "node scripts/storybook.mjs build",
     "storybook:test": "node scripts/storybook.mjs test",
     "storybook:watch": "node scripts/storybook.mjs watch",
-    "storybook:browser": "node scripts/storybook.mjs install-browser",
-    "deploy:public-server-test": "wrangler deploy --config infra/wrangler.public-test.jsonc",
-    "deploy:landing-page-test": "yarn workspace @manspick/frontend-landing-page deploy:test",
-    "db:public-test:media": "node scripts/seed-public-test-media.mjs"
+    "storybook:browser": "node scripts/storybook.mjs install-browser"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261102.1",

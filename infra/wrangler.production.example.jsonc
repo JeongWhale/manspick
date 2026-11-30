@@ -19,6 +19,9 @@
     "CUSTOMER_APP_ORIGIN": "https://customer.example.com",
     // PG 연동 전, 고객 주문에서 실제 청구 없이 테스트 결제를 승인합니다.
     "BOOKING_TEST_CHECKOUT": "true",
+    // 가상 예약과 직원 시드를 적용한 뒤 필요한 체험 로그인을 켭니다.
+    "CUSTOMER_FIXTURE_LOGIN": "false",
+    "STAFF_FIXTURE_LOGIN": "false",
     "STAFF_EMAIL_DOMAIN": "example.com",
     "STAFF_EMAIL_FROM": "login@example.com",
     // 직원 알림 운영 시작 시각을 UTC로 지정합니다. 이 시각 이후의 새 알림만 발송합니다.
@@ -34,7 +37,9 @@
   ],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "manspick-media-example" }],
   "send_email": [{ "name": "EMAIL" }],
+  // 계약한 발송사 어댑터를 KAKAO_ALIMTALK 서비스 바인딩으로 연결합니다.
   // "services": [
+  //   { "binding": "KAKAO_ALIMTALK", "service": "company-alimtalk-adapter" },
   //   { "binding": "STAFF_KAKAO", "service": "company-staff-kakao-adapter" },
   // ],
   "triggers": { "crons": ["*/5 * * * *"] },

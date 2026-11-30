@@ -27,7 +27,7 @@ yarn dev
 
 ## 체험 데이터
 
-[고객 로그인](http://localhost:3001/user/login)에서 카카오톡이나 구글을 누른 후 테스트 계정의 전화번호 뒤 4자리를 선택합니다. `1001`은 설문 대기, `1002`는 촬영 준비 계정입니다. [어드민](http://localhost:3002)에서는 가상 직원의 역할을 골라 배정과 접근 범위를 확인합니다.
+[고객 로그인](http://localhost:3001/user/login)에서 카카오톡이나 구글을 누른 후 테스트 계정의 전화번호 뒤 4자리를 선택합니다. `1001`은 설문 대기, `1002`는 촬영 준비 계정입니다. [어드민](http://localhost:3002)에서는 대표 `ceo`, 운영 직원 `staff`, 디렉터 `director`로 로그인할 수 있습니다. 로컬 테스트 계정의 초기 비밀번호는 각 아이디와 같습니다.
 
 ## 저장소 구조
 
@@ -50,13 +50,23 @@ yarn dev
 
 ## Cloudflare 배포
 
-서버의 D1·R2·이메일 설정은 [운영 설정 예시](infra/wrangler.production.example.jsonc)를 `infra/wrangler.production.jsonc`로 복사해 준비합니다. 화면 앱마다 `cloudflare.config.ts`의 `MANSPICK_API`가 운영 서버 Worker를 가리키게 합니다. 랜딩의 `NEXT_PUBLIC_CUSTOMER_APP_ORIGIN`·`NEXT_PUBLIC_ADMIN_APP_ORIGIN`과 고객의 `NEXT_PUBLIC_LANDING_APP_ORIGIN`은 빌드 환경에서 지정합니다.
+[운영 API 설정](infra/wrangler.production.jsonc)은 맨즈픽 계정의 D1 `manspick-db`와 비공개 R2 `manspick-media`를 사용합니다. 세 화면 앱의 `MANSPICK_API` 바인딩은 운영 빌드에서 비공개 Worker `manspick-api`에 연결됩니다. 회사 이메일과 알림톡을 연결할 때는 [운영 설정 예시](infra/wrangler.production.example.jsonc)를 참고합니다.
+
+세 화면을 맨즈픽 계정의 Workers 기본 주소로 배포할 때는 빌드와 배포를 실행하는 PowerShell에서 다음 값을 설정합니다.
+
+```powershell
+$env:CLOUDFLARE_ACCOUNT_ID = '80146ad5cbca5e9bfc8da0b50fe4ff8b'
+$env:NEXT_PUBLIC_SITE_ORIGIN = 'https://www.manspick.co.kr'
+$env:NEXT_PUBLIC_LANDING_APP_ORIGIN = $env:NEXT_PUBLIC_SITE_ORIGIN
+$env:NEXT_PUBLIC_CUSTOMER_APP_ORIGIN = 'https://manspick-user.manspick.workers.dev'
+$env:NEXT_PUBLIC_ADMIN_APP_ORIGIN = 'https://manspick-admin.manspick.workers.dev'
+```
 
 운영 배포 시 서버는 `yarn wrangler login`, 화면 앱은 `yarn cf:login`으로 인증합니다. 대상 DB에 스키마를 적용하고 `yarn deploy server`를 실행한 뒤 필요한 화면 앱을 배포합니다. 랜딩은 `yarn deploy landing-page`, 어드민은 `yarn deploy admin-page`를 사용합니다. [서버의 통합 테스트 환경](apps/server/README.md#통합-테스트-환경)
 
-고객 앱은 `yarn deploy customer-page`로 [운영 고객 앱](https://manspick-user.manspick.workers.dev)에 배포합니다. 공개 테스트 고객 앱은 `yarn deploy customer-page-test`로 [테스트 고객 로그인](https://manspick-customer-test.winningant8.workers.dev/user/login)에 배포합니다. 로컬 주문과 설문 테스트는 [로컬 고객 앱](apps/frontend-customer-page/README.md#수정할-곳과-검증)에서 실행합니다.
+고객 앱은 `yarn deploy customer-page`로 [운영 고객 앱](https://manspick-user.manspick.workers.dev)에 배포합니다. 주문과 설문 테스트는 [로컬 고객 앱](apps/frontend-customer-page/README.md#수정할-곳과-검증)에서 실행합니다.
 
-공개 테스트 환경은 `yarn deploy public-server-test` 후 필요한 화면을 `yarn deploy landing-page-test`, `yarn deploy admin-page-test`로 배포합니다. 앱별 테스트 주소는 [랜딩](https://manspick-landing-test.winningant8.workers.dev), [어드민](https://manspick-admin-test.winningant8.workers.dev), [Empty](https://manspick-empty-test.winningant8.workers.dev), [Storybook](https://manspick-storybook-test.winningant8.workers.dev)입니다.
+운영 화면은 [홈페이지](https://www.manspick.co.kr), [고객 로그인](https://manspick-user.manspick.workers.dev/user/login), [주문](https://manspick-user.manspick.workers.dev/order), [어드민](https://manspick-admin.manspick.workers.dev/)에서 확인합니다. 운영용 가상 예약과 직원 계정은 같은 D1에 등록합니다. [체험 계정 설정](apps/server/README.md#통합-테스트-환경)
 
 ## 개발 문서
 

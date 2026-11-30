@@ -10,8 +10,7 @@ const indexable = process.env.LANDING_INDEXABLE === 'true';
 const productionOrigin = 'https://www.manspick.co.kr';
 const cloudflareOrigin = 'https://manspick-landing-test.winningant8.workers.dev';
 const siteOrigin = process.env.LANDING_SITE_ORIGIN || productionOrigin;
-const deploymentOrigin =
-  process.env.LANDING_DEPLOYMENT_ORIGIN || (indexable ? siteOrigin : cloudflareOrigin);
+const deploymentOrigin = process.env.LANDING_DEPLOYMENT_ORIGIN || siteOrigin;
 const isLocal = appUrl && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(appUrl).hostname);
 const productionHeaders = { Host: 'www.manspick.co.kr' };
 
@@ -177,7 +176,7 @@ test(
     const cloudflareHeaders = { Host: new URL(cloudflareOrigin).hostname };
     const cloudflareHome = await get('/', { headers: cloudflareHeaders });
     assert.equal(cloudflareHome.status, 200);
-    assert.doesNotMatch(cloudflareHome.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.match(cloudflareHome.headers.get('x-robots-tag') ?? '', /noindex/);
     for (const host of [
       'preview.example.com',
       `${cloudflareHeaders.Host}.evil.example`,
@@ -198,7 +197,7 @@ test(
     assert.doesNotMatch(image.headers.get('x-robots-tag') ?? '', /noindex/);
     const cloudflareImage = await get(imagePath, { headers: cloudflareHeaders });
     assert.equal(cloudflareImage.status, 200);
-    assert.doesNotMatch(cloudflareImage.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.match(cloudflareImage.headers.get('x-robots-tag') ?? '', /noindex/);
     const dimensions = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
     assert.equal(dimensions.width, 1200);
     assert.equal(dimensions.height, 630);
@@ -215,7 +214,7 @@ test(
     assert.doesNotMatch(asset.headers.get('x-robots-tag') ?? '', /noindex/);
     const cloudflareAsset = await get(assetPath, { headers: cloudflareHeaders });
     assert.equal(cloudflareAsset.status, 200);
-    assert.doesNotMatch(cloudflareAsset.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.match(cloudflareAsset.headers.get('x-robots-tag') ?? '', /noindex/);
 
     for (const headers of [productionHeaders, cloudflareHeaders]) {
       const api = await get('/api/admin/shoots', { headers });

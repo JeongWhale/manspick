@@ -3,9 +3,12 @@ import { bindings, defineConfig, defineWorker } from 'cf/config';
 
 export default defineConfig({
   worker: defineWorker(({ mode }) => {
-    const test = mode === 'test';
+    if (mode !== 'production' && mode !== 'development')
+      throw new Error('관리자 앱은 로컬 개발과 운영 배포를 지원합니다.');
     return {
-      name: test ? 'manspick-admin-test' : 'manspick-admin',
+      name: 'manspick-admin',
+      workersDev: mode === 'production',
+      previewUrls: false,
       entrypoint: 'vinext/server/fetch-handler',
       compatibilityDate: '2026-11-06',
       compatibilityFlags: ['nodejs_compat'],
@@ -17,14 +20,9 @@ export default defineConfig({
       env: {
         ASSETS: bindings.assets(),
         MANSPICK_API: bindings.worker({
-          worker: test ? 'manspick-public-api-test' : 'manspick-api-local',
+          worker: mode === 'production' ? 'manspick-api' : 'manspick-api-local',
         }),
       },
-      ...(test && {
-        workersDev: true,
-        previewUrls: false,
-        observability: { enabled: false },
-      }),
     };
   }),
 });
