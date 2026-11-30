@@ -1,4 +1,4 @@
-// 최근 고객 20명과 더 보기, 검색 조건 조합, 개별 예약 상세 진입을 확인합니다.
+// 최근 고객 목록과 더 보기, 검색 조건 조합·초기화, 개별 예약 상세 진입을 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -87,8 +87,19 @@ test(
       await page.getByRole('heading', { name: '최근 예약 고객' }).waitFor();
       const rows = page.getByRole('main').locator('li a[href^="/shoots/"]');
       const more = page.getByRole('button', { name: '더 보기' });
+      const search = page.getByRole('searchbox');
+      const pack = page.getByRole('combobox', { name: '패키지' });
+      const date = page.getByLabel('촬영 날짜', { exact: true });
+      const reset = page.getByRole('button', { name: /초기화/ });
       await more.waitFor();
       assert.equal(await rows.count(), 20);
+      assert.equal(await reset.isVisible(), false);
+      const backgrounds = await Promise.all(
+        [search, pack, date].map((field) =>
+          field.evaluate((el) => getComputedStyle(el).backgroundColor),
+        ),
+      );
+      assert.equal(new Set(backgrounds).size, 1);
       await more.click();
       await rows.nth(21).waitFor();
       assert.equal(await rows.first().getAttribute('href'), '/shoots/booking-0');
@@ -114,10 +125,25 @@ test(
           assert.ok(pack.top < date.top);
         }
       }
-      const search = page.getByRole('searchbox');
-      const date = page.getByLabel('촬영 날짜', { exact: true });
+      await pack.selectOption('profile');
+      await page.getByText('11명 표시', { exact: true }).waitFor();
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const filters = await page.getByRole('search', { name: '고객 검색 조건' }).boundingBox();
+        const button = await reset.boundingBox();
+        assert.ok(
+          filters && button && Math.abs(filters.x + filters.width - button.x - button.width) < 1,
+        );
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      await reset.click();
+      await page.getByText('20명 표시', { exact: true }).waitFor();
+      assert.equal(await pack.inputValue(), '');
+      assert.equal(await reset.isVisible(), false);
+      assert.ok(await search.evaluate((input) => input === document.activeElement));
       await date.fill('2026-12-06');
       await page.getByRole('heading', { name: '검색 결과', exact: true }).waitFor();
+      assert.ok(await reset.isVisible());
       await more.click();
       await page.getByText('21명 표시').waitFor();
       await search.fill('김민준');
@@ -126,11 +152,23 @@ test(
       await date.fill('');
       await page.getByText('2명 표시').waitFor();
       assert.equal(await rows.count(), 2);
-      await page.getByRole('combobox', { name: '패키지' }).selectOption('hybrid');
+      assert.ok(await reset.isVisible());
+      await pack.selectOption('hybrid');
       await page.getByText('1명 표시').waitFor();
       assert.equal(await rows.first().getAttribute('href'), `/shoots/${selected.id}`);
       await date.fill('2026-12-07');
       await page.getByText('검색 결과가 없습니다').waitFor();
+      await reset.click();
+      await page.getByRole('heading', { name: '최근 예약 고객' }).waitFor();
+      await more.waitFor();
+      assert.deepEqual(await Promise.all([search, pack, date].map((field) => field.inputValue())), [
+        '',
+        '',
+        '',
+      ]);
+      assert.equal(await reset.isVisible(), false);
+      assert.equal(await rows.count(), 20);
+      assert.equal(await rows.first().getAttribute('href'), '/shoots/booking-0');
       await date.fill('2026-12-06');
       await rows.first().waitFor();
       await search.fill('1020');

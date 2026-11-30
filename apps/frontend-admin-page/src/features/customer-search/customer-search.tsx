@@ -1,7 +1,7 @@
 // 최근 예약 고객을 이름·전화번호·패키지·촬영 날짜로 찾아 해당 촬영의 상세를 엽니다.
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import type { ShootListPageDTO } from '@manspick/contracts';
 import { Button, EmptyState, Loading, Notice, Panel } from '@manspick/design-system/components';
@@ -20,17 +20,27 @@ export function CustomerSearch() {
   const [packageId, setPackageId] = useState('');
   const [shootDate, setShootDate] = useState('');
   const [packages, setPackages] = useState<Packages>();
+  const searchId = useId();
+  const filtered = Boolean(search.trim() || packageId || shootDate);
   const params = new URLSearchParams({ limit: '20', distinctCustomers: 'true' });
   if (search.trim()) params.set('q', search.trim());
   if (packageId) params.set('packageId', packageId);
   if (shootDate) params.set('shootDate', shootDate);
   const query = params.toString();
 
+  function resetFilters() {
+    setSearch('');
+    setPackageId('');
+    setShootDate('');
+    document.getElementById(searchId)?.focus();
+  }
+
   return (
     <>
       <PageHeading title="고객 검색" />
       <div role="search" aria-label="고객 검색 조건" className={styles.filters}>
         <TextField
+          id={searchId}
           type="search"
           label="이름 또는 전화번호 뒤 4자리"
           placeholder="예: 김민준 또는 1234"
@@ -55,11 +65,16 @@ export function CustomerSearch() {
           value={shootDate}
           onValueChange={setShootDate}
         />
+        {filtered && (
+          <Button variant="ghost" size="md" className={styles.reset} onClick={resetFilters}>
+            초기화
+          </Button>
+        )}
       </div>
       <SearchResults
         key={query}
         query={query}
-        filtered={Boolean(search.trim() || packageId || shootDate)}
+        filtered={filtered}
         needPackages={!packages}
         onPackages={setPackages}
       />
