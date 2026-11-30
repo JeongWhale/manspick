@@ -285,7 +285,8 @@ export function CustomerBoard({
               이전
             </Button>
             <span aria-live="polite">
-              검색 결과 {board.totalMatches}건 · {board.page}/{totalPages} 페이지
+              검색 결과 {board.totalMatches}건 · 페이지당 {board.pageSize}건 · {board.page}/
+              {totalPages} 페이지
             </span>
             <Button
               size="sm"

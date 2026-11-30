@@ -638,6 +638,6 @@ test(
       .getByText('미발송 안내 1건')
       .waitFor();
     assert.equal(await board.getByRole('link').count(), 3);
-    assert.ok(await page.getByText('검색 결과 3건 · 1/1 페이지').isVisible());
+    assert.ok(await page.getByText('검색 결과 3건 · 페이지당 20건 · 1/1 페이지').isVisible());
   },
 );

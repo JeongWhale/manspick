@@ -278,7 +278,8 @@ test('operator board paginates all shootings with independent counts and search 
     const result = await listBoardShoots(env, operator, new URLSearchParams('page=1'), now);
     assert.ok(result.shoots.some((item) => item.id === 'demo-preparation'));
     assert.equal(result.counts.total, 205 + 4);
-    assert.ok(result.shoots.length < result.counts.total);
+    assert.equal(result.pageSize, 50);
+    assert.equal(result.shoots.length, 50);
     assert.equal(result.counts.today, 1);
     assert.equal(result.counts.depositRequests, 1);
     assert.equal(result.counts.pendingTemplates, 3);
@@ -286,7 +287,7 @@ test('operator board paginates all shootings with independent counts and search 
     assert.equal(result.matchesByStage[5], 205);
     const last = await listBoardShoots(env, operator, new URLSearchParams('page=9999'), now);
     assert.equal(last.page, Math.ceil(result.counts.total / result.pageSize));
-    assert.ok(last.shoots.length > 0);
+    assert.equal(last.shoots.length, 9);
     assert.ok(!last.shoots.some((item) => result.shoots.some((first) => first.id === item.id)));
     assert.deepEqual(last.counts, result.counts);
     const kanban = await listBoardShoots(env, operator, new URLSearchParams('kanban=true'), now);
