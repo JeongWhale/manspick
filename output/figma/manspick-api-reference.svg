@@ -1,0 +1,506 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="2457" viewBox="0 0 2200 2457"><title>맨즈픽 예약·운영 API 명세</title><desc>공개 테스트 배포 10897f4 기준 전체 HTTP 요청과 역할별 연동 예시</desc><rect width="2200" height="2457" fill="#f6f8f5"/>
+<g id="cover">
+<rect x="0" y="0" width="2200" height="248" fill="#162b35" rx="0"/>
+<rect x="54" y="44" width="52" height="5" fill="#67DCC9" rx="0"/>
+<text x="54" y="94" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="54" font-weight="700" fill="#ffffff">맨즈픽 예약·운영 API</text>
+<text x="54" y="149" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="400" fill="#e3efe9">고객이 예약을 접수한 뒤, 운영직원이 배정하고 디렉터가 일정을 확정하기까지 화면에서 호출하는 API를 정리했습니다.</text>
+<text x="54" y="209" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#87D5C5">공개 테스트 배포본     /     2026.11.29     /     10897f4</text>
+<text x="1620" y="209" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="700" fill="#fff">공통 경로   /api       ·       59개 요청</text>
+</g>
+<g id="access">
+<text x="54" y="300" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="700" fill="#162b35">접근 범위</text>
+<text x="185" y="300" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="400" fill="#415963">고객은 본인 예약, 디렉터는 배정된 촬영에 접근합니다. ‘운영’은 대표(admin)와 운영직원(staff), ‘대표’는 admin 전용입니다.</text>
+</g>
+<g id="column-1">
+<rect x="54" y="345" width="675" height="90" fill="#e0ebe5" rx="7"/>
+<text x="74" y="384" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">고객 예약</text>
+<text x="74" y="415" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#415963">접수 → 본인 확인 → 설문 → 일정 재조율</text>
+<g id="section-1-1">
+<text x="54" y="475" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">예약 접수와 개인 링크</text>
+<rect x="54" y="488" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--catalog">
+<rect x="54" y="507" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/catalog</text>
+<text x="126" y="553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 패키지와 추가 옵션, 테스트 결제 가능 여부</text>
+<rect x="54" y="567" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--availability">
+<rect x="54" y="569" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/availability</text>
+<text x="126" y="615" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · packageId와 추가 옵션에 맞는 희망 시간 조회</text>
+<rect x="54" y="629" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--bookings">
+<rect x="54" y="631" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings</text>
+<text x="126" y="677" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 희망 일정과 결제 경로를 보내 예약 접수 · 201</text>
+<rect x="54" y="691" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-customer">
+<rect x="54" y="693" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer</text>
+<text x="126" y="739" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 개인 링크의 token과 휴대전화 last4로 세션 발급</text>
+<rect x="54" y="753" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-customer-resume">
+<rect x="54" y="755" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/resume</text>
+<text x="126" y="801" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 현재 세션으로 같은 예약의 개인 링크 재확인</text>
+<rect x="54" y="815" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--bookings--id-overview">
+<rect x="54" y="817" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/overview</text>
+<text x="126" y="863" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 진행 단계, 결제 안내, 설문 진행률, 확정 일정</text>
+<rect x="54" y="877" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-1-2">
+<text x="54" y="921" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">설문과 희망 일정</text>
+<rect x="54" y="934" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--bookings--id-survey">
+<rect x="54" y="953" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/survey</text>
+<text x="126" y="999" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 답변, 완료 페이지, 설문 revision 조회</text>
+<rect x="54" y="1013" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-PUT--bookings--id-survey">
+<rect x="54" y="1015" width="60" height="25" fill="#eeeaf9" rx="4"/>
+<text x="60" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#51478b">PUT</text>
+<text x="126" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/survey</text>
+<text x="126" y="1061" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · revision, answers, pageDone을 보내 임시 저장</text>
+<rect x="54" y="1075" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--bookings--id-survey-submit">
+<rect x="54" y="1077" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/survey/submit</text>
+<text x="126" y="1123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 필수 답변과 사진 검증 후 제출</text>
+<rect x="54" y="1137" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--bookings--id-time-options-availability">
+<rect x="54" y="1139" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/time-options/availability</text>
+<text x="126" y="1185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 기존 후보가 모두 불가능할 때 대체 일정 조회</text>
+<rect x="54" y="1199" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-PUT--bookings--id-time-options">
+<rect x="54" y="1201" width="60" height="25" fill="#eeeaf9" rx="4"/>
+<text x="60" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#51478b">PUT</text>
+<text x="126" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/time-options</text>
+<text x="126" y="1247" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · previousOptionIds와 timeOptions로 후보 교체</text>
+<rect x="54" y="1261" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-1-3">
+<text x="54" y="1305" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">사진과 소셜 계정</text>
+<rect x="54" y="1318" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--uploads">
+<rect x="54" y="1337" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/uploads</text>
+<text x="126" y="1383" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">예약 접근 권한 · shootId로 볼 수 있는 파일만 조회</text>
+<rect x="54" y="1397" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--uploads">
+<rect x="54" y="1399" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/uploads</text>
+<text x="126" y="1445" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">업로드 권한 · multipart의 shootId, kind, file로 등록</text>
+<rect x="54" y="1459" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--uploads--uploadId-blob">
+<rect x="54" y="1461" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/uploads/:uploadId/blob</text>
+<text x="126" y="1507" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">파일 접근 권한 · 원본 바이트 다운로드</text>
+<rect x="54" y="1521" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--auth-customer-social">
+<rect x="54" y="1523" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/social</text>
+<text x="126" y="1569" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 소셜 연결 상태와 이용 가능한 제공자 확인</text>
+<rect x="54" y="1583" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-customer-social--provider-start">
+<rect x="54" y="1585" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/social/:provider/start</text>
+<text x="126" y="1631" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 선택한 제공자의 계정 연결 시작</text>
+<rect x="54" y="1645" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-customer-social--provider-finish">
+<rect x="54" y="1647" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/social/:provider/finish</text>
+<text x="126" y="1693" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · state와 code를 검증해 연결 완료</text>
+<rect x="54" y="1707" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-1-4">
+<text x="54" y="1751" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">이전 접수 화면과의 호환</text>
+<rect x="54" y="1764" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--calendar">
+<rect x="54" y="1783" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="60" y="1803" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="126" y="1803" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/calendar</text>
+<text x="126" y="1829" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · /availability와 같은 가능 시간 조회</text>
+<rect x="54" y="1843" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--start">
+<rect x="54" y="1845" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="60" y="1865" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="126" y="1865" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/start</text>
+<text x="126" y="1891" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 이전 단일 희망 시간 형식의 접수도 지원</text>
+<rect x="54" y="1905" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+</g>
+<g id="column-2">
+<rect x="761" y="345" width="675" height="90" fill="#e0ebe5" rx="7"/>
+<text x="781" y="384" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">촬영 운영</text>
+<text x="781" y="415" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#415963">수기 등록 → 배정 → 확정 → 후속 안내</text>
+<g id="section-2-1">
+<text x="761" y="475" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">예약 보드와 촬영 상세</text>
+<rect x="761" y="488" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-POST--staff-bookings">
+<rect x="761" y="507" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/bookings</text>
+<text x="833" y="553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 수기 접수자 정보를 로그인한 직원으로 기록 · 201</text>
+<rect x="761" y="567" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--shoots">
+<rect x="761" y="569" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots</text>
+<text x="833" y="615" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">역할별 조회 · q, group, limit, cursor, includeCancelled</text>
+<rect x="761" y="629" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--shoots-board">
+<rect x="761" y="631" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/board</text>
+<text x="833" y="677" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 기간·상태 필터와 단계별 집계가 있는 보드</text>
+<rect x="761" y="691" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--shoots--shootId">
+<rect x="761" y="693" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId</text>
+<text x="833" y="739" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">역할별 조회 · assignment=deferred로 후보 계산 연기</text>
+<rect x="761" y="753" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--shoots--shootId-assignment-options">
+<rect x="761" y="755" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/assignment-options</text>
+<text x="833" y="801" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 배정 창에서 담당자 후보와 변경 버전 조회</text>
+<rect x="761" y="815" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--schedule">
+<rect x="761" y="817" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/schedule</text>
+<text x="833" y="863" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · week 기준 주간 촬영 일정과 점유 시간 조회</text>
+<rect x="761" y="877" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-2-2">
+<text x="761" y="921" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">담당자 배정과 일정 확정</text>
+<rect x="761" y="934" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-POST--bookings--id-assignments">
+<rect x="761" y="953" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/assignments</text>
+<text x="833" y="999" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · revision, 담당자, 변경 사유를 보내 배정</text>
+<rect x="761" y="1013" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--bookings--id-notes">
+<rect x="761" y="1015" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/notes</text>
+<text x="833" y="1061" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영·담당 디렉터 · Idempotency-Key로 내부 메모 중복 방지</text>
+<rect x="761" y="1075" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-PUT--bookings--id-confirmation">
+<rect x="761" y="1077" width="60" height="25" fill="#eeeaf9" rx="4"/>
+<text x="767" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#51478b">PUT</text>
+<text x="833" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/confirmation</text>
+<text x="833" y="1123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">담당 디렉터 · optionId와 location으로 일정 확정·변경</text>
+<rect x="761" y="1137" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--shoots--shootId-actions">
+<rect x="761" y="1139" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/actions</text>
+<text x="833" y="1185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">업무별 권한 · 입금 신고, 촬영 진행 등 상태 변경</text>
+<rect x="761" y="1199" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-customer-link--shootId">
+<rect x="761" y="1201" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer-link/:shootId</text>
+<text x="833" y="1247" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 개인 링크 재발급 및 이전 링크 회수</text>
+<rect x="761" y="1261" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-2-3">
+<text x="761" y="1305" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">알림과 후속 안내</text>
+<rect x="761" y="1318" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--staff-inbox">
+<rect x="761" y="1337" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/inbox</text>
+<text x="833" y="1383" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">직원 본인 · 자신에게 배정된 알림과 발송 상태 조회</text>
+<rect x="761" y="1397" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--notifications">
+<rect x="761" y="1399" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/notifications</text>
+<text x="833" y="1445" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 처리할 알림 목록 조회</text>
+<rect x="761" y="1459" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--notifications--id-complete">
+<rect x="761" y="1461" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/notifications/:id/complete</text>
+<text x="833" y="1507" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 알림을 처리 완료로 기록</text>
+<rect x="761" y="1521" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--shoots--shootId-messages">
+<rect x="761" y="1523" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/messages</text>
+<text x="833" y="1569" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영·담당 디렉터 · 촬영별 안내 목록 조회</text>
+<rect x="761" y="1583" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--shoots--shootId-messages--templateKey-complete">
+<rect x="761" y="1585" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="767" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="833" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/messages/:templateKey/complete</text>
+<text x="833" y="1631" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영·담당 디렉터 · 해당 촬영의 안내 완료 기록</text>
+<rect x="761" y="1645" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--templates">
+<rect x="761" y="1647" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/templates</text>
+<text x="833" y="1693" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 안내 템플릿 목록 조회</text>
+<rect x="761" y="1707" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--campaigns">
+<rect x="761" y="1709" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/campaigns</text>
+<text x="833" y="1755" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 캠페인 목록 조회</text>
+<rect x="761" y="1769" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--followups">
+<rect x="761" y="1771" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="767" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="833" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/followups</text>
+<text x="833" y="1817" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 후속 연락 대상과 진행 상태 조회</text>
+<rect x="761" y="1831" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+</g>
+<g id="column-3">
+<rect x="1468" y="345" width="675" height="90" fill="#e0ebe5" rx="7"/>
+<text x="1488" y="384" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">인증·관리</text>
+<text x="1488" y="415" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#415963">직원 접속 방법과 운영 권한</text>
+<g id="section-3-1">
+<text x="1468" y="475" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">직원 로그인과 세션</text>
+<rect x="1468" y="488" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--auth-staff-options">
+<rect x="1468" y="507" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/staff/options</text>
+<text x="1540" y="553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 사용 가능한 직원 로그인 방식 조회</text>
+<rect x="1468" y="567" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-staff-request">
+<rect x="1468" y="569" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/staff/request</text>
+<text x="1540" y="615" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 회사 이메일로 로그인 링크 요청 · 202</text>
+<rect x="1468" y="629" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-staff-confirm">
+<rect x="1468" y="631" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/staff/confirm</text>
+<text x="1540" y="677" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 이메일의 token 검증 후 직원 세션 발급</text>
+<rect x="1468" y="691" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--session">
+<rect x="1468" y="693" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/session</text>
+<text x="1540" y="739" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">로그인 · 현재 사용자와 접근 범위 확인</text>
+<rect x="1468" y="753" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--auth-logout">
+<rect x="1468" y="755" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/logout</text>
+<text x="1540" y="801" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 현재 세션 종료 및 쿠키 만료</text>
+<rect x="1468" y="815" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-3-2">
+<text x="1468" y="859" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">대표 전용 설정과 계정</text>
+<rect x="1468" y="872" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-GET--settings--section">
+<rect x="1468" y="891" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="911" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="911" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings/:section</text>
+<text x="1540" y="937" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · operations 또는 catalog 설정 조회</text>
+<rect x="1468" y="951" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--settings--section">
+<rect x="1468" y="953" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings/:section</text>
+<text x="1540" y="999" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 운영·상품·근무/자격·휴무·캠페인 설정 저장</text>
+<rect x="1468" y="1013" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--settings-history">
+<rect x="1468" y="1015" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings/history</text>
+<text x="1540" y="1061" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 변경 전후와 작업자 이력 조회</text>
+<rect x="1468" y="1075" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--settings">
+<rect x="1468" y="1077" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings</text>
+<text x="1540" y="1123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 기존 통합 설정 조회</text>
+<rect x="1468" y="1137" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--settings">
+<rect x="1468" y="1139" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings</text>
+<text x="1540" y="1185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 기존 통합 경로로 설정 변경</text>
+<rect x="1468" y="1199" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--templates--key">
+<rect x="1468" y="1201" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/templates/:key</text>
+<text x="1540" y="1247" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 안내 템플릿 수정</text>
+<rect x="1468" y="1261" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--staff">
+<rect x="1468" y="1263" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1283" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1283" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff</text>
+<text x="1540" y="1309" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 직원 계정 목록 조회</text>
+<rect x="1468" y="1323" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--staff">
+<rect x="1468" y="1325" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1345" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1345" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff</text>
+<text x="1540" y="1371" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 이름, 이메일, 역할로 직원 등록 · 201</text>
+<rect x="1468" y="1385" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--staff--id">
+<rect x="1468" y="1387" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1407" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1407" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/:id</text>
+<text x="1540" y="1433" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · version을 확인해 역할 또는 활성 상태 변경</text>
+<rect x="1468" y="1447" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--staff--id-revoke-sessions">
+<rect x="1468" y="1449" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1469" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1469" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/:id/revoke-sessions</text>
+<text x="1540" y="1495" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · version을 확인해 직원 세션 회수</text>
+<rect x="1468" y="1509" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+<g id="section-3-3">
+<text x="1468" y="1553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">지표와 테스트</text>
+<rect x="1468" y="1566" width="675" height="2" fill="#87a99e" rx="0"/>
+<g id="route-POST--analytics-events">
+<rect x="1468" y="1585" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/analytics/events</text>
+<text x="1540" y="1631" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 이용 이벤트 수집 · 202</text>
+<rect x="1468" y="1645" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--analytics-metrics">
+<rect x="1468" y="1647" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/analytics/metrics</text>
+<text x="1540" y="1693" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 운영 지표 조회</text>
+<rect x="1468" y="1707" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--health">
+<rect x="1468" y="1709" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/health</text>
+<text x="1540" y="1755" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 서버와 저장소 상태 조회</text>
+<rect x="1468" y="1769" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--statuses">
+<rect x="1468" y="1771" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/statuses</text>
+<text x="1540" y="1817" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 촬영 상태 및 단계 목록 조회</text>
+<rect x="1468" y="1831" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-GET--demo">
+<rect x="1468" y="1833" width="60" height="25" fill="#e2f0f3" rx="4"/>
+<text x="1474" y="1853" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
+<text x="1540" y="1853" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/demo</text>
+<text x="1540" y="1879" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">데모 환경 · 가상 데이터 조회</text>
+<rect x="1468" y="1893" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+<g id="route-POST--demo-session">
+<rect x="1468" y="1895" width="60" height="25" fill="#f8edd8" rx="4"/>
+<text x="1474" y="1915" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
+<text x="1540" y="1915" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/demo/session</text>
+<text x="1540" y="1941" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">허용된 테스트 환경 · 가상 직원 역할 세션 발급</text>
+<rect x="1468" y="1955" width="675" height="1" fill="#d1ddd9" rx="0"/>
+</g>
+</g>
+</g>
+<g id="integration-examples">
+<rect x="0" y="2009" width="2200" height="350" fill="#e6eeea" rx="0"/>
+<text x="54" y="2064" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">연동 예시와 오류 처리</text>
+<text x="54" y="2119" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#006657">설문을 임시 저장할 때</text>
+<text x="54" y="2161" font-family="Roboto Mono, Consolas, monospace" font-size="18" font-weight="700" fill="#162b35">PUT /api/bookings/:id/survey</text>
+<text x="54" y="2192" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="400" fill="#162b35">{"revision": 3, "answers": {}, "pageDone": []}</text>
+<text x="54" y="2238" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">revision은 직전 조회값을 사용합니다. 409 SURVEY_CHANGED를 받으면</text>
+<text x="54" y="2265" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">최신 응답과 입력을 비교한 뒤 다시 저장합니다.</text>
+<text x="761" y="2119" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#006657">내부 메모를 재전송할 때</text>
+<text x="761" y="2161" font-family="Roboto Mono, Consolas, monospace" font-size="18" font-weight="700" fill="#162b35">POST /api/bookings/:id/notes</text>
+<text x="761" y="2192" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="400" fill="#162b35">Idempotency-Key: note-example-0001</text>
+<text x="761" y="2238" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">본문은 {"text":"고객이 요청한 촬영 장소를 확인함"}입니다. 재시도는</text>
+<text x="761" y="2265" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">같은 키를 씁니다. 키는 같고 본문이 다르면 409 NOTE_CONFLICT입니다.</text>
+<text x="1468" y="2119" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#006657">디렉터가 일정을 확정할 때</text>
+<text x="1468" y="2161" font-family="Roboto Mono, Consolas, monospace" font-size="18" font-weight="700" fill="#162b35">PUT /api/bookings/:id/confirmation</text>
+<text x="1468" y="2192" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#162b35">{"optionId":"opt-1","location":"스튜디오 입구"}</text>
+<text x="1468" y="2238" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">opt-1 자리에 실제 희망 후보 ID를 넣습니다. 기존 확정을 변경할 때는</text>
+<text x="1468" y="2265" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">previousOptionId와 previousConfirmedAt을 함께 보냅니다.</text>
+<text x="54" y="2326" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#162b35">JSON 성공 응답은 {data}, 오류는 {error: {code, message}}입니다.   401은 로그인 필요, 403은 권한 부족, 409는 상태 충돌입니다. 파일 다운로드는 바이너리를 반환합니다.</text>
+</g>
+<g id="release-scope">
+<text x="54" y="2408" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="21" font-weight="700" fill="#006657">운영 연동</text>
+<text x="190" y="2408" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="400" fill="#415963">직접결제 PG와 직원 카카오톡 발송사는 미정입니다. 직접결제 승인은 테스트용이며, 직원 알림은 배정·확정 때 발송 대기열에 기록합니다.</text>
+</g>
+</svg>
