@@ -35,8 +35,10 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     const startTimes = [
       '2026-01-14T15:00:00Z',
       null,
-      '2026-01-14T14:59:00Z',
       '2026-01-16T04:00:00Z',
+      '2026-01-16T05:00:00Z',
+      '2026-01-14T16:30:00Z',
+      '2026-01-14T14:59:00Z',
     ];
     const shoots = labels.map((_, index) => ({
       id: `sample-${index}`,
@@ -243,6 +245,8 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         .getByText('완료', { exact: true })
         .first()
         .evaluate((node) => getComputedStyle(node.parentElement).color);
+      assert.equal(await textColor('1/16 (금) 14:00'), neutral);
+      assert.equal(await textColor('1/15 (목) 01:30'), neutral);
       assert.equal(await textColor('1/14 (수) 23:59'), neutral);
       assert.doesNotMatch(await board.innerText(), /이전 상태 문구|다음:/);
       const badgeColors = await board
