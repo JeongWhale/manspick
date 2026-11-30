@@ -23,7 +23,9 @@ export function ManualRegistration({ onCreated }: RegistrationProps) {
 
   return (
     <>
-      <Button onClick={openFreshForm}>+ 고객 수동 등록</Button>
+      <Button size="sm" className={styles.registrationButton} onClick={openFreshForm}>
+        + 고객 수동 등록
+      </Button>
       <RegistrationDialog key={formKey} open={open} onOpenChange={setOpen} onCreated={onCreated} />
     </>
   );

@@ -74,12 +74,55 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         },
       });
     });
+    await page.route('**/api/catalog', (route) =>
+      route.fulfill({ json: { data: { packages: [], addons: [] } } }),
+    );
+    await page.route('**/api/availability?*', (route) =>
+      route.fulfill({ json: { data: { days: [] } } }),
+    );
+    await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(new URL('/?view=board', appUrl).href);
     const board = page.getByRole('region', { name: '6단계 촬영 보드' });
     await board.waitFor();
-    for (const width of [1440, 390]) {
+    for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const main = page.getByRole('main');
+      const register = main.getByRole('button', { name: '+ 고객 수동 등록', exact: true });
+      const registerBox = await register.boundingBox();
+      assert.ok(registerBox && registerBox.width < 130, `${width}px 화면의 수동 등록 버튼 너비`);
+      assert.equal(registerBox.height, 36);
+      await register.click();
+      const dialog = page.getByRole('dialog', { name: '고객 수동 등록', exact: true });
+      await dialog.getByRole('textbox', { name: '고객 이름' }).waitFor();
+      await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      const disclosure = main.getByRole('button', { name: '필터', exact: true });
+      const filterGroups = ['촬영 기간', '담당 및 상품', '안내 및 요청'].map((name) =>
+        main.getByRole('group', { name, exact: true }),
+      );
+      const week = main.getByRole('button', { name: '이번 주', exact: true });
+      assert.ok(await main.getByRole('searchbox').isVisible());
+      if (width === 390) {
+        assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+        for (const group of filterGroups) assert.equal(await group.isVisible(), false);
+        await disclosure.press('Enter');
+        assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
+        for (const group of filterGroups) assert.ok(await group.isVisible());
+        await week.click();
+        await disclosure.click();
+        assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+        assert.equal(await week.isVisible(), false);
+        assert.ok(await main.getByRole('searchbox').isVisible());
+        await disclosure.press('Space');
+        assert.equal(await week.getAttribute('aria-pressed'), 'true');
+        await main.getByRole('button', { name: '초기화', exact: true }).click();
+        await disclosure.click();
+        await board.waitFor();
+      } else {
+        assert.equal(await disclosure.isVisible(), false);
+        for (const group of filterGroups) assert.ok(await group.isVisible());
+        assert.equal(await week.getAttribute('aria-pressed'), 'false');
+      }
       const heading = main.getByRole('heading', { level: 1, name: '고객 보드' });
       assert.ok(await heading.isVisible());
       const titleBox = await heading.boundingBox();

@@ -13,13 +13,17 @@
   align-items: baseline;
   column-gap: var(--mp-space-12);
 }
+.screen > header button.registrationButton[data-size='sm'] {
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  padding: 0 var(--mp-space-12);
+  border-radius: var(--mp-radius-8);
+  font-size: var(--mp-type-label-s-size);
+}
 @media (max-width: 600px) {
   .screen > header > div:not(:first-child) {
     width: auto;
-  }
-  .screen > header button[data-size] {
-    min-width: 0;
-    padding-inline: var(--mp-space-16);
   }
 }
 .toolbar {
@@ -33,6 +37,12 @@
 .toolbar > div:first-child {
   flex: 1 1 224px;
   max-width: 320px;
+}
+.toolbar .filterToggle {
+  display: none;
+}
+.filterOptions {
+  display: contents;
 }
 .filterGroup {
   display: flex;
@@ -214,6 +224,22 @@
   .toolbar > div:first-child {
     flex-basis: 100%;
     max-width: none;
+  }
+  .toolbar .filterToggle {
+    display: flex;
+    justify-content: space-between;
+    min-height: 44px;
+  }
+  .filterToggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .filterOptions {
+    display: grid;
+    width: 100%;
+    gap: var(--mp-space-12);
+  }
+  .filterOptions[data-open='false'] {
+    display: none;
   }
   .kanban {
     grid-auto-columns: clamp(224px, 70%, 280px);

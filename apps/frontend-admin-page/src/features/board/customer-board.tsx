@@ -1,7 +1,8 @@
 // 고객 보드의 촬영을 검색·필터링하고 단계별 카드로 표시합니다.
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ShootBoardDTO } from '@manspick/contracts';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
+import { Icon } from '@manspick/design-system/icons';
 import { TextField } from '@manspick/design-system/patterns';
 import { api } from '@manspick/web/client';
 import { PageHeading } from '../workspace/page-heading';
@@ -23,6 +24,8 @@ type BoardFilters = typeof defaultBoardFilters;
 
 export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean }) {
   const [filters, setFilters] = useState(defaultBoardFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
@@ -98,99 +101,113 @@ export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean
           value={filters.search}
           onValueChange={(value) => set('search', value)}
         />
-        <div className={styles.filterGroup} role="group" aria-label="촬영 기간">
-          {(
-            [
-              ['all', '전체'],
-              ['today', '오늘 촬영'],
-              ['week', '이번 주'],
-            ] as const
-          ).map(([value, label]) => (
+        <Button
+          variant="secondary"
+          size="sm"
+          fullWidth
+          className={styles.filterToggle}
+          aria-expanded={filtersOpen}
+          aria-controls={filtersId}
+          trailingIcon={<Icon name="solar/alt-arrow-down-linear" size={18} />}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          필터
+        </Button>
+        <div id={filtersId} className={styles.filterOptions} data-open={filtersOpen}>
+          <div className={styles.filterGroup} role="group" aria-label="촬영 기간">
+            {(
+              [
+                ['all', '전체'],
+                ['today', '오늘 촬영'],
+                ['week', '이번 주'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                type="button"
+                className={styles.pill}
+                data-active={filters.scope === value}
+                aria-pressed={filters.scope === value}
+                key={value}
+                onClick={() => set('scope', filters.scope === value ? 'all' : value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.filterGroup} role="group" aria-label="담당 및 상품">
+            <select
+              className={styles.pill}
+              aria-label="디렉터"
+              value={filters.director}
+              onChange={(event) => set('director', event.target.value)}
+            >
+              <option value="all">디렉터: 전체</option>
+              {facets?.directors.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select
+              className={styles.pill}
+              aria-label="패키지"
+              value={filters.packageId}
+              onChange={(event) => set('packageId', event.target.value)}
+            >
+              <option value="all">패키지: 전체</option>
+              {facets?.packages.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select
+              className={styles.pill}
+              aria-label="부가서비스"
+              value={filters.addonId}
+              onChange={(event) => set('addonId', event.target.value)}
+            >
+              <option value="">부가서비스: 전체</option>
+              {facets?.addons.map((addon) => (
+                <option key={addon.id} value={addon.id}>
+                  {addon.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className={styles.filterGroup} role="group" aria-label="안내 및 요청">
             <button
               type="button"
               className={styles.pill}
-              data-active={filters.scope === value}
-              aria-pressed={filters.scope === value}
-              key={value}
-              onClick={() => set('scope', filters.scope === value ? 'all' : value)}
+              data-active={filters.pending}
+              aria-pressed={filters.pending}
+              onClick={() => set('pending', !filters.pending)}
             >
-              {label}
+              미발송 안내만
             </button>
-          ))}
-        </div>
-        <div className={styles.filterGroup} role="group" aria-label="담당 및 상품">
-          <select
-            className={styles.pill}
-            aria-label="디렉터"
-            value={filters.director}
-            onChange={(event) => set('director', event.target.value)}
-          >
-            <option value="all">디렉터: 전체</option>
-            {facets?.directors.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select
-            className={styles.pill}
-            aria-label="패키지"
-            value={filters.packageId}
-            onChange={(event) => set('packageId', event.target.value)}
-          >
-            <option value="all">패키지: 전체</option>
-            {facets?.packages.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select
-            className={styles.pill}
-            aria-label="부가서비스"
-            value={filters.addonId}
-            onChange={(event) => set('addonId', event.target.value)}
-          >
-            <option value="">부가서비스: 전체</option>
-            {facets?.addons.map((addon) => (
-              <option key={addon.id} value={addon.id}>
-                {addon.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.filterGroup} role="group" aria-label="안내 및 요청">
-          <button
-            type="button"
-            className={styles.pill}
-            data-active={filters.pending}
-            aria-pressed={filters.pending}
-            onClick={() => set('pending', !filters.pending)}
-          >
-            미발송 안내만
-          </button>
-          <button
-            type="button"
-            className={`${styles.pill} ${styles.requestPill}`}
-            data-active={requestsSelected}
-            aria-pressed={requestsSelected}
-            disabled={requestsOnly}
-            onClick={() => set('requests', !filters.requests)}
-          >
-            ● 요청 있음 {counts?.requests ?? '–'}
-          </button>
-          {JSON.stringify(filters) !== JSON.stringify(defaultBoardFilters) && (
             <button
               type="button"
-              className={styles.reset}
-              onClick={() => {
-                setPage(1);
-                setFilters(defaultBoardFilters);
-              }}
+              className={`${styles.pill} ${styles.requestPill}`}
+              data-active={requestsSelected}
+              aria-pressed={requestsSelected}
+              disabled={requestsOnly}
+              onClick={() => set('requests', !filters.requests)}
             >
-              초기화
+              ● 요청 있음 {counts?.requests ?? '–'}
             </button>
-          )}
+            {JSON.stringify(filters) !== JSON.stringify(defaultBoardFilters) && (
+              <button
+                type="button"
+                className={styles.reset}
+                onClick={() => {
+                  setPage(1);
+                  setFilters(defaultBoardFilters);
+                }}
+              >
+                초기화
+              </button>
+            )}
+          </div>
         </div>
       </div>
       {current?.error ? (
