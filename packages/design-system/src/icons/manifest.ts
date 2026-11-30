@@ -61,6 +61,7 @@ import solarUserHandUpBold from '../assets/icons/solar/user-hand-up-bold.svg?url
 import solarUserIdBold from '../assets/icons/solar/user-id-bold.svg?url';
 import solarUsersGroupRoundedBold from '../assets/icons/solar/users-group-rounded-bold.svg?url';
 import solarWalletBold from '../assets/icons/solar/wallet-bold.svg?url';
+import compatBell from '../assets/icons/compat/bell.svg?url';
 import compatClock from '../assets/icons/compat/clock.svg?url';
 import compatSearch from '../assets/icons/compat/search.svg?url';
 import compatSettings from '../assets/icons/compat/settings.svg?url';
@@ -146,6 +147,7 @@ const customerIconManifest = {
 
 // Compatibility artwork has no matching asset in the 53-icon Figma export.
 export const compatibilityIconManifest = {
+  'compat/bell': compatBell,
   'compat/clock': compatClock,
   'compat/search': compatSearch,
   'compat/settings': compatSettings,
@@ -159,6 +161,7 @@ export const iconAliases = {
   check: 'solar/check-read-bold',
   close: 'solar/close-circle-linear',
   calendar: 'solar/calendar-bold',
+  bell: 'compat/bell',
   camera: 'solar/camera-bold',
   board: 'solar/checklist-minimalistic-bold',
   people: 'solar/users-group-rounded-bold',

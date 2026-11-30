@@ -164,22 +164,31 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         assert.equal(await card(name).locator('a button').count(), 0);
       }
       await checkSurface(card('복수'));
+      const expectedIcons = {
+        [schedule]: 'calendar',
+        [remind]: 'bell',
+        [deliver]: 'solar/arrow-right-linear',
+        [review]: 'solar/arrow-right-linear',
+      };
       const appearances = await board.getByRole('button').evaluateAll((buttons) =>
         buttons.map((button) => {
           const style = getComputedStyle(button);
-          const arrow = button.querySelector(
-            ':scope > svg[data-icon="solar/arrow-right-linear"]:last-child',
-          );
+          const icon = button.querySelector(':scope > svg:last-child');
           return {
+            label: button.textContent.trim(),
             colors: [style.backgroundColor, style.borderColor, style.color],
-            arrowInset:
-              arrow && button.getBoundingClientRect().right - arrow.getBoundingClientRect().right,
+            name: icon?.dataset.icon,
+            drawn: icon?.querySelector('use')?.getBBox().width > 0,
+            inset:
+              icon && button.getBoundingClientRect().right - icon.getBoundingClientRect().right,
           };
         }),
       );
-      for (const { colors, arrowInset } of appearances) {
+      for (const { label, colors, name, drawn, inset } of appearances) {
+        assert.equal(name, expectedIcons[label], label);
+        assert.ok(drawn, label);
         assert.deepEqual(colors, appearances[0].colors);
-        assert.ok(arrowInset !== null && arrowInset > 0 && arrowInset < 16);
+        assert.ok(inset !== null && inset > 0 && inset < 16, label);
       }
       const headers = await board.locator('[data-stage] > header').evaluateAll((nodes) =>
         nodes.map((node) => {

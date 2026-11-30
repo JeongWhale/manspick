@@ -51,6 +51,8 @@ yarn storybook:build    # 정적 결과물은 .local/storybook-static
 
 ### 아이콘
 
+`calendar`는 Solar 캘린더를, `bell`은 알림용으로 직접 그린 종 모양 SVG를 표시한다. 두 아이콘 모두 버튼의 글자색을 따른다.
+
 `googleSignInLogo`는 `@manspick/design-system/assets`에서 제공하는 20×20 SVG입니다. Google이 배포한 Android + Web용 Light 사각 버튼 SVG에서 G 영역을 추출해 원본의 도형과 그라디언트를 보존했습니다. 로그인 버튼 문구 옆에 표시하며, Google 상표 사용에는 Google의 브랜드 가이드가 적용됩니다. [Google Identity 로그인 브랜드 가이드](https://developers.google.com/identity/branding-guidelines) · [원본 SVG 배포본](https://developers.google.com/static/identity/images/signin-assets.zip)
 
 원본 SVG는 Figma에서 내보냈다. `src/assets/icons/`의 `compat/`, `customer/`, `site/`에는 각각 앱 호환 도형, 고객 화면 도형, 공개 사이트 아이콘을 둔다. 고객 상단바 로고는 `customerLogo`로 제공한다. 변경 후 `node scripts/generate-icon-sprite.mjs`로 스프라이트를 만들고 같은 명령에 `--check`를 붙여 검사한다. [Figma 98 Icons](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=14-2) · [원본 해시](src/assets/icons/figma-export-manifest.json)

@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="compat-bell" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.5 1.5 0 0 1 1.5 1.5v.66a6.5 6.5 0 0 1 5 6.34v3.1c0 1.06.4 2.08 1.12 2.86l.88.95a1 1 0 0 1-.73 1.68H4.23a1 1 0 0 1-.73-1.68l.88-.95A4.2 4.2 0 0 0 5.5 13.6v-3.1a6.5 6.5 0 0 1 5-6.34V3.5A1.5 1.5 0 0 1 12 2Zm-2.7 18.5h5.4a2.8 2.8 0 0 1-5.4 0Z"/></symbol>
   <symbol id="compat-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5l3 2M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0Z"/></symbol>
   <symbol id="compat-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H4v14h5m5-14 7 7-7 7m-5-7h12"/></symbol>
   <symbol id="compat-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>

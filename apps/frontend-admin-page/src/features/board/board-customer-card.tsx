@@ -55,12 +55,20 @@ export function BoardCustomerCard({
       {(needsSchedule || needsReminder || (milestone && onRefresh)) && (
         <div className={styles.cardActions}>
           {needsSchedule && (
-            <Button {...cardButton} onClick={() => setNoticeOpen(true)}>
+            <Button
+              {...cardButton}
+              trailingIcon={<Icon name="calendar" size={14} />}
+              onClick={() => setNoticeOpen(true)}
+            >
               일정 선택
             </Button>
           )}
           {needsReminder && (
-            <Button {...cardButton} onClick={() => setNoticeOpen(true)}>
+            <Button
+              {...cardButton}
+              trailingIcon={<Icon name="bell" size={14} />}
+              onClick={() => setNoticeOpen(true)}
+            >
               설문 요청 알림
             </Button>
           )}
