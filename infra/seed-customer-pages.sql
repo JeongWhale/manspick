@@ -11,7 +11,7 @@ INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_sn
 SELECT s.id,s.id||'-customer',s.token_hash,s.status,p.id,
  json_object('id',p.id,'name',p.name,'price',p.price_krw,'originalPrice',p.original_price_krw,
              'duration',p.shoot_duration_minutes,'outfits',p.outfits,'description',p.description),
- p.price_krw,'demo-director',
+ p.price_krw,CASE WHEN s.status='preparing' THEN 'demo-director' END,
  CASE WHEN s.status='preparing' THEN strftime('%Y-%m-%dT02:00:00.000Z','now','+14 days') END,
  CASE WHEN s.status='preparing' THEN strftime('%Y-%m-%dT%H:%M:%fZ',date('now','+14 days'),'2 hours',p.shoot_duration_minutes||' minutes') END
 FROM samples s JOIN packages p ON p.id=s.package_id WHERE 1

@@ -1,36 +1,28 @@
-// 고객 보드의 촬영 목록과 저장 가능한 검색 조건을 표시합니다.
+// 고객 보드의 촬영을 검색·필터링하고 단계별 카드로 표시합니다.
 import { useEffect, useState } from 'react';
 import type { ShootBoardDTO } from '@manspick/contracts';
 import { Button, Loading, Notice } from '@manspick/design-system/components';
-import { Icon } from '@manspick/design-system/icons';
 import { TextField } from '@manspick/design-system/patterns';
 import { api } from '@manspick/web/client';
 import { PageHeading } from '../workspace/page-heading';
-import type { View } from '../workspace/model';
 import { KanbanBoard } from './kanban-board';
-import { ShootTable } from './shoot-table';
 import { ManualRegistration } from './manual-registration';
-import { defaultBoardFilters, restoreBoardFilters, type BoardFilters } from './board-filters';
 import styles from './customer-board.module.css';
 
-type Props = {
-  view: View;
-  actorId?: string;
-  onViewChange: (view: View) => void;
+const defaultBoardFilters = {
+  search: '',
+  packageId: 'all',
+  addonId: '',
+  director: 'all',
+  scope: 'all',
+  pending: false,
+  requests: false,
 };
 
-export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) {
-  const key = `manspick:board-filters:${actorId}`;
-  const [filters, setFilters] = useState<BoardFilters>(() => {
-    if (typeof window === 'undefined') return { ...defaultBoardFilters };
-    try {
-      return restoreBoardFilters(localStorage.getItem(key));
-    } catch {
-      /* 저장소를 사용할 수 없으면 기본 조건으로 표시합니다. */
-    }
-    return { ...defaultBoardFilters };
-  });
-  const [feedback, setFeedback] = useState('');
+type BoardFilters = typeof defaultBoardFilters;
+
+export function CustomerBoard({ requestsOnly = false }: { requestsOnly?: boolean }) {
+  const [filters, setFilters] = useState(defaultBoardFilters);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
@@ -39,15 +31,16 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
     error?: string;
   }>();
   const [lastBoard, setLastBoard] = useState<ShootBoardDTO>();
+  const requestsSelected = filters.requests || requestsOnly;
   const query = new URLSearchParams({
-    kanban: String(view === 'board'),
+    kanban: String(!filters.pending && !requestsSelected),
     search: filters.search,
     packageId: filters.packageId,
     addonId: filters.addonId,
     director: filters.director,
     scope: filters.scope,
     pending: String(filters.pending),
-    requests: String(filters.requests || view === 'requests'),
+    requests: String(requestsSelected),
     page: String(page),
   }).toString();
   const requestKey = `${query}:${revision}`;
@@ -82,35 +75,20 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
     setFilters((current) => ({ ...current, [field]: value }));
   };
 
-  function saveFilters() {
-    try {
-      localStorage.setItem(key, JSON.stringify(filters));
-      setFeedback('이 브라우저에 필터를 저장했습니다.');
-    } catch {
-      setFeedback('필터를 저장하지 못했습니다. 브라우저 저장 공간을 확인해주세요.');
-    }
-  }
-
   return (
     <div className={styles.screen}>
       <PageHeading
-        title={view === 'requests' ? '고객 요청함' : view === 'list' ? '고객 목록' : '고객 보드'}
+        title={requestsOnly ? '고객 요청함' : '고객 보드'}
         description={counts ? `전체 촬영 ${counts.total}건` : '전체 촬영'}
         actions={
-          <>
-            <Button variant="secondary" onClick={saveFilters}>
-              필터 저장
-            </Button>
-            <ManualRegistration
-              onCreated={async () => {
-                setPage(1);
-                setRevision((value) => value + 1);
-              }}
-            />
-          </>
+          <ManualRegistration
+            onCreated={async () => {
+              setPage(1);
+              setRevision((value) => value + 1);
+            }}
+          />
         }
       />
-      {feedback && <Notice>{feedback}</Notice>}
       <div className={styles.toolbar}>
         <TextField
           className={styles.search}
@@ -120,102 +98,100 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
           value={filters.search}
           onValueChange={(value) => set('search', value)}
         />
-        {(
-          [
-            ['all', '전체'],
-            ['today', '오늘 촬영'],
-            ['week', '이번 주'],
-          ] as const
-        ).map(([value, label]) => (
+        <div className={styles.filterGroup} role="group" aria-label="촬영 기간">
+          {(
+            [
+              ['all', '전체'],
+              ['today', '오늘 촬영'],
+              ['week', '이번 주'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              type="button"
+              className={styles.pill}
+              data-active={filters.scope === value}
+              aria-pressed={filters.scope === value}
+              key={value}
+              onClick={() => set('scope', filters.scope === value ? 'all' : value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.filterGroup} role="group" aria-label="담당 및 상품">
+          <select
+            className={styles.pill}
+            aria-label="디렉터"
+            value={filters.director}
+            onChange={(event) => set('director', event.target.value)}
+          >
+            <option value="all">디렉터: 전체</option>
+            {facets?.directors.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            className={styles.pill}
+            aria-label="패키지"
+            value={filters.packageId}
+            onChange={(event) => set('packageId', event.target.value)}
+          >
+            <option value="all">패키지: 전체</option>
+            {facets?.packages.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            className={styles.pill}
+            aria-label="부가서비스"
+            value={filters.addonId}
+            onChange={(event) => set('addonId', event.target.value)}
+          >
+            <option value="">부가서비스: 전체</option>
+            {facets?.addons.map((addon) => (
+              <option key={addon.id} value={addon.id}>
+                {addon.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={styles.filterGroup} role="group" aria-label="안내 및 요청">
           <button
             type="button"
             className={styles.pill}
-            data-active={filters.scope === value}
-            aria-pressed={filters.scope === value}
-            key={value}
-            onClick={() => set('scope', filters.scope === value ? 'all' : value)}
+            data-active={filters.pending}
+            aria-pressed={filters.pending}
+            onClick={() => set('pending', !filters.pending)}
           >
-            {label}
+            미발송 안내만
           </button>
-        ))}
-        <select
-          className={styles.pill}
-          aria-label="디렉터"
-          value={filters.director}
-          onChange={(event) => set('director', event.target.value)}
-        >
-          <option value="all">디렉터: 전체</option>
-          {facets?.directors.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.pill}
-          aria-label="패키지"
-          value={filters.packageId}
-          onChange={(event) => set('packageId', event.target.value)}
-        >
-          <option value="all">패키지: 전체</option>
-          {facets?.packages.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.pill}
-          aria-label="부가서비스"
-          value={filters.addonId}
-          onChange={(event) => set('addonId', event.target.value)}
-        >
-          <option value="">부가서비스: 전체</option>
-          {facets?.addons.map((addon) => (
-            <option key={addon.id} value={addon.id}>
-              {addon.name}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={styles.pill}
-          data-active={filters.pending}
-          onClick={() => set('pending', !filters.pending)}
-        >
-          미발송 템플릿만
-        </button>
-        <button
-          type="button"
-          className={`${styles.pill} ${styles.requestPill}`}
-          data-active={filters.requests || view === 'requests'}
-          disabled={view === 'requests'}
-          onClick={() => set('requests', !filters.requests)}
-        >
-          ● 요청 있음 {counts?.requests ?? '–'}
-        </button>
-        <Button
-          variant="secondary"
-          size="sm"
-          leadingIcon={
-            <Icon name={view === 'list' ? 'board' : 'solar/hamburger-menu-linear'} size={16} />
-          }
-          onClick={() => onViewChange(view === 'list' ? 'board' : 'list')}
-        >
-          {view === 'list' ? '보드로 보기' : '리스트로 보기'}
-        </Button>
-        {JSON.stringify(filters) !== JSON.stringify(defaultBoardFilters) && (
           <button
             type="button"
-            className={styles.reset}
-            onClick={() => {
-              setPage(1);
-              setFilters({ ...defaultBoardFilters });
-            }}
+            className={`${styles.pill} ${styles.requestPill}`}
+            data-active={requestsSelected}
+            aria-pressed={requestsSelected}
+            disabled={requestsOnly}
+            onClick={() => set('requests', !filters.requests)}
           >
-            초기화
+            ● 요청 있음 {counts?.requests ?? '–'}
           </button>
-        )}
+          {JSON.stringify(filters) !== JSON.stringify(defaultBoardFilters) && (
+            <button
+              type="button"
+              className={styles.reset}
+              onClick={() => {
+                setPage(1);
+                setFilters(defaultBoardFilters);
+              }}
+            >
+              초기화
+            </button>
+          )}
+        </div>
       </div>
       {current?.error ? (
         <Notice tone="error">
@@ -228,12 +204,12 @@ export function CustomerBoard({ view, actorId = 'staff', onViewChange }: Props) 
         <Loading />
       ) : (
         <>
-          {view === 'board' ? (
-            <KanbanBoard shoots={board.shoots} matchesByStage={board.matchesByStage} />
-          ) : (
-            <ShootTable shoots={board.shoots} />
-          )}
-          <nav className={styles.pagination} aria-label="촬영 목록 페이지">
+          <KanbanBoard
+            shoots={board.shoots}
+            matchesByStage={board.matchesByStage}
+            showPendingNotifications={filters.pending}
+          />
+          <nav className={styles.pagination} aria-label="촬영 보드 페이지">
             <Button
               size="sm"
               variant="secondary"

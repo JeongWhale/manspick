@@ -44,7 +44,7 @@ test('the demo login offers current roles and directors see their assigned work 
   assert.equal(resolveView('list', 'director'), 'my-customers');
   assert.equal(resolveView('search', 'director'), 'my-customers');
   assert.equal(resolveView('detail', 'director'), 'my-customers');
-  assert.equal(resolveView('list', 'staff'), 'list');
+  assert.equal(resolveView('list', 'staff'), 'board');
 });
 
 test('shoot screen URLs escape IDs and reserve field screens for directors', () => {
@@ -62,7 +62,6 @@ test('only views rendering the shared shoot list need that request before render
   for (const view of [
     'board',
     'search',
-    'list',
     'requests',
     'calendar',
     'notifications',

@@ -4,7 +4,6 @@ import type { StaffRole } from '@manspick/domain';
 export type View =
   | 'board'
   | 'search'
-  | 'list'
   | 'calendar'
   | 'requests'
   | 'notifications'
@@ -52,7 +51,7 @@ export function resolveView(requested: string | null, role: StaffRole): View {
   const available = visibleMenu(role);
   if (
     (role === 'admin' || role === 'staff') &&
-    (requested === 'list' || requested === 'requests' || requested === 'notifications')
+    (requested === 'requests' || requested === 'notifications')
   )
     return requested;
   const view = requested === 'detail' ? 'search' : requested;

@@ -9,10 +9,6 @@ import { listBoardShoots, listShoots } from '../apps/server/src/shoots/queries.t
 import { hash } from '../apps/server/src/security/crypto.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
 import { handleRequest } from './helpers/server.ts';
-import {
-  defaultBoardFilters,
-  restoreBoardFilters,
-} from '../apps/frontend-admin-page/src/features/board/board-filters.ts';
 
 test('list search and director groups filter all scoped bookings before paging', async (t) => {
   const { env, database } = setup();
@@ -208,28 +204,6 @@ test('assignment writes return the committed timeline event and refresh candidat
   assert.equal(withCandidates.revision, changed.revision + 1);
 });
 
-test('legacy saved filters retain existing values and default the new addon condition to all', () => {
-  const legacy = restoreBoardFilters(
-    JSON.stringify({ search: '김', scope: 'today', pending: true }),
-  );
-  assert.equal(legacy.search, '김');
-  assert.equal(legacy.scope, 'today');
-  assert.equal(legacy.pending, true);
-  assert.equal(legacy.addonId, '');
-  assert.equal(legacy.packageId, 'all');
-  assert.deepEqual(restoreBoardFilters(JSON.stringify({ scope: 'deposit', search: '김' })), {
-    ...defaultBoardFilters,
-    search: '김',
-  });
-  assert.equal(
-    restoreBoardFilters(JSON.stringify({ director: '데모 디렉터' })).director,
-    '디렉터1',
-  );
-  assert.equal(restoreBoardFilters(JSON.stringify({ addonId: 'all' })).addonId, 'all');
-  for (const saved of [null, '{', 'null', '[]', '42', '{"addonId":true,"requests":"yes"}'])
-    assert.deepEqual(restoreBoardFilters(saved), defaultBoardFilters);
-});
-
 function setup() {
   const d1 = new LocalD1();
   const env = { DB: d1 as unknown as D1Database, BUCKET: {} as R2Bucket } satisfies Env;
@@ -311,7 +285,7 @@ test('operator board paginates all shootings with independent counts and search 
         addonId: 'hair',
         search: '촬영 준비중 010-****-1002',
         packageId: 'hybrid',
-        director: '디렉터1',
+        director: '정디렉터',
       }),
       now,
     );

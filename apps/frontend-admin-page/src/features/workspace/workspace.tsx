@@ -110,12 +110,7 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
               </Panel>
             </>
           ) : (
-            <CustomerBoard
-              key={`${session.actor.id}:${view === 'requests'}`}
-              view={view}
-              actorId={session.actor.id}
-              onViewChange={navigate}
-            />
+            <CustomerBoard key={`${session.actor.id}:${view}`} requestsOnly={view === 'requests'} />
           )}
         </div>
       )}

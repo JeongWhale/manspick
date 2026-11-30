@@ -1,4 +1,4 @@
-// 고객 보드의 여섯 열과 내 정보 제출 여부가 데스크톱과 모바일에 표시되는지 확인합니다.
+// 고객 보드의 단계, 디렉터 배정 상태와 미발송 안내 필터를 검증합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,7 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     const shoots = labels.map((_, index) => ({
       id: `sample-${index}`,
       customerName: index === 0 ? '긴이름테스트고객입니다' : `고객 ${index + 1}`,
+      directorName: index % 2 === 0 ? null : '정디렉터',
       packageName: index % 2 === 0 ? '하이브리드' : '원',
       boardStage: index + 1,
       stage: 5,
@@ -43,16 +44,30 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       startsAt: null,
     }));
     await page.route('**/api/shoots/board?*', (route) => {
-      const isBoard = new URL(page.url()).searchParams.get('view') === 'board';
-      assert.equal(new URL(route.request().url()).searchParams.get('kanban'), String(isBoard));
+      const query = new URL(route.request().url()).searchParams;
+      assert.equal(
+        query.get('kanban'),
+        String(query.get('pending') !== 'true' && query.get('requests') !== 'true'),
+      );
+      const pending = query.get('pending') === 'true';
       return route.fulfill({
         json: {
           data: {
-            shoots,
-            matchesByStage: [2, 1, 1, 1, 1, 1],
+            shoots: pending
+              ? [
+                  {
+                    ...shoots[0],
+                    customerName: '입금대기고객',
+                    boardStage: null,
+                    statusLabel: '입금 대기',
+                    pendingNotifications: 1,
+                  },
+                ]
+              : shoots,
+            matchesByStage: pending ? [0, 0, 0, 0, 0, 0] : [2, 1, 1, 1, 1, 1],
             counts: { total: 7, today: 0, pendingTemplates: 0, depositRequests: 0, requests: 0 },
             facets: { directors: [], packages: [], addons: [] },
-            totalMatches: 7,
+            totalMatches: pending ? 1 : 7,
             pageSize: 6,
             page: 1,
           },
@@ -91,6 +106,15 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             return range.getClientRects().length;
           });
         assert.equal(packageLines, 1);
+        const name = shoots[index].directorName;
+        const director = card.getByText(name ?? '디렉터 미정', { exact: true });
+        const [directorRed, directorGreen] = await director.evaluate((node) => {
+          const ctx = document.createElement('canvas').getContext('2d');
+          ctx.fillStyle = getComputedStyle(node).color;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        });
+        assert.ok(name ? directorGreen > directorRed : directorRed > directorGreen);
         const submitted = shoots[index].profileSubmitted;
         const status = card.getByText(submitted ? '완료' : '미완료', { exact: true });
         assert.equal(await card.getAttribute('href'), `/shoots/sample-${index}`);
@@ -132,15 +156,10 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         .evaluateAll((badges) => badges.map((badge) => getComputedStyle(badge).color));
       assert.equal(new Set(badgeColors).size, 6);
     }
-    const listToggle = page.getByRole('button', { name: '리스트로 보기' });
-    assert.equal(await listToggle.getAttribute('data-variant'), 'secondary');
-    assert.ok(await listToggle.locator('svg').isVisible());
-    await listToggle.click();
-    await page.getByRole('region', { name: '촬영 목록' }).waitFor();
-    const boardToggle = page.getByRole('button', { name: '보드로 보기' });
-    assert.equal(await boardToggle.getAttribute('data-variant'), 'secondary');
-    await boardToggle.click();
-    await board.waitFor();
+    assert.equal(
+      await page.getByRole('button', { name: /리스트로 보기|보드로 보기|필터 저장/ }).count(),
+      0,
+    );
     const search = page.getByRole('searchbox');
     const allDates = page.getByRole('button', { name: '전체', exact: true });
     await search.fill('고객');
@@ -162,6 +181,16 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         assert.equal(await allDates.getAttribute('aria-pressed'), String(expected === 'all'));
       }
     }
+    await page.reload();
+    await board.waitFor();
+    assert.equal(await search.inputValue(), '');
+    const pendingChip = page.getByRole('button', { name: '미발송 안내만' });
+    await pendingChip.click();
+    const pendingCard = page.getByRole('region', { name: '단계 외 촬영' }).getByRole('link');
+    await pendingCard.waitFor();
+    assert.match(await pendingCard.innerText(), /입금대기고객/);
+    assert.match(await pendingCard.innerText(), /미발송 안내 1건/);
+    assert.equal(await pendingChip.getAttribute('aria-pressed'), 'true');
   } finally {
     await browser.close();
   }

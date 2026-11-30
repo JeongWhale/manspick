@@ -6,6 +6,7 @@ import { dateTime } from '@manspick/web/format';
 import styles from './customer-board.module.css';
 
 const boardStages = [
+  { stage: null, tone: 'neutral' },
   { stage: 1, tone: 'neutral' },
   { stage: 2, tone: 'blue' },
   { stage: 3, tone: 'amber' },
@@ -17,27 +18,33 @@ const boardStages = [
 export function KanbanBoard({
   shoots,
   matchesByStage,
-}: Pick<ShootBoardDTO, 'shoots' | 'matchesByStage'>) {
+  showPendingNotifications = false,
+}: Pick<ShootBoardDTO, 'shoots' | 'matchesByStage'> & { showPendingNotifications?: boolean }) {
   return (
     <div className={styles.kanban} role="region" aria-label="6단계 촬영 보드" tabIndex={0}>
       {boardStages.map(({ stage, tone }) => {
-        const label = BOARD_STAGE_LABELS[stage - 1];
         const items = shoots.filter((shoot) => shoot.boardStage === stage);
-        const count = matchesByStage[stage - 1] ?? items.length;
+        if (stage === null && !items.length) return null;
+        const label = stage === null ? '단계 외 촬영' : BOARD_STAGE_LABELS[stage - 1];
+        const count = stage === null ? items.length : (matchesByStage[stage - 1] ?? items.length);
         return (
           <section
             className={styles.column}
             key={label}
-            aria-label={`${label} 검색 결과 ${count}건`}
+            aria-label={stage === null ? label : `${label} 검색 결과 ${count}건`}
           >
             <header className={styles.columnHeader}>
-              <StageBadge
-                stage={stage}
-                tone={tone}
-                label={label.replace(' (', '\n(')}
-                className={styles.stage}
-              />
-              <span>{count}</span>
+              {stage === null ? (
+                <strong>{label}</strong>
+              ) : (
+                <StageBadge
+                  stage={stage}
+                  tone={tone}
+                  label={label.replace(' (', '\n(')}
+                  className={styles.stage}
+                />
+              )}
+              <span>{stage === null ? `이 페이지 ${count}건` : count}</span>
             </header>
             <div className={styles.cards}>
               {items.map((shoot) => (
@@ -47,19 +54,34 @@ export function KanbanBoard({
                   title={shoot.customerName}
                   packageLabel={shoot.packageName}
                   status={
-                    stage <= 3 && (
-                      <>
-                        내정보 입력{' '}
-                        <span
-                          className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
-                        >
-                          {shoot.profileSubmitted ? '완료' : '미완료'}
+                    <>
+                      {stage === null && shoot.statusLabel}
+                      {stage !== null && stage <= 3 && (
+                        <>
+                          내정보 입력{' '}
+                          <span
+                            className={shoot.profileSubmitted ? styles.complete : styles.incomplete}
+                          >
+                            {shoot.profileSubmitted ? '완료' : '미완료'}
+                          </span>
+                        </>
+                      )}
+                      {showPendingNotifications && shoot.pendingNotifications > 0 && (
+                        <span className={styles.pendingNotice}>
+                          미발송 안내 {shoot.pendingNotifications}건
                         </span>
-                      </>
-                    )
+                      )}
+                    </>
                   }
                   dateLabel={dateTime(shoot.startsAt, 'compact')}
-                  assignee={shoot.directorName ?? '배정 대기'}
+                  assignee={
+                    <span
+                      className={styles.director}
+                      data-state={shoot.directorName ? 'assigned' : 'unassigned'}
+                    >
+                      {shoot.directorName ?? '디렉터 미정'}
+                    </span>
+                  }
                   className={`${styles.card} ${shoot.pendingRequests > 0 ? styles.attention : ''}`}
                 />
               ))}

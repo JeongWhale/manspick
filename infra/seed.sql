@@ -3,7 +3,7 @@ PRAGMA foreign_keys = ON;
 INSERT INTO staff(id,name,email,role) VALUES
  ('demo-admin','데모 대표','demo-admin@manspick.co.kr','admin'),
  ('demo-staff','데모 운영 담당','demo-staff@manspick.co.kr','staff'),
- ('demo-director','디렉터1','demo-director@manspick.co.kr','director');
+ ('demo-director','정디렉터','demo-director@manspick.co.kr','director');
 UPDATE staff SET hired_on='2024-01-01' WHERE id='demo-director';
 INSERT INTO packages(id,name,price_krw,original_price_krw,shoot_duration_minutes,outfits,description) VALUES
  ('one','원',95000,135000,90,1,'한 벌의 스타일과 자연스러운 첫인상 · iPhone 야외 촬영'),

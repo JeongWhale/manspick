@@ -11,5 +11,7 @@ UPDATE customers SET name='정test'
  WHERE id='demo-page-survey-customer' AND name IN ('체험 고객 · 내 정보','정테스트');
 UPDATE customers SET name='강test'
  WHERE id='demo-page-prep-customer' AND name IN ('체험 고객 · 촬영 준비','강테스트');
-UPDATE staff SET name='디렉터1'
- WHERE id='demo-director' AND role='director' AND name='데모 디렉터';
+UPDATE staff SET name='정디렉터'
+ WHERE id='demo-director' AND role='director' AND name IN ('데모 디렉터','디렉터1');
+UPDATE staff SET name='김디렉터'
+ WHERE id='demo-board-director-2' AND role='director' AND name='디렉터2';
