@@ -42,6 +42,14 @@ export function customerJourneyPaymentState(actor: Actor, shoot: ShootRow) {
 export const bookingCustomerName = `COALESCE((SELECT json_extract(w.profile_json,'$.bookingName')
   FROM shoot_workspace w WHERE w.shoot_id=s.id AND json_valid(w.profile_json)),c.name)`;
 
+// 후보제 예약은 확정한 후보 시각을, 이전 고정 일정 예약은 촬영에 저장된 시각을 사용합니다.
+export const scheduledStart = `COALESCE(
+  (SELECT t.starts_at FROM booking_confirmations c JOIN booking_time_options t ON t.id=c.option_id
+   WHERE c.booking_id=s.id),
+  CASE WHEN NOT EXISTS(SELECT 1 FROM booking_time_options t WHERE t.booking_id=s.id)
+       THEN s.starts_at END
+)`;
+
 export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,
 COALESCE((SELECT state FROM payments WHERE shoot_id=s.id AND kind='base' LIMIT 1),'pending') AS payment_state,
 (SELECT COUNT(*) FROM requests WHERE shoot_id=s.id AND type='deposit' AND state IN ('new','processing')) AS pending_requests,

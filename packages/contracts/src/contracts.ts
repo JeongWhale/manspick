@@ -92,6 +92,17 @@ export interface ShootListPageDTO {
   packages?: { id: string; name: string }[];
   groupCounts?: Record<Exclude<ShootListGroup, 'all'>, number>;
 }
+export interface CustomerListPageDTO {
+  customers: {
+    id: string;
+    name: string;
+    phoneMasked: string;
+    joinedAt: string | null;
+    shoot: Pick<ShootSummary, 'id' | 'packageName' | 'startsAt'> | null;
+  }[];
+  nextCursor?: string;
+  packages?: Pick<PackageDTO, 'id' | 'name'>[];
+}
 export interface ShootBoardRowDTO extends ShootSummary {
   boardStage: 1 | 2 | 3 | 4 | 5 | 6 | null;
   profileSubmitted: boolean;

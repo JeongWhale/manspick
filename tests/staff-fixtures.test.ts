@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type {
+  CustomerListPageDTO,
   SessionDTO,
   ShootBoardDTO,
   ShootListPageDTO,
@@ -237,6 +238,17 @@ test('legacy staff fixtures expose only marked bookings and synthetic staff befo
       list.shoots.filter((s) => s.stage === 3 || s.stage === 4).length,
     );
     const prep = list.shoots.find((shoot) => shoot.id === 'demo-page-prep')!;
+    const directory = await data<CustomerListPageDTO>(
+      await request(`customers?q=1002&packageId=${prep.packageId}&includePackages=true`, cookie),
+    );
+    assert.deepEqual(
+      directory.customers.map((c) => [c.id, c.joinedAt, c.shoot?.id]),
+      [['demo-page-prep-customer', null, 'demo-page-prep']],
+    );
+    assert.deepEqual(
+      (await data<CustomerListPageDTO>(await request('customers', cookie))).customers.length,
+      2,
+    );
     const search = await data<ShootListPageDTO>(
       await request(
         `shoots?q=1002&packageId=${prep.packageId}&limit=20&includePackages=true&distinctCustomers=true`,

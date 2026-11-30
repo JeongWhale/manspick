@@ -98,6 +98,7 @@ test('public staff use the role workflows and share only synthetic data in the p
         'schedule?week=2026-11-30',
         'followups',
         'catalog',
+        'customers?q=1002&packageId=hybrid&includePackages=true',
         'shoots?q=1002&packageId=hybrid&limit=20&includePackages=true&distinctCustomers=true',
         'notifications',
         'shoots/demo-preparation',

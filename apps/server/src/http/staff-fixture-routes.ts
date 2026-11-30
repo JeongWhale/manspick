@@ -19,6 +19,7 @@ import {
   staffFixtureToken,
 } from '../security/staff-fixtures.ts';
 import { listBoardShoots, listShoots } from '../shoots/queries.ts';
+import { listCustomers } from '../shoots/customers.ts';
 import type { Env } from '../runtime/env.ts';
 import { success } from './responses.ts';
 import { jsonBody } from './input.ts';
@@ -90,6 +91,8 @@ export async function staffFixtureRoute(request: Request, env: Env) {
         return success(result.data, 200, [result.cookie]);
       }
       return success(session);
+    case 'GET /api/customers':
+      return success(await listCustomers(env, session.actor, query));
     case 'GET /api/shoots/board':
       return success(await listBoardShoots(env, session.actor, query));
     case 'GET /api/shoots':

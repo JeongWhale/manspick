@@ -26,7 +26,13 @@ import type { Env } from '../runtime/env.ts';
 import { maskPhone } from '../security/phone.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { accessibleShoot, customerJourneyPaymentState, scope, SHOOT_SELECT } from './access.ts';
+import {
+  accessibleShoot,
+  customerJourneyPaymentState,
+  scheduledStart,
+  scope,
+  SHOOT_SELECT,
+} from './access.ts';
 import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
@@ -95,14 +101,6 @@ const listGroups = {
 
 const packageName =
   "CASE WHEN json_valid(package_snapshot) THEN json_extract(package_snapshot,'$.name') END";
-
-// 후보제 예약은 확정한 후보 시각을, 이전 고정 일정 예약은 촬영에 저장된 시각을 사용합니다.
-const scheduledStart = `COALESCE(
-  (SELECT t.starts_at FROM booking_confirmations c JOIN booking_time_options t ON t.id=c.option_id
-   WHERE c.booking_id=s.id),
-  CASE WHEN NOT EXISTS(SELECT 1 FROM booking_time_options t WHERE t.booking_id=s.id)
-       THEN s.starts_at END
-)`;
 
 export async function listShoots(
   env: Env,

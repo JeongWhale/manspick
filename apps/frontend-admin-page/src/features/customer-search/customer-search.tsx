@@ -1,19 +1,20 @@
-// 최근 예약 고객을 이름·전화번호·패키지·촬영 날짜로 찾아 해당 촬영의 상세를 엽니다.
+// 최근 가입순으로 고객을 검색하고 연결된 예약의 상세를 엽니다.
 'use client';
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import type { ShootListPageDTO } from '@manspick/contracts';
+import type { CustomerListPageDTO } from '@manspick/contracts';
 import { Button, EmptyState, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { SelectField, TextField } from '@manspick/design-system/patterns';
+import { koreaDate } from '@manspick/domain';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
 import { shootHref } from '../workspace/model';
 import { PageHeading } from '../workspace/page-heading';
 import styles from './customer-search.module.css';
 
-type Packages = NonNullable<ShootListPageDTO['packages']>;
+type Packages = NonNullable<CustomerListPageDTO['packages']>;
 
 export function CustomerSearch() {
   const [search, setSearch] = useState('');
@@ -22,7 +23,7 @@ export function CustomerSearch() {
   const [packages, setPackages] = useState<Packages>();
   const searchId = useId();
   const filtered = Boolean(search.trim() || packageId || shootDate);
-  const params = new URLSearchParams({ limit: '20', distinctCustomers: 'true' });
+  const params = new URLSearchParams({ limit: '20' });
   if (search.trim()) params.set('q', search.trim());
   if (packageId) params.set('packageId', packageId);
   if (shootDate) params.set('shootDate', shootDate);
@@ -94,7 +95,7 @@ function SearchResults({
   onPackages: (packages: Packages) => void;
 }) {
   const [request, setRequest] = useState({ cursor: '', includePackages: needPackages });
-  const [page, setPage] = useState<ShootListPageDTO>();
+  const [page, setPage] = useState<CustomerListPageDTO>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -105,14 +106,14 @@ function SearchResults({
     if (request.includePackages) params.set('includePackages', 'true');
     const load = async () => {
       try {
-        const next = await api<ShootListPageDTO>(`/shoots?${params}`, {
+        const next = await api<CustomerListPageDTO>(`/customers?${params}`, {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
         if (next.packages) onPackages(next.packages);
         setPage((previous) =>
           request.cursor && previous
-            ? { ...next, shoots: [...previous.shoots, ...next.shoots] }
+            ? { ...next, customers: [...previous.customers, ...next.customers] }
             : next,
         );
       } catch (cause) {
@@ -139,11 +140,11 @@ function SearchResults({
   return (
     <Panel className={styles.results} aria-labelledby="customer-search-results">
       <header className={styles.listHeader}>
-        <h2 id="customer-search-results">{filtered ? '검색 결과' : '최근 예약 고객'}</h2>
-        <span aria-live="polite">{page && `${page.shoots.length}명 표시`}</span>
+        <h2 id="customer-search-results">{filtered ? '검색 결과' : '최근 가입순'}</h2>
+        <span aria-live="polite">{page && `${page.customers.length}명 표시`}</span>
       </header>
       {page &&
-        (page.shoots.length ? (
+        (page.customers.length ? (
           <div>
             <div className={styles.columns} aria-hidden="true">
               <span>고객</span>
@@ -151,32 +152,15 @@ function SearchResults({
               <span>촬영 일정</span>
             </div>
             <ul className={styles.list}>
-              {page.shoots.map((shoot) => (
-                <li key={shoot.id}>
-                  <Link href={shootHref(shoot.id)} prefetch={false} className={styles.row}>
-                    <span className={styles.identity}>
-                      <strong>{shoot.customerName}</strong>
-                      <span className={styles.secondary}>{shoot.phoneMasked}</span>
-                    </span>
-                    <span className={styles.packageName}>{shoot.packageName}</span>
-                    <span className={styles.schedule}>
-                      {shoot.startsAt ? (
-                        <time dateTime={shoot.startsAt}>{dateTime(shoot.startsAt, 'compact')}</time>
-                      ) : (
-                        '일정 미정'
-                      )}
-                    </span>
-                    <span className={styles.detail}>
-                      <span>상세</span>
-                      <Icon name="arrow" size={16} />
-                    </span>
-                  </Link>
+              {page.customers.map((customer) => (
+                <li key={customer.id}>
+                  <CustomerRow customer={customer} />
                 </li>
               ))}
             </ul>
           </div>
         ) : (
-          <EmptyState title={filtered ? '검색 결과가 없습니다' : '예약 고객이 없습니다'} />
+          <EmptyState title={filtered ? '검색 결과가 없습니다' : '등록된 고객이 없습니다'} />
         ))}
       {loading && !page && <Loading />}
       {error && <Notice tone="error">{error}</Notice>}
@@ -195,5 +179,54 @@ function SearchResults({
         </Button>
       ) : null}
     </Panel>
+  );
+}
+
+function CustomerRow({ customer }: { customer: CustomerListPageDTO['customers'][number] }) {
+  const { id, name, phoneMasked, joinedAt, shoot } = customer;
+  const cells = (
+    <>
+      <span className={styles.identity}>
+        <span className={styles.nameAndPhone}>
+          <strong>{name}</strong>
+          <span className={styles.secondary}>{phoneMasked}</span>
+        </span>
+        <span className={styles.secondary}>
+          {joinedAt ? (
+            <>
+              가입일 <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
+            </>
+          ) : (
+            '미가입'
+          )}
+        </span>
+        <span className={styles.secondary}>
+          {joinedAt ? '회원 ID' : '고객 ID'} {id}
+        </span>
+      </span>
+      <span className={styles.packageName}>{shoot?.packageName ?? '예약 내역 없음'}</span>
+      {shoot && (
+        <>
+          <span className={styles.schedule}>
+            {shoot.startsAt ? (
+              <time dateTime={shoot.startsAt}>{dateTime(shoot.startsAt, 'compact')}</time>
+            ) : (
+              '일정 미정'
+            )}
+          </span>
+          <span className={styles.detail}>
+            <span>상세</span>
+            <Icon name="arrow" size={16} />
+          </span>
+        </>
+      )}
+    </>
+  );
+  return shoot ? (
+    <Link href={shootHref(shoot.id)} prefetch={false} className={styles.row}>
+      {cells}
+    </Link>
+  ) : (
+    <div className={styles.row}>{cells}</div>
   );
 }

@@ -1,4 +1,4 @@
-// 최근 고객 목록과 더 보기, 검색 조건 조합·초기화, 개별 예약 상세 진입을 확인합니다.
+// 가입순 고객 목록과 회원 ID, 예약 없는 회원 표시, 필터와 촬영 상세 이동을 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const appUrl = process.env.ADMIN_APP_URL;
 
 test(
-  '고객 검색에서 예약을 더 보거나 이름·연락처·패키지·촬영 날짜로 찾아 상세를 연다',
+  '가입순으로 고객을 더 보고 이름·연락처·패키지·촬영 날짜로 찾아 예약 상세를 연다',
   { skip: !appUrl },
   async () => {
     process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
@@ -20,38 +20,50 @@ test(
         { id: 'profile', name: '프로필' },
         { id: 'hybrid', name: '하이브리드' },
       ];
-      const shoots = Array.from({ length: 22 }, (_, index) => ({
-        id: `booking-${index}`,
-        customerName: index >= 20 ? '김민준' : `예약 고객 ${index + 1}`,
+      const booked = Array.from({ length: 22 }, (_, index) => ({
+        id: `customer-${index}`,
+        name: index >= 20 ? '김민준' : `예약 고객 ${index + 1}`,
         phoneMasked: `010-****-${1000 + index}`,
-        packageId: packages[index % 2].id,
-        packageName: packages[index % 2].name,
-        startsAt: index === 20 ? '2026-12-07T13:00:00+09:00' : '2026-12-06T13:00:00+09:00',
+        joinedAt: index === 21 ? null : new Date(Date.UTC(2026, 10, 29 - index)).toISOString(),
+        shoot: {
+          id: `booking-${index}`,
+          packageName: packages[index % 2].name,
+          startsAt: index === 20 ? '2026-12-07T13:00:00+09:00' : '2026-12-06T13:00:00+09:00',
+        },
       }));
-      const selected = shoots.at(-1);
+      const newest = {
+        id: 'customer-0c60488e-6eb9-45d4-b41c-f43c83d760dd',
+        name: '신규 회원',
+        phoneMasked: '010-****-9999',
+        joinedAt: '2026-11-30T02:00:00.000Z',
+        shoot: null,
+      };
+      const customers = [newest, ...booked];
+      const selected = booked.at(-1);
       let detailRequests = 0;
       await page.route('**/api/session', (route) =>
         route.fulfill({
           json: { data: { actor: { kind: 'staff', role: 'staff', id: 'staff', name: '운영자' } } },
         }),
       );
-      await page.route('**/api/shoots?*', (route) => {
+      await page.route('**/api/customers?*', (route) => {
         const params = new URL(route.request().url()).searchParams;
         const query = params.get('q') ?? '';
-        const matches = shoots.filter(
-          (shoot) =>
-            (!params.get('packageId') || shoot.packageId === params.get('packageId')) &&
-            (!params.has('shootDate') || shoot.startsAt.slice(0, 10) === params.get('shootDate')) &&
-            (shoot.customerName.includes(query) || shoot.phoneMasked.endsWith(query)),
+        const filterPackage = packages.find((item) => item.id === params.get('packageId'));
+        const matches = customers.filter(
+          (customer) =>
+            (!filterPackage || customer.shoot?.packageName === filterPackage.name) &&
+            (!params.has('shootDate') ||
+              customer.shoot?.startsAt.slice(0, 10) === params.get('shootDate')) &&
+            (customer.name.includes(query) || customer.phoneMasked.endsWith(query)),
         );
         const start = Number(params.get('cursor'));
         const limit = Number(params.get('limit'));
         assert.equal(limit, 20);
-        assert.equal(params.get('distinctCustomers'), 'true');
         return route.fulfill({
           json: {
             data: {
-              shoots: matches.slice(start, start + limit),
+              customers: matches.slice(start, start + limit),
               nextCursor: matches.length > start + limit ? String(start + limit) : undefined,
               packages: params.has('includePackages') ? packages : undefined,
             },
@@ -60,11 +72,13 @@ test(
       });
       await page.route(/\/api\/shoots\/booking-\d+(?:\?.*)?$/, (route) => {
         detailRequests++;
-        assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.id}`);
+        assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.shoot.id}`);
         return route.fulfill({
           json: {
             data: {
-              ...selected,
+              ...selected.shoot,
+              customerName: selected.name,
+              phoneMasked: selected.phoneMasked,
               package: { outfits: 1 },
               addons: [],
               payments: [],
@@ -84,8 +98,11 @@ test(
       );
       await page.goto(new URL('/?view=profile', appUrl).href);
       await page.getByRole('link', { name: '고객 검색' }).click();
-      await page.getByRole('heading', { name: '최근 예약 고객' }).waitFor();
-      const rows = page.getByRole('main').locator('li a[href^="/shoots/"]');
+      await page.getByRole('heading', { name: '최근 가입순' }).waitFor();
+      const rows = page
+        .getByRole('region', { name: /최근 가입순|검색 결과/ })
+        .getByRole('listitem');
+      const shootLinks = rows.getByRole('link');
       const more = page.getByRole('button', { name: '더 보기' });
       const search = page.getByRole('searchbox');
       const pack = page.getByRole('combobox', { name: '패키지' });
@@ -93,6 +110,11 @@ test(
       const reset = page.getByRole('button', { name: /초기화/ });
       await more.waitFor();
       assert.equal(await rows.count(), 20);
+      assert.ok(await rows.first().getByText(newest.name, { exact: true }).isVisible());
+      assert.ok(await rows.first().getByText(`회원 ID ${newest.id}`, { exact: true }).isVisible());
+      assert.ok(await rows.first().getByText('예약 내역 없음', { exact: true }).isVisible());
+      assert.ok(await rows.first().locator(`time[datetime="${newest.joinedAt}"]`).isVisible());
+      assert.equal(await rows.first().getByRole('link').count(), 0);
       assert.equal(await reset.isVisible(), false);
       const backgrounds = await Promise.all(
         [search, pack, date].map((field) =>
@@ -101,13 +123,16 @@ test(
       );
       assert.equal(new Set(backgrounds).size, 1);
       await more.click();
-      await rows.nth(21).waitFor();
-      assert.equal(await rows.first().getAttribute('href'), '/shoots/booking-0');
+      await rows.nth(22).waitFor();
+      assert.ok(await rows.last().getByText(`고객 ID ${selected.id}`, { exact: true }).isVisible());
+      assert.ok(await rows.last().getByText('미가입', { exact: true }).isVisible());
+      assert.equal(await rows.last().getByRole('link').getAttribute('href'), '/shoots/booking-21');
+      assert.equal(await shootLinks.first().getAttribute('href'), '/shoots/booking-0');
       assert.equal(await more.count(), 0);
       for (const width of [1440, 320, 390]) {
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        const [customer, pack, date, detail] = await rows.first().evaluate((row) => {
+        const [customer, pack, date, detail] = await shootLinks.first().evaluate((row) => {
           const bounds = row.getBoundingClientRect();
           return Array.from(row.children, (cell) => {
             const rect = cell.getBoundingClientRect();
@@ -119,7 +144,7 @@ test(
           assert.ok(pack.left > 0.2 && pack.left < 0.42);
           assert.ok(date.left > 0.5 && date.left < detail.left);
           assert.equal(pack.top, date.top);
-          assert.ok(await rows.first().getByText('상세', { exact: true }).isVisible());
+          assert.ok(await shootLinks.first().getByText('상세', { exact: true }).isVisible());
         } else {
           assert.equal(pack.left, date.left);
           assert.ok(pack.top < date.top);
@@ -148,18 +173,18 @@ test(
       await page.getByText('21명 표시').waitFor();
       await search.fill('김민준');
       await page.getByText('1명 표시', { exact: true }).waitFor();
-      assert.equal(await rows.first().getAttribute('href'), `/shoots/${selected.id}`);
+      assert.equal(await shootLinks.first().getAttribute('href'), `/shoots/${selected.shoot.id}`);
       await date.fill('');
       await page.getByText('2명 표시').waitFor();
       assert.equal(await rows.count(), 2);
       assert.ok(await reset.isVisible());
       await pack.selectOption('hybrid');
       await page.getByText('1명 표시').waitFor();
-      assert.equal(await rows.first().getAttribute('href'), `/shoots/${selected.id}`);
+      assert.equal(await shootLinks.first().getAttribute('href'), `/shoots/${selected.shoot.id}`);
       await date.fill('2026-12-07');
       await page.getByText('검색 결과가 없습니다').waitFor();
       await reset.click();
-      await page.getByRole('heading', { name: '최근 예약 고객' }).waitFor();
+      await page.getByRole('heading', { name: '최근 가입순' }).waitFor();
       await more.waitFor();
       assert.deepEqual(await Promise.all([search, pack, date].map((field) => field.inputValue())), [
         '',
@@ -168,7 +193,12 @@ test(
       ]);
       assert.equal(await reset.isVisible(), false);
       assert.equal(await rows.count(), 20);
-      assert.equal(await rows.first().getAttribute('href'), '/shoots/booking-0');
+      assert.ok(await rows.first().getByText(newest.name, { exact: true }).isVisible());
+      await search.fill('9999');
+      await page.getByText('1명 표시', { exact: true }).waitFor();
+      assert.ok(await rows.first().getByText(newest.name, { exact: true }).isVisible());
+      assert.equal(await shootLinks.count(), 0);
+      await reset.click();
       await date.fill('2026-12-06');
       await rows.first().waitFor();
       await search.fill('1020');
@@ -176,9 +206,9 @@ test(
       await search.fill('1021');
       await rows.first().waitFor();
       assert.equal(detailRequests, 0);
-      await rows.first().focus();
+      await shootLinks.first().focus();
       await page.keyboard.press('Enter');
-      await page.getByRole('heading', { name: selected.customerName, exact: true }).waitFor();
+      await page.getByRole('heading', { name: selected.name, exact: true }).waitFor();
       const detailNotice = page
         .getByRole('main')
         .getByText('개발도중 임시 화면입니다.', { exact: true });
@@ -186,13 +216,13 @@ test(
         await page.setViewportSize({ width, height: 900 });
         const noticeBounds = await detailNotice.boundingBox();
         const titleBounds = await page
-          .getByRole('heading', { name: selected.customerName, exact: true })
+          .getByRole('heading', { name: selected.name, exact: true })
           .boundingBox();
         assert.ok(
           noticeBounds && titleBounds && noticeBounds.y + noticeBounds.height <= titleBounds.y,
         );
       }
-      assert.equal(new URL(page.url()).pathname, `/shoots/${selected.id}`);
+      assert.equal(new URL(page.url()).pathname, `/shoots/${selected.shoot.id}`);
       assert.ok(detailRequests > 0);
       assert.equal(await page.getByRole('searchbox').count(), 0);
     } finally {

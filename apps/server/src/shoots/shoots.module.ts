@@ -2,6 +2,7 @@
 import { Module } from '@nestjs/common';
 import { ShootsController } from './shoots.controller.ts';
 import { BookingResourcesController } from './booking-resources.controller.ts';
+import { CustomersController } from './customers.controller.ts';
 
-@Module({ controllers: [ShootsController, BookingResourcesController] })
+@Module({ controllers: [ShootsController, BookingResourcesController, CustomersController] })
 export class ShootsModule {}
