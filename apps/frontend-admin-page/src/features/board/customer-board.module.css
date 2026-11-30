@@ -291,7 +291,7 @@
 .confirmedSchedule {
   color: color-mix(
     in srgb,
-    var(--mp-color-status-warning-label) 55%,
+    var(--mp-color-status-warning-label) 65%,
     var(--mp-color-text-secondary)
   );
 }
