@@ -53,8 +53,8 @@ export const BOARD_STAGE_LABELS = [
   '촬영 준비중 (일정 확정)',
   '촬영 당일',
   '촬영 완료',
-  '보정 및 전달 완료 (14일 이내)',
-  '후기 및 설문 완료 (14일 이내)',
+  '보정 및 전달 완료 (촬영 후 14일내)',
+  '후기 및 설문 완료 (촬영 후 14일내)',
 ] as const;
 
 export function statusInfo(status: string) {
