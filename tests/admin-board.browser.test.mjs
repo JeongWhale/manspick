@@ -103,40 +103,67 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       await dialog.getByRole('textbox', { name: '고객 이름' }).waitFor();
       await dialog.getByRole('button', { name: '닫기', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
-      const disclosure = main.getByRole('button', { name: '필터', exact: true });
-      const filterGroups = ['촬영 기간', '담당 및 상품', '안내 및 요청'].map((name) =>
-        main.getByRole('group', { name, exact: true }),
-      );
+      const disclosure = main.getByRole('button', { name: '검색 및 필터', exact: true });
+      const search = main.getByRole('searchbox', { name: '고객 검색' });
       const week = main.getByRole('button', { name: '이번 주', exact: true });
-      assert.ok(await main.getByRole('searchbox').isVisible());
+      const chips = [
+        main.getByRole('button', { name: '전체', exact: true }),
+        main.getByRole('button', { name: '오늘 촬영', exact: true }),
+        week,
+        ...['디렉터', '패키지', '부가서비스'].map((name) => main.getByRole('combobox', { name })),
+        main.getByRole('button', { name: '미발송 안내만' }),
+        main.getByRole('button', { name: /요청 있음/ }),
+      ];
       if (width === 390) {
         assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
-        for (const group of filterGroups) assert.equal(await group.isVisible(), false);
+        assert.equal(await search.isVisible(), false);
+        for (const chip of chips) assert.equal(await chip.isVisible(), false);
         await disclosure.press('Enter');
         assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
-        for (const group of filterGroups) assert.ok(await group.isVisible());
+        assert.ok(await search.isVisible());
+        const boxes = await Promise.all(chips.map((chip) => chip.boundingBox()));
+        assert.ok(boxes.every(Boolean));
+        assert.equal(new Set(boxes.map((box) => Math.round(box.y + box.height / 2))).size, 2);
+        const rightEdges = boxes.map((box) => box.x + box.width);
+        const lastChip = chips[rightEdges.indexOf(Math.max(...rightEdges))];
+        await lastChip.scrollIntoViewIfNeeded();
+        assert.ok(
+          await lastChip.evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          }),
+        );
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        );
+        await search.fill('1003');
         await week.click();
         await disclosure.click();
         assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
         assert.equal(await week.isVisible(), false);
-        assert.ok(await main.getByRole('searchbox').isVisible());
+        assert.equal(await search.isVisible(), false);
         await disclosure.press('Space');
+        assert.equal(await search.inputValue(), '1003');
         assert.equal(await week.getAttribute('aria-pressed'), 'true');
         await main.getByRole('button', { name: '초기화', exact: true }).click();
+        assert.equal(await search.inputValue(), '');
         await disclosure.click();
         await board.waitFor();
       } else {
         assert.equal(await disclosure.isVisible(), false);
-        for (const group of filterGroups) assert.ok(await group.isVisible());
+        assert.ok(await search.isVisible());
+        for (const chip of chips) assert.ok(await chip.isVisible());
         assert.equal(await week.getAttribute('aria-pressed'), 'false');
       }
       const heading = main.getByRole('heading', { level: 1, name: '고객 보드' });
       assert.ok(await heading.isVisible());
-      const titleBox = await heading.boundingBox();
-      const countBox = await main.getByText('전체 촬영 7건', { exact: true }).boundingBox();
-      assert.ok(countBox.x > titleBox.x + titleBox.width);
-      assert.ok(
-        countBox.y < titleBox.y + titleBox.height && countBox.y + countBox.height > titleBox.y,
+      assert.equal(
+        await main
+          .locator('header')
+          .first()
+          .getByText(/전체 촬영/)
+          .count(),
+        0,
       );
       assert.equal(await main.locator('header').first().locator('h1:first-child').count(), 1);
       assert.equal(await main.getByText(/공개 체험 공간입니다|ADMIN · 2-1/).count(), 0);

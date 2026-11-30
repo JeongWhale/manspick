@@ -8,11 +8,6 @@
   align-items: center;
   gap: var(--mp-space-16);
 }
-.screen > header > :first-child {
-  flex-flow: row wrap;
-  align-items: baseline;
-  column-gap: var(--mp-space-12);
-}
 .screen > header button.registrationButton[data-size='sm'] {
   min-width: 0;
   height: auto;
@@ -34,14 +29,15 @@
   padding-bottom: var(--mp-space-20);
   border-bottom: 1px solid var(--mp-color-border-subtle);
 }
-.toolbar > div:first-child {
+.filterOptions > :first-child {
   flex: 1 1 224px;
   max-width: 320px;
 }
 .toolbar .filterToggle {
   display: none;
 }
-.filterOptions {
+.filterOptions,
+.filterChips {
   display: contents;
 }
 .filterGroup {
@@ -214,28 +210,65 @@
     gap: var(--mp-space-16);
   }
   .toolbar {
-    gap: var(--mp-space-12);
-    padding-bottom: var(--mp-space-16);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mp-space-8);
+    padding-bottom: 0;
+    border: 0;
   }
-  .toolbar > div:first-child {
-    flex-basis: 100%;
+  .filterOptions > :first-child {
     max-width: none;
   }
-  .toolbar .filterToggle {
+  .toolbar .filterToggle[data-size] {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     min-height: 44px;
+    padding-inline: 0;
+    border: 0;
+    color: var(--mp-color-text-primary);
+  }
+  .filterToggle svg {
+    color: var(--mp-color-text-secondary);
   }
   .filterToggle[aria-expanded='true'] svg {
     transform: rotate(180deg);
   }
   .filterOptions {
     display: grid;
-    width: 100%;
-    gap: var(--mp-space-12);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mp-space-8);
   }
   .filterOptions[data-open='false'] {
     display: none;
+  }
+  .filterChips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
+    gap: var(--mp-space-8);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-block: var(--mp-space-4);
+  }
+  .filterGroup {
+    flex-wrap: nowrap;
+  }
+  .filterGroup > :is(button, select) {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+  .productFilters {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .productFilters select {
+    field-sizing: content;
+    max-width: max(12rem, 33%);
+    text-overflow: ellipsis;
+  }
+  .statusFilters {
+    grid-row: 1;
+    grid-column: 2;
   }
   .kanban {
     grid-auto-columns: clamp(224px, 70%, 280px);

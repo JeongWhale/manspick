@@ -18,11 +18,12 @@
 }
 .sidebarHeader {
   min-height: auto;
+  margin-bottom: var(--mp-space-24);
   padding: 0 var(--mp-space-12);
   background: transparent;
 }
 .roleCaption {
-  margin: 4px 12px 26px;
+  white-space: nowrap;
   font-size: var(--mp-type-overline-size);
   color: var(--mp-color-text-tertiary);
 }
@@ -113,8 +114,8 @@
     height: auto;
     padding: 16px;
   }
-  .roleCaption {
-    margin-bottom: 12px;
+  .sidebarHeader {
+    margin-bottom: var(--mp-space-8);
   }
   .navigation {
     display: flex;

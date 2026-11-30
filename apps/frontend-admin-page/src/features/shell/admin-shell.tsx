@@ -26,12 +26,14 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
         <AppBar
           className={styles.sidebarHeader}
           brand={
-            <Link href="/" aria-label="MANSPICK OS 운영 홈">
-              <AppBarBrand />
-            </Link>
+            <>
+              <Link href="/" aria-label="MANSPICK OS 운영 홈">
+                <AppBarBrand />
+              </Link>
+              <span className={styles.roleCaption}>{roleLabel}</span>
+            </>
           }
         />
-        <div className={styles.roleCaption}>{roleLabel}</div>
         <nav className={styles.navigation} aria-label="운영 메뉴">
           {visibleMenu(actor.role).map((item) => (
             <NavItem
