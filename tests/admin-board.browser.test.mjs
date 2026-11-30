@@ -259,7 +259,8 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       const register = main.getByRole('button', { name: '+ 고객 수동 등록', exact: true });
       const registerBox = await register.boundingBox();
       assert.ok(registerBox && registerBox.width < 130, `${width}px 화면의 수동 등록 버튼 너비`);
-      assert.equal(registerBox.height, 36);
+      if (width === 390) assert.ok(registerBox.height >= 40, '모바일 수동 등록 버튼 높이');
+      else assert.equal(registerBox.height, 36);
       await register.click();
       const dialog = page.getByRole('dialog', { name: '고객 수동 등록', exact: true });
       await dialog.getByRole('textbox', { name: '고객 이름' }).waitFor();
@@ -277,6 +278,21 @@ test('고객 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         main.getByRole('button', { name: /요청 있음/ }),
       ];
       if (width === 390) {
+        const menu = page.getByRole('navigation', { name: '운영 메뉴' });
+        const navBox = await menu.boundingBox();
+        const titleBox = await main.locator('header').first().boundingBox();
+        const titleGap = titleBox.y - (navBox.y + navBox.height);
+        assert.ok(titleGap >= 0 && titleGap <= 20, `메뉴와 보드 제목 사이 간격: ${titleGap}px`);
+        const card = board.getByRole('article', { name: shoots[0].customerName, exact: true });
+        const fontSize = (node) => parseFloat(getComputedStyle(node).fontSize);
+        assert.ok((await menu.getByRole('link', { name: '고객 보드' }).evaluate(fontSize)) >= 15);
+        assert.ok((await card.getByText(shoots[0].customerName).evaluate(fontSize)) >= 16);
+        for (const label of ['1/15 (목) 00:00', '설문 완료']) {
+          assert.ok((await card.getByText(label, { exact: true }).evaluate(fontSize)) >= 14, label);
+        }
+        const action = card.getByRole('button', { name: '일정 선택', exact: true });
+        assert.ok((await action.evaluate(fontSize)) >= 14, '모바일 카드 버튼 글자 크기');
+        assert.ok((await action.boundingBox()).height >= 44, '모바일 카드 버튼 높이');
         assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
         assert.equal(await search.isVisible(), false);
         for (const chip of chips) assert.equal(await chip.isVisible(), false);

@@ -317,6 +317,10 @@
   .screen {
     gap: var(--mp-space-4);
   }
+  .screen > header button.registrationButton[data-size='sm'] {
+    min-height: var(--mp-space-40);
+    font-size: var(--mp-type-body-m-size);
+  }
   .toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -350,6 +354,12 @@
   .filterOptions[data-open='false'] {
     display: none;
   }
+  .search {
+    font-size: var(--mp-type-body-l-size);
+  }
+  .pill {
+    font-size: var(--mp-type-body-m-size);
+  }
   .filterChips {
     display: grid;
     grid-template-columns: repeat(2, minmax(max-content, 1fr));
@@ -381,6 +391,40 @@
   }
   .kanban {
     grid-auto-columns: clamp(224px, 70%, 280px);
+  }
+  .stageHeading h3 {
+    font-size: var(--mp-type-label-m-size);
+  }
+  .stageHeading small,
+  .columnHeader > span,
+  .emptyColumn,
+  .card > div:nth-child(2) {
+    font-size: var(--mp-type-label-s-size);
+  }
+  .card > div:first-child strong {
+    font-size: var(--mp-type-body-l-size);
+  }
+  .card > div:first-child > span {
+    max-width: 50%;
+    font-size: var(--mp-type-label-s-size);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: end;
+  }
+  .card > div:nth-child(3) {
+    gap: var(--mp-space-4);
+    font-size: var(--mp-type-body-m-size);
+    line-height: var(--mp-type-body-m-line-height);
+    overflow-wrap: anywhere;
+  }
+  .card > div:nth-child(3) svg {
+    width: 1em;
+    height: 1em;
+    flex: none;
+  }
+  .cardActions button[data-size] {
+    min-height: 44px;
+    font-size: var(--mp-type-body-m-size);
   }
   .pagination {
     margin-block-start: var(--mp-space-12);

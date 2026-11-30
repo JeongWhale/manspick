@@ -115,7 +115,7 @@
   .sidebar {
     position: static;
     height: auto;
-    padding: 16px;
+    padding: var(--mp-space-16) var(--mp-space-16) var(--mp-space-8);
   }
   .sidebarHeader {
     margin-bottom: var(--mp-space-8);
@@ -124,13 +124,19 @@
     display: flex;
     overflow-x: auto;
   }
-  .navItem {
+  .navigation .navItem {
     flex-shrink: 0;
+    min-height: 44px;
+    font-size: var(--mp-type-label-m-size);
+  }
+  .roleCaption,
+  .navItem > span + span {
+    font-size: var(--mp-type-caption-size);
   }
   .sidebarBottom {
     display: none;
   }
   .main {
-    padding: 20px;
+    padding: var(--mp-space-8) var(--mp-space-20) var(--mp-space-20);
   }
 }
