@@ -1,4 +1,4 @@
-// 최근 가입순으로 고객을 검색하고 연결된 예약의 상세를 엽니다.
+// 소셜 가입 회원을 최근 가입순으로 검색하고 연결된 예약의 상세를 엽니다.
 'use client';
 
 import { useEffect, useId, useState } from 'react';
@@ -160,7 +160,7 @@ function SearchResults({
             </ul>
           </div>
         ) : (
-          <EmptyState title={filtered ? '검색 결과가 없습니다' : '등록된 고객이 없습니다'} />
+          <EmptyState title={filtered ? '검색 결과가 없습니다' : '가입한 회원이 없습니다'} />
         ))}
       {loading && !page && <Loading />}
       {error && <Notice tone="error">{error}</Notice>}
@@ -183,7 +183,7 @@ function SearchResults({
 }
 
 function CustomerRow({ customer }: { customer: CustomerListPageDTO['customers'][number] }) {
-  const { id, name, phoneMasked, joinedAt, shoot } = customer;
+  const { name, phoneMasked, joinedAt, shoot } = customer;
   const cells = (
     <>
       <span className={styles.identity}>
@@ -192,16 +192,7 @@ function CustomerRow({ customer }: { customer: CustomerListPageDTO['customers'][
           <span className={styles.secondary}>{phoneMasked}</span>
         </span>
         <span className={styles.secondary}>
-          {joinedAt ? (
-            <>
-              가입일 <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
-            </>
-          ) : (
-            '미가입'
-          )}
-        </span>
-        <span className={styles.secondary}>
-          {joinedAt ? '회원 ID' : '고객 ID'} {id}
+          가입일 <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
         </span>
       </span>
       <span className={styles.packageName}>{shoot?.packageName ?? '예약 내역 없음'}</span>

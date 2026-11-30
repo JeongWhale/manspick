@@ -1,4 +1,4 @@
-// 가입순 고객 목록과 회원 ID, 예약 없는 회원 표시, 필터와 촬영 상세 이동을 확인합니다.
+// 가입순 회원 목록과 빈 상태, 내부 ID 미노출, 필터와 촬영 상세 이동을 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ test(
         id: `customer-${index}`,
         name: index >= 20 ? '김민준' : `예약 고객 ${index + 1}`,
         phoneMasked: `010-****-${1000 + index}`,
-        joinedAt: index === 21 ? null : new Date(Date.UTC(2026, 10, 29 - index)).toISOString(),
+        joinedAt: new Date(Date.UTC(2026, 10, 29 - index)).toISOString(),
         shoot: {
           id: `booking-${index}`,
           packageName: packages[index % 2].name,
@@ -96,7 +96,10 @@ test(
       await page.route('**/api/shoots/*/messages', (route) =>
         route.fulfill({ json: { data: { items: [], templates: [] } } }),
       );
-      await page.goto(new URL('/?view=profile', appUrl).href);
+      await page.goto(new URL('/?view=profile', appUrl).href, {
+        waitUntil: 'domcontentloaded',
+        timeout: 120000,
+      });
       await page.getByRole('link', { name: '고객 검색' }).click();
       await page.getByRole('heading', { name: '최근 가입순' }).waitFor();
       const rows = page
@@ -111,7 +114,6 @@ test(
       await more.waitFor();
       assert.equal(await rows.count(), 20);
       assert.ok(await rows.first().getByText(newest.name, { exact: true }).isVisible());
-      assert.ok(await rows.first().getByText(`회원 ID ${newest.id}`, { exact: true }).isVisible());
       assert.ok(await rows.first().getByText('예약 내역 없음', { exact: true }).isVisible());
       assert.ok(await rows.first().locator(`time[datetime="${newest.joinedAt}"]`).isVisible());
       assert.equal(await rows.first().getByRole('link').count(), 0);
@@ -124,8 +126,12 @@ test(
       assert.equal(new Set(backgrounds).size, 1);
       await more.click();
       await rows.nth(22).waitFor();
-      assert.ok(await rows.last().getByText(`고객 ID ${selected.id}`, { exact: true }).isVisible());
-      assert.ok(await rows.last().getByText('미가입', { exact: true }).isVisible());
+      assert.ok(await rows.last().locator(`time[datetime="${selected.joinedAt}"]`).isVisible());
+      const displayed = await rows.allInnerTexts();
+      for (const [index, customer] of customers.entries()) {
+        assert.ok(!displayed[index].includes(customer.id));
+        assert.doesNotMatch(displayed[index], /회원\s*ID|고객\s*ID|미가입/);
+      }
       assert.equal(await rows.last().getByRole('link').getAttribute('href'), '/shoots/booking-21');
       assert.equal(await shootLinks.first().getAttribute('href'), '/shoots/booking-0');
       assert.equal(await more.count(), 0);
@@ -225,6 +231,14 @@ test(
       assert.equal(new URL(page.url()).pathname, `/shoots/${selected.shoot.id}`);
       assert.ok(detailRequests > 0);
       assert.equal(await page.getByRole('searchbox').count(), 0);
+
+      await page.route('**/api/customers?*', (route) =>
+        route.fulfill({ json: { data: { customers: [], packages: [] } } }),
+      );
+      await page.goto(new URL('/?view=search', appUrl).href);
+      await page.getByText('가입한 회원이 없습니다', { exact: true }).waitFor();
+      assert.equal(await rows.count(), 0);
+      assert.doesNotMatch(await page.getByRole('main').innerText(), /회원\s*ID|고객\s*ID|미가입/);
     } finally {
       await browser.close();
     }

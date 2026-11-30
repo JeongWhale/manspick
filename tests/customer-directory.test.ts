@@ -1,4 +1,4 @@
-// 가입 순서와 페이지 경계, 미가입 고객과 검색 조건에 맞는 예약의 연결을 검사합니다.
+// 가입 회원만 조회하는 목록의 정렬·페이지 경계와 검색 조건에 맞는 예약의 연결을 검사합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listCustomers } from '../apps/server/src/shoots/customers.ts';
@@ -6,7 +6,7 @@ import { setup } from './helpers/booking-db.ts';
 
 const staff = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
 
-test('first signup determines customer order, including members without bookings and guests after members', async (t) => {
+test('only signed-up customers appear across pages and filters, including members without bookings', async (t) => {
   const { db, env } = setup();
   t.after(() => db.close());
   db.exec(`
@@ -17,10 +17,12 @@ test('first signup determines customer order, including members without bookings
       ('c','demo-customer-2','google','c','2026-07-01 12:00:00'),
       ('d','new-member','google','d','2026-07-01 12:00:00');
     UPDATE shoots SET created_at='2099-01-01' WHERE id='demo-payment';
+    UPDATE shoots SET package_id='allday',package_snapshot='{"name":"올데이"}',
+      starts_at='2080-01-15T03:00:00Z' WHERE id='demo-result';
   `);
   const page = new URLSearchParams({ limit: '1' });
   const ids: string[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     const result = await listCustomers(env, staff, page);
     const [customer] = result.customers;
     assert.ok(customer);
@@ -31,20 +33,23 @@ test('first signup determines customer order, including members without bookings
       assert.equal(customer.phoneMasked, '010-****-1111');
     }
     if (i === 2) assert.equal(customer.joinedAt, '2026-01-01T12:00:00.000Z');
-    if (i > 2) assert.equal(customer.joinedAt, null);
-    if (i === 4) assert.equal(result.nextCursor, undefined);
+    if (i === 2) assert.equal(result.nextCursor, undefined);
     else {
       assert.ok(result.nextCursor);
       page.set('cursor', result.nextCursor);
     }
   }
-  assert.deepEqual(ids, [
-    'new-member',
-    'demo-customer-2',
-    'demo-customer-1',
-    'demo-customer-4',
-    'demo-customer-3',
-  ]);
+  assert.deepEqual(ids, ['new-member', 'demo-customer-2', 'demo-customer-1']);
+  for (const filter of ['q=최test', 'q=1004', 'packageId=allday', 'shootDate=2080-01-15']) {
+    const result = await listCustomers(
+      env,
+      staff,
+      new URLSearchParams(filter + '&includePackages=true'),
+    );
+    assert.deepEqual(result.customers, [], filter);
+    assert.equal(result.nextCursor, undefined);
+    assert.deepEqual(result.packages?.map((p) => p.id).sort(), ['hybrid', 'one']);
+  }
   await assert.rejects(listCustomers(env, { ...staff, kind: 'customer', role: 'customer' }, page), {
     code: 'FORBIDDEN',
   });

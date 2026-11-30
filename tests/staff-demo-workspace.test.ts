@@ -89,6 +89,12 @@ test('public staff use the role workflows and share only synthetic data in the p
   const staff = await login('staff', 'staff');
   const director = await login('director', 'director');
   db.prepare("UPDATE customers SET name='실제 영역 테스트' WHERE id='demo-customer-2'").run();
+  db.exec(`INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject)
+    VALUES('production-member','demo-customer-2','google','production-member')`);
+  assert.deepEqual(await data(await request('customers?includePackages=true', staff)), {
+    customers: [],
+    packages: [],
+  });
   for (const [cookie, paths] of [
     [ceo, ['settings', 'settings/history', 'analytics/metrics', 'staff', 'shoots/board']],
     [
