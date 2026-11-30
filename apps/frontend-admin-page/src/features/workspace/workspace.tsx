@@ -2,10 +2,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
+import { Button, Notice, Panel } from '@manspick/design-system/components';
 import type { ShootListGroup } from '@manspick/contracts';
 import { StaffLogin, useStaffLoginToken } from '../authentication';
 import { CustomerBoard } from '../board';
+import { CustomerSearch } from '../customer-search/customer-search';
 import { MyCustomers, MobileHeader } from '../director';
 import { Followups, Notifications, Packages, Settings, Templates } from '../operations';
 import { Schedule } from '../schedule';
@@ -14,7 +15,6 @@ import { ShootDetailScreen } from '../shoot-detail';
 import { PageHeading } from './page-heading';
 import { StaffInbox } from '../operations/staff-inbox';
 import { useShootList } from './use-shoot-list';
-import { ShootListControls } from './shoot-list-controls';
 import { useWorkspace } from './use-workspace';
 import { needsShootList, resolveView } from './model';
 import styles from './workspace.module.css';
@@ -23,14 +23,13 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   const workspace = useWorkspace();
   const staffLoginToken = useStaffLoginToken();
   const { session, checked, view, error, busy, navigate } = workspace;
-  const [selected, setSelected] = useState('');
   const [groupChoice, setGroupChoice] = useState<{ view: string; group: ShootListGroup }>();
+  const directorList = needsShootList(view);
   const shootListKey =
-    !initialShootId && session && needsShootList(view) ? `${session.actor.id}/${view}` : undefined;
-  const directorList = view === 'my-customers' || view === 'today';
+    !initialShootId && session && directorList ? `${session.actor.id}/${view}` : undefined;
   const group = groupChoice?.view === view ? groupChoice.group : view === 'today' ? 'today' : 'all';
   const list = useShootList(shootListKey, directorList ? group : undefined);
-  const { shoots, error: listError, retry } = list;
+  const { error: listError, retry } = list;
   if (!checked || !session || staffLoginToken)
     return (
       <StaffLogin
@@ -42,13 +41,12 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
     );
   const role = session.actor.role;
   if (role === 'customer') return null;
-  const current = shoots?.find((shoot) => shoot.id === selected) ?? shoots?.[0];
   const available = resolveView(view, role) === view;
   return (
     <AdminShell
       actor={session.actor}
       view={view}
-      detail={Boolean(initialShootId) || view === 'detail'}
+      detail={Boolean(initialShootId)}
       busy={busy}
       onNavigate={navigate}
       onLogout={workspace.logout}
@@ -97,31 +95,8 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
               <Notifications />
               <StaffInbox />
             </>
-          ) : view === 'detail' ? (
-            <>
-              <PageHeading title="고객 상세" />
-              <ShootListControls list={list} />
-              <label className={styles.customerSelect}>
-                고객 선택
-                <select
-                  value={current?.id ?? ''}
-                  onChange={(event) => setSelected(event.target.value)}
-                >
-                  {shoots?.map((shoot) => (
-                    <option key={shoot.id} value={shoot.id}>
-                      {shoot.customerName} · {shoot.packageName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {current ? (
-                <ShootDetailScreen key={current.id} shootId={current.id} role={role} heading="h2" />
-              ) : shoots ? (
-                <Notice>해당하는 고객이 없습니다.</Notice>
-              ) : (
-                !listError && <Loading />
-              )}
-            </>
+          ) : view === 'search' ? (
+            <CustomerSearch key={session.actor.id} />
           ) : view === 'profile' ? (
             <>
               <MobileHeader title="내 정보" subtitle="디렉터" />

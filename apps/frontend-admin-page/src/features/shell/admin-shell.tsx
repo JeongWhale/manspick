@@ -39,7 +39,7 @@ export function AdminShell({ actor, view, detail, busy, onNavigate, onLogout, ch
             <NavItem
               key={item.id}
               href={`/?view=${item.id}`}
-              active={detail ? item.id === 'detail' : view === item.id}
+              active={!detail && view === item.id}
               className={styles.navItem}
               icon={<Icon name={item.icon as IconName} size={18} />}
               onClick={

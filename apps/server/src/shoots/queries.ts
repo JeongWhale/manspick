@@ -25,7 +25,7 @@ import type { Env } from '../runtime/env.ts';
 import { maskPhone } from '../security/phone.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { accessibleShoot, bookingCustomerName, scope, SHOOT_SELECT } from './access.ts';
+import { accessibleShoot, scope, SHOOT_SELECT } from './access.ts';
 import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
@@ -67,6 +67,9 @@ const listGroups = {
     .join(',')})`,
 };
 
+const packageName =
+  "CASE WHEN json_valid(package_snapshot) THEN json_extract(package_snapshot,'$.name') END";
+
 export async function listShoots(
   env: Env,
   actor: Actor,
@@ -76,12 +79,18 @@ export async function listShoots(
     assignedOnly = false,
     pageSize = 200,
     search = '',
+    packageId,
+    includePackages = false,
+    distinctCustomers = false,
     group,
   }: {
     cursor?: string;
     assignedOnly?: boolean;
     pageSize?: number;
     search?: string;
+    packageId?: string;
+    includePackages?: boolean;
+    distinctCustomers?: boolean;
     group?: string;
   } = {},
 ) {
@@ -95,39 +104,58 @@ export async function listShoots(
       ? (decoded as [string, string])
       : undefined;
   pageSize = Number.isInteger(pageSize) ? Math.min(200, Math.max(1, pageSize)) : 200;
-  const terms = [access.sql];
+  const constraints = [access.sql];
+  if (!includeCancelled) constraints.push("s.status!='cancelled'");
+  if (assignedOnly) constraints.push('s.director_id IS NOT NULL');
+  const scoped = `(${SHOOT_SELECT} WHERE ${constraints.join(' AND ')}) s`;
+  const terms: string[] = [];
   const values: SqlValue[] = [...access.values];
-  if (!includeCancelled) terms.push("s.status!='cancelled'");
-  if (assignedOnly) terms.push('s.director_id IS NOT NULL');
-  if (search.trim()) {
-    terms.push(`instr(lower(${bookingCustomerName}),lower(?))>0`);
-    values.push(search.trim().slice(0, 200));
+  const query = search.trim().slice(0, 200);
+  if (query) {
+    terms.push('(instr(lower(s.customer_name),lower(?))>0 OR substr(s.phone,-4)=?)');
+    values.push(query, query);
   }
+  if (packageId) {
+    terms.push('s.package_id=?');
+    values.push(packageId);
+  }
+  const packages = includePackages
+    ? await rows<{ id: string; name: string }>(
+        env,
+        `SELECT package_id AS id,COALESCE(MAX(${packageName}),package_id) AS name
+         FROM ${scoped} GROUP BY package_id ORDER BY name,id`,
+        ...access.values,
+      )
+    : undefined;
   const groupCounts = group
     ? await first<NonNullable<ShootListPageDTO['groupCounts']>>(
         env,
         `SELECT ${Object.entries(listGroups)
           .map(([key, condition]) => `COUNT(*) FILTER(WHERE ${condition}) AS ${key}`)
           .join(',')}
-     FROM shoots s JOIN customers c ON c.id=s.customer_id WHERE ${terms.join(' AND ')}`,
+     FROM ${scoped} WHERE ${terms.join(' AND ') || '1=1'}`,
         ...values,
       )
     : null;
   if (group && Object.hasOwn(listGroups, group))
     terms.push(listGroups[group as keyof typeof listGroups]);
-  const shoots = await rows<ShootRow>(
-    env,
-    `${SHOOT_SELECT} WHERE ${terms.join(' AND ')}
-    ${after ? 'AND (s.created_at,s.id)<(?,?)' : ''}
-    ORDER BY s.created_at DESC,s.id DESC LIMIT ?`,
-    ...values,
-    ...(after ?? []),
-    pageSize + 1,
-  );
+  const matches = `FROM ${scoped} WHERE ${terms.join(' AND ') || '1=1'}`;
+  const order = 'ORDER BY s.created_at DESC,s.id DESC';
+  const page = `${after ? 'AND (s.created_at,s.id)<(?,?)' : ''} ${order} LIMIT ?`;
+  let pageQuery = `SELECT s.* ${matches} ${page}`;
+  if (distinctCustomers) {
+    // 검색 조건을 만족하는 최신 예약을 먼저 골라야 다음 페이지에 같은 고객이 다시 나오지 않습니다.
+    const ranked = `SELECT s.id,s.created_at,
+      ROW_NUMBER() OVER (PARTITION BY s.customer_id ${order}) AS customer_rank ${matches}`;
+    const customerPage = `SELECT s.id FROM (${ranked}) s WHERE s.customer_rank=1 ${page}`;
+    pageQuery = `${SHOOT_SELECT} WHERE s.id IN (${customerPage}) ${order}`;
+  }
+  const shoots = await rows<ShootRow>(env, pageQuery, ...values, ...(after ?? []), pageSize + 1);
   const list = shoots.slice(0, pageSize).map((shoot) => summary(shoot, actor));
   const last = shoots[pageSize - 1];
   return {
     shoots: list,
+    ...(packages && { packages }),
     ...(groupCounts && { groupCounts }),
     ...(shoots.length > pageSize && last
       ? { nextCursor: JSON.stringify([last.created_at, last.id]) }
@@ -180,8 +208,6 @@ export async function listBoardShoots(
       WHEN date(scheduled_at,'+09:00')=? THEN 3
       ELSE 2 END AS board_stage FROM scheduled
   )`;
-  const packageName =
-    "CASE WHEN json_valid(package_snapshot) THEN json_extract(package_snapshot,'$.name') END";
   const terms: string[] = [];
   const values: SqlValue[] = [];
   const today = koreaDate(now);

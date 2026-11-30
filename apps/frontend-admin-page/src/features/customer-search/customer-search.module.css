@@ -1,0 +1,100 @@
+/* 운영 목록의 검색 조건과 예약 고객 행을 화면 너비에 맞춰 배치합니다. */
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--mp-space-16);
+}
+
+.filters .control {
+  min-height: 48px;
+  padding-block: var(--mp-space-12);
+  border-radius: var(--mp-radius-12);
+}
+
+.results {
+  display: grid;
+  gap: var(--mp-space-16);
+  min-width: 0;
+}
+
+.listHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+}
+
+.listHeader h2 {
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h3-weight);
+}
+
+.listHeader > span,
+.secondary {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-top: 1px solid var(--mp-color-border-subtle);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mp-space-16);
+  padding: var(--mp-space-12) var(--mp-space-8);
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-body-m-size);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--mp-color-bg-elevated);
+}
+
+.row > svg {
+  color: var(--mp-color-text-secondary);
+}
+
+.identity,
+.booking {
+  display: grid;
+  gap: var(--mp-space-4);
+}
+
+.identity strong {
+  font-size: var(--mp-type-label-m-size);
+  font-weight: var(--mp-type-label-m-weight);
+}
+
+.results > button {
+  justify-self: center;
+}
+
+@media (max-width: 600px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mp-space-12);
+  }
+
+  .results {
+    padding: var(--mp-space-16);
+  }
+
+  .row {
+    gap: var(--mp-space-8);
+    padding-inline: 0;
+  }
+}

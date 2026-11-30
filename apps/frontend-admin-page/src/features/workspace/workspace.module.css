@@ -56,15 +56,3 @@
     flex: 1;
   }
 }
-.customerSelect {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-secondary);
-}
-.customerSelect select {
-  padding: 8px 12px;
-  background: var(--mp-color-bg-elevated);
-  border-radius: 8px;
-}

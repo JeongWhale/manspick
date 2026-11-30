@@ -17,6 +17,7 @@
 ## 운영 화면
 
 - 고객 검색과 디렉터 담당 목록은 `GET /shoots`를 사용한다. 서버가 조회 권한과 검색·기간·상태 조건을 적용한 뒤 커서로 페이지를 나눈다. 단계별 집계와 칸반은 `GET /shoots/board`, 주간 시간 점유는 `GET /schedule`에서 읽는다.
+- 고객 검색은 `q`로 이름 일부 또는 전화번호 뒤 4자리를, `packageId`로 예약 패키지를 찾는다. `distinctCustomers=true&limit=20`이면 조건에 맞는 고객별 최신 예약을 접수순으로 반환한다. 첫 조회에 `includePackages=true`를 보내면 조회 가능한 예약의 패키지 선택지도 받는다.
 - 촬영 상세는 `?assignment=deferred`로 배정 후보 계산을 미룰 수 있다. 배정창을 열 때 `GET /shoots/:id/assignment-options`로 후보를 읽고, `POST /bookings/:id/assignments`로 담당자와 변경 사유를 저장한다. 기본 응답에는 담당 디렉터, 변경 버전과 이력이 담긴다.
 - 내부 메모는 `POST /bookings/:id/notes`에 `Idempotency-Key`를 보낸다. 같은 직원·예약·키로 재전송하면 작성된 메모와 이력을 반환한다. 같은 키에 다른 본문을 보내면 409를 반환한다.
 - 운영 정책과 상품 구성은 각각 `GET /settings/operations`, `GET /settings/catalog`로 읽는다. 저장은 `POST /settings/:section`으로 운영 정책·상품·근무/자격·휴무·캠페인에 필요한 값만 변경한다. 캠페인 목록은 `GET /campaigns`에서 읽는다.

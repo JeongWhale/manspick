@@ -44,6 +44,71 @@ test('list search and director groups filter all scoped bookings before paging',
   assert.ok(page.groupCounts!.week >= page.groupCounts!.today);
 });
 
+test('customer search pages distinct customers by their newest matching reservation', async (t) => {
+  const { env, database } = setup();
+  t.after(() => database.close());
+  database.exec(`
+    WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<21)
+    INSERT INTO customers(id,name,phone)
+    SELECT 'same-name-'||n,'동명이인',printf('010%04d1002',n) FROM seq;
+    WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<21)
+    INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,created_at)
+    SELECT printf('recent-%02d',n), 'same-name-'||n, 'recent-hash-'||n, 'follow_up', package_id,
+           package_snapshot,total_amount,'2099-01-01'
+    FROM seq CROSS JOIN shoots WHERE id='demo-preparation';
+    INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,created_at)
+    SELECT 'older-hybrid','same-name-21','older-hash','follow_up',package_id,package_snapshot,total_amount,'2000-01-01'
+    FROM shoots WHERE id='demo-preparation';
+    INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,created_at)
+    SELECT 'newer-one','same-name-21','newer-hash','follow_up',package_id,package_snapshot,total_amount,'2100-01-01'
+    FROM shoots WHERE id='demo-payment';
+    INSERT INTO shoot_workspace(shoot_id,profile_json) VALUES('older-hybrid','{"bookingName":"과거 예약명"}');
+  `);
+  const staff = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+  const filters = {
+    packageId: 'hybrid',
+    search: ' 1002 ',
+    pageSize: 20,
+    includePackages: true,
+    distinctCustomers: true,
+  };
+  const firstPage = await listShoots(env, staff, false, filters);
+  assert.equal(firstPage.shoots.length, 20);
+  assert.equal(firstPage.shoots[0]!.id, 'recent-21');
+  assert.ok(firstPage.shoots.every((s) => s.phoneMasked === '010-****-1002'));
+  assert.ok(firstPage.packages?.some((p) => p.id === 'one' && p.name === '원'));
+  assert.ok(firstPage.nextCursor);
+  const more = await listShoots(env, staff, false, { ...filters, cursor: firstPage.nextCursor });
+  assert.deepEqual(
+    more.shoots.map((s) => s.id),
+    ['recent-01', 'demo-preparation'],
+  );
+  assert.equal(more.nextCursor, undefined);
+  const byName = await listShoots(env, staff, false, { ...filters, search: '과거 예약명' });
+  assert.deepEqual(
+    byName.shoots.map((shoot) => shoot.id),
+    ['older-hybrid'],
+  );
+  const allPackages = await listShoots(env, staff, false, { ...filters, packageId: undefined });
+  assert.equal(allPackages.shoots[0]?.id, 'newer-one');
+  const allBookings = await listShoots(env, staff, false, {
+    ...filters,
+    distinctCustomers: false,
+    pageSize: 200,
+  });
+  assert.ok(allBookings.shoots.some((shoot) => shoot.id === 'older-hybrid'));
+  for (const search of ['01000001002', '010-', '0000']) {
+    assert.equal((await listShoots(env, staff, false, { ...filters, search })).shoots.length, 0);
+  }
+  const own = { kind: 'customer', role: 'customer', id: 'demo-payment', name: '고객' } as const;
+  const scoped = await listShoots(env, own, false, filters);
+  assert.deepEqual(scoped.shoots, []);
+  assert.deepEqual(
+    scoped.packages?.map(({ id, name }) => [id, name]),
+    [['one', '원']],
+  );
+});
+
 test('only operators can read a booking’s assignment choices without loading the weekly schedule', async (t) => {
   const { env, database } = setup();
   t.after(() => database.close());

@@ -33,6 +33,9 @@ export class ShootsController {
       await listShoots(context.env, context.actor, query.get('includeCancelled') === 'true', {
         cursor: query.get('cursor') ?? undefined,
         search: query.get('q') ?? '',
+        packageId: query.get('packageId') ?? undefined,
+        includePackages: query.get('includePackages') === 'true',
+        distinctCustomers: query.get('distinctCustomers') === 'true',
         pageSize: query.has('limit') ? Number(query.get('limit')) : undefined,
         group: query.get('group') ?? undefined,
       }),

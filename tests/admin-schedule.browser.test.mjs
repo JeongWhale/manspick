@@ -22,6 +22,20 @@ test(
           json: { data: { actor: { kind: 'staff', role: 'staff', id: 's', name: '직원' } } },
         }),
       );
+      const recentAssignments = ['서준', '지호'].map((name, index) => ({
+        id: `recent-${index}`,
+        customerName: name,
+        packageName: '프로필',
+        stage: 2,
+        statusLabel: '촬영 준비',
+      }));
+      for (const shoot of recentAssignments) {
+        await page.route(`**/api/shoots/${shoot.id}`, (route) =>
+          route.fulfill({
+            json: { data: { ...shoot, capabilities: [], assignmentCandidates: [] } },
+          }),
+        );
+      }
       await page.route('**/api/schedule?*', (route) => {
         const slot = { directorId: 'd', date: '2026-11-27', time: '11:00' };
         return route.fulfill({
@@ -31,7 +45,7 @@ test(
                 { id: 'd', name: '디렉터' },
                 { id: 'other', name: '휴무자' },
               ],
-              recentAssignments: [],
+              recentAssignments,
               slots: [
                 { ...slot, state: 'reserved', shootId: 'a/b' },
                 { ...slot, state: 'unavailable' },
@@ -44,6 +58,10 @@ test(
         });
       });
       await page.goto(new URL('/?view=calendar', appUrl).href);
+      const customer = page.getByRole('link', { name: '지호', exact: true });
+      assert.equal(await customer.getAttribute('href'), '/shoots/recent-1');
+      await page.getByRole('button', { name: '지호 배정 결과 보기' }).click();
+      await page.getByRole('heading', { name: '지호 · 자동 배정 결과' }).waitFor();
       const first = page.locator('a[data-state="reserved"]');
       assert.equal(await first.getAttribute('href'), '/shoots/a%2Fb');
       assert.match(await first.innerText(), /11:00\s*예약/);

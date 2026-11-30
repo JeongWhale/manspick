@@ -76,6 +76,7 @@ export type ShootListGroup = 'all' | 'today' | 'week' | 'preparation' | 'complet
 export interface ShootListPageDTO {
   shoots: ShootSummary[];
   nextCursor?: string;
+  packages?: { id: string; name: string }[];
   groupCounts?: Record<Exclude<ShootListGroup, 'all'>, number>;
 }
 export interface ShootBoardRowDTO extends ShootSummary {

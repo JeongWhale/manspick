@@ -13,7 +13,7 @@ import {
 test('admin menu exposes original operating screens and staff cannot enter administrator settings', () => {
   assert.deepEqual(
     visibleMenu('admin').map((item) => item.id),
-    ['board', 'detail', 'calendar', 'templates', 'packages', 'followups', 'settings'],
+    ['board', 'search', 'calendar', 'templates', 'packages', 'followups', 'settings'],
   );
   assert.equal(
     visibleMenu('staff').some((item) => item.id === 'settings'),
@@ -22,6 +22,11 @@ test('admin menu exposes original operating screens and staff cannot enter admin
   assert.equal(resolveView('settings', 'staff'), 'board');
   assert.equal(resolveView('notifications', 'staff'), 'notifications');
   assert.equal(resolveView('requests', 'admin'), 'requests');
+  for (const role of ['admin', 'staff'] as const) {
+    assert.equal(visibleMenu(role).find((item) => item.id === 'search')?.label, '고객 검색');
+    assert.equal(resolveView('search', role), 'search');
+    assert.equal(resolveView('detail', role), 'search');
+  }
 });
 
 test('the demo login offers current roles and directors see their assigned work routes', () => {
@@ -37,6 +42,8 @@ test('the demo login offers current roles and directors see their assigned work 
   assert.equal(resolveView('templates', 'director'), 'my-customers');
   assert.equal(resolveView('calendar', 'director'), 'my-customers');
   assert.equal(resolveView('list', 'director'), 'my-customers');
+  assert.equal(resolveView('search', 'director'), 'my-customers');
+  assert.equal(resolveView('detail', 'director'), 'my-customers');
   assert.equal(resolveView('list', 'staff'), 'list');
 });
 
@@ -50,10 +57,11 @@ test('shoot screen URLs escape IDs and reserve field screens for directors', () 
 });
 
 test('only views rendering the shared shoot list need that request before rendering', () => {
-  for (const view of ['detail', 'my-customers', 'today'] as const)
+  for (const view of ['my-customers', 'today'] as const)
     assert.equal(needsShootList(view), true, view);
   for (const view of [
     'board',
+    'search',
     'list',
     'requests',
     'calendar',

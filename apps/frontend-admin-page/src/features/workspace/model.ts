@@ -3,7 +3,7 @@ import type { StaffRole } from '@manspick/domain';
 
 export type View =
   | 'board'
-  | 'detail'
+  | 'search'
   | 'list'
   | 'calendar'
   | 'requests'
@@ -29,7 +29,7 @@ export const roles: {
 
 export const menu: { id: View; label: string; icon: string }[] = [
   { id: 'board', label: '고객 보드', icon: 'board' },
-  { id: 'detail', label: '고객 상세', icon: 'solar/user-id-bold' },
+  { id: 'search', label: '고객 검색', icon: 'search' },
   { id: 'calendar', label: '디렉터 배정·스케줄', icon: 'calendar' },
   { id: 'templates', label: '안내 템플릿', icon: 'solar/document-text-bold' },
   { id: 'packages', label: '패키지·옵션', icon: 'solar/tag-price-bold' },
@@ -55,11 +55,12 @@ export function resolveView(requested: string | null, role: StaffRole): View {
     (requested === 'list' || requested === 'requests' || requested === 'notifications')
   )
     return requested;
-  return available.find((item) => item.id === requested)?.id ?? available[0]!.id;
+  const view = requested === 'detail' ? 'search' : requested;
+  return available.find((item) => item.id === view)?.id ?? available[0]!.id;
 }
 
 export function needsShootList(view: View) {
-  return view === 'my-customers' || view === 'today' || view === 'detail';
+  return view === 'my-customers' || view === 'today';
 }
 
 export function requestedView(role: StaffRole = 'staff'): View {

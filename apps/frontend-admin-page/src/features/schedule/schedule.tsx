@@ -118,14 +118,12 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
             <h2 className={styles.listTitle}>최근 자동 배정 {data.recentAssignments.length}</h2>
             <div className={styles.assignments}>
               {data.recentAssignments.slice(0, 12).map((shoot) => (
-                <button
-                  type="button"
-                  key={shoot.id}
-                  data-active={current?.id === shoot.id}
-                  onClick={() => setSelected(shoot.id)}
-                >
+                <article key={shoot.id} data-active={current?.id === shoot.id}>
                   <div>
-                    <strong>{shoot.customerName}</strong>
+                    <Link href={shootHref(shoot.id)} className={styles.customerLink}>
+                      {shoot.customerName}
+                      <Icon name="chevron" size={12} />
+                    </Link>
                     <StageBadge
                       stage={Math.max(1, shoot.stage) as 1 | 2 | 3 | 4 | 5 | 6 | 7}
                       label={shoot.stage === 2 ? '일정·결제' : shoot.statusLabel}
@@ -135,7 +133,16 @@ export function Schedule({ role = 'staff' }: { role?: StaffRole }) {
                   <span>
                     {dateTime(shoot.startsAt)} · {shoot.statusLabel}
                   </span>
-                </button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`${shoot.customerName} 배정 결과 보기`}
+                    aria-pressed={current?.id === shoot.id}
+                    onClick={() => setSelected(shoot.id)}
+                  >
+                    배정 결과 보기
+                  </Button>
+                </article>
               ))}
             </div>
           </aside>

@@ -20,7 +20,7 @@
   display: grid;
   gap: 12px;
 }
-.assignments > button {
+.assignments > article {
   display: grid;
   gap: 10px;
   padding: 16px;
@@ -31,20 +31,27 @@
   color: var(--mp-color-text-primary);
   min-height: 106px;
 }
-.assignments > button[data-active='true'] {
+.assignments > article[data-active='true'] {
   border-color: var(--mp-color-border-accent);
   background: var(--mp-color-bg-accent-tint);
 }
-.assignments > button > div {
+.assignments > article > div {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
 }
-.assignments strong {
+.customerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mp-space-4);
   font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
 }
-.assignments > button > span {
+.customerLink:hover {
+  text-decoration: underline;
+}
+.assignments > article > span {
   font-size: var(--mp-type-overline-size);
   color: var(--mp-color-text-tertiary);
 }
@@ -255,7 +262,7 @@
     display: flex;
     overflow: auto;
   }
-  .assignments > button {
+  .assignments > article {
     min-width: 250px;
   }
   .result,

@@ -1,0 +1,120 @@
+// 최근 고객 20명과 더 보기, 검색 조건 조합, 개별 예약 상세 진입을 확인합니다.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const appUrl = process.env.ADMIN_APP_URL;
+
+test(
+  '고객 검색에서 예약을 더 보거나 이름·연락처·패키지로 찾아 상세를 연다',
+  { skip: !appUrl },
+  async () => {
+    process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
+      new URL('../.local/playwright', import.meta.url),
+    );
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      const packages = [
+        { id: 'profile', name: '프로필' },
+        { id: 'hybrid', name: '하이브리드' },
+      ];
+      const shoots = Array.from({ length: 22 }, (_, index) => ({
+        id: `booking-${index}`,
+        customerName: index >= 20 ? '김민준' : `예약 고객 ${index + 1}`,
+        phoneMasked: `010-****-${1000 + index}`,
+        packageId: packages[index % 2].id,
+        packageName: packages[index % 2].name,
+      }));
+      const selected = shoots.at(-1);
+      let detailRequests = 0;
+      await page.route('**/api/session', (route) =>
+        route.fulfill({
+          json: { data: { actor: { kind: 'staff', role: 'staff', id: 'staff', name: '운영자' } } },
+        }),
+      );
+      await page.route('**/api/shoots?*', (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const query = params.get('q') ?? '';
+        const matches = shoots.filter(
+          (shoot) =>
+            (!params.get('packageId') || shoot.packageId === params.get('packageId')) &&
+            (shoot.customerName.includes(query) || shoot.phoneMasked.endsWith(query)),
+        );
+        const start = Number(params.get('cursor'));
+        const limit = Number(params.get('limit'));
+        assert.equal(limit, 20);
+        assert.equal(params.get('distinctCustomers'), 'true');
+        return route.fulfill({
+          json: {
+            data: {
+              shoots: matches.slice(start, start + limit),
+              nextCursor: matches.length > start + limit ? String(start + limit) : undefined,
+              packages: params.has('includePackages') ? packages : undefined,
+            },
+          },
+        });
+      });
+      await page.route(/\/api\/shoots\/booking-\d+(?:\?.*)?$/, (route) => {
+        detailRequests++;
+        assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.id}`);
+        return route.fulfill({
+          json: {
+            data: {
+              ...selected,
+              package: { outfits: 1 },
+              addons: [],
+              payments: [],
+              timeline: [],
+              notes: [],
+              capabilities: [],
+              stage: 1,
+              statusLabel: '예약 접수',
+              totalAmount: 100000,
+              pendingRequests: 0,
+            },
+          },
+        });
+      });
+      await page.route('**/api/shoots/*/messages', (route) =>
+        route.fulfill({ json: { data: { items: [], templates: [] } } }),
+      );
+      await page.goto(new URL('/?view=profile', appUrl).href);
+      await page.getByRole('link', { name: '고객 검색' }).click();
+      await page.getByRole('heading', { name: '최근 예약 고객' }).waitFor();
+      const rows = page.getByRole('main').locator('li a[href^="/shoots/"]');
+      const more = page.getByRole('button', { name: '더 보기' });
+      await more.waitFor();
+      assert.equal(await rows.count(), 20);
+      await more.click();
+      await rows.nth(21).waitFor();
+      assert.equal(await rows.first().getAttribute('href'), '/shoots/booking-0');
+      assert.equal(await more.count(), 0);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      const search = page.getByRole('searchbox');
+      await search.fill('김민준');
+      await page.getByText('2명 표시').waitFor();
+      assert.equal(await rows.count(), 2);
+      await page.getByRole('combobox', { name: '패키지' }).selectOption('hybrid');
+      await page.getByText('1명 표시').waitFor();
+      assert.equal(await rows.first().getAttribute('href'), `/shoots/${selected.id}`);
+      await search.fill('1020');
+      await page.getByText('검색 결과가 없습니다').waitFor();
+      await search.fill('1021');
+      await rows.first().waitFor();
+      assert.equal(detailRequests, 0);
+      await rows.first().focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('heading', { name: selected.customerName, exact: true }).waitFor();
+      assert.equal(new URL(page.url()).pathname, `/shoots/${selected.id}`);
+      assert.ok(detailRequests > 0);
+      assert.equal(await page.getByRole('searchbox').count(), 0);
+    } finally {
+      await browser.close();
+    }
+  },
+);
