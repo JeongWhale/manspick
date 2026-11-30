@@ -166,6 +166,10 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         assert.equal(await card(name).locator('a button').count(), 0);
       }
       await checkSurface(card('복수'));
+      await card('복수')
+        .getByRole('button', { name: schedule, exact: true })
+        .locator('svg use')
+        .waitFor({ state: 'visible' });
       const expectedIcons = {
         [schedule]: 'calendar',
         [remind]: 'bell',
@@ -218,7 +222,10 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         assert.equal(await heading.count(), 1, '누른 동작을 모달 제목에 표시');
         const description = page.locator('id=' + (await dialog.getAttribute('aria-describedby')));
         assert.ok((await description.innerText()).trim(), '안내 문구');
-        const confirm = dialog.getByRole('button', { name: '확인', exact: true });
+        const confirm = dialog.getByRole('button', {
+          name: label === schedule ? '개발중입니다.' : '확인',
+          exact: true,
+        });
         const frame = await dialog.boundingBox();
         const viewport = page.viewportSize();
         assert.ok(frame.x > 0 && frame.y > 0, '뷰포트 안쪽 여백');
@@ -229,8 +236,8 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         const actionBox = await confirm.boundingBox();
         assert.ok(bodyBox.y + bodyBox.height <= actionBox.y, '안내 문구 아래 확인 버튼');
         assert.ok(actionBox.y + actionBox.height <= frame.y + frame.height, '확인 버튼 하단 잘림');
-        if (label === schedule) await page.keyboard.press('Escape');
-        else await confirm.click();
+        if (label === schedule) await confirm.click();
+        else await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
         assert.ok(await trigger.evaluate((button) => button === document.activeElement));
       }

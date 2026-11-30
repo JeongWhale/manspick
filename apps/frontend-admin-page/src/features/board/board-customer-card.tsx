@@ -108,7 +108,7 @@ export function BoardCustomerCard({
           className={styles.boardDialog}
           actions={
             <Button size="md" className={styles.noticeConfirm} onClick={() => setNotice(null)}>
-              확인
+              {notice === '일정 선택' ? '개발중입니다.' : '확인'}
             </Button>
           }
         >
