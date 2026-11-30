@@ -199,7 +199,7 @@ export function Templates({ role }: { role: StaffRole }) {
     <div className={styles.screen}>
       <PageHeading
         title="안내 템플릿"
-        description="카카오채널 복붙용 안내문 · 자동 발송 없음 · 고객 상세/디렉터 화면에 조건별로 노출"
+        description="카카오채널로 보낼 안내문을 편집하고, 고객별로 적용되는 문구를 미리 확인합니다."
         actions={
           <>
             <Button variant="secondary" onClick={openPreview}>
@@ -222,6 +222,22 @@ export function Templates({ role }: { role: StaffRole }) {
         !error && <Loading />
       ) : (
         <div className={styles.templateLayout}>
+          {items.length > 0 && (
+            <div className={styles.templatePicker}>
+              <SelectField
+                label="편집할 템플릿"
+                value={draft?.key ?? ''}
+                options={[
+                  ...(draft && !items.some((item) => item.key === draft.key) ? [draft] : []),
+                  ...items,
+                ].map((item) => ({ value: item.key, label: item.title }))}
+                onValueChange={(key) => {
+                  const next = items.find((item) => item.key === key);
+                  if (next) edit(next);
+                }}
+              />
+            </div>
+          )}
           <nav className={styles.templateNav} aria-label="안내 템플릿">
             {sourceGroups.map((group) => {
               const groupItems = group.keys.flatMap((itemKey) =>
@@ -244,7 +260,7 @@ export function Templates({ role }: { role: StaffRole }) {
           </nav>
           {draft ? (
             <Panel className={styles.templateEditor}>
-              <div className={styles.cardHeading}>
+              <div className={styles.editorHeading}>
                 <TextField
                   label="템플릿 제목"
                   value={draft.title}
@@ -360,10 +376,19 @@ export function Templates({ role }: { role: StaffRole }) {
               label={`카카오채널 미리보기 · ${shoot?.customerName ?? '고객 선택'}`}
               value={shoot?.id ?? ''}
               onValueChange={selectCustomer}
+              disabled={!previewChoices.length}
               options={
                 previewChoices.length
                   ? previewChoices.map((item) => ({ value: item.id, label: item.customerName }))
-                  : [{ value: '', label: '등록된 고객 없음' }]
+                  : [
+                      {
+                        value: '',
+                        label:
+                          previewStarted && previewList.shoots
+                            ? '등록된 고객 없음'
+                            : '선택한 고객 없음',
+                      },
+                    ]
               }
             />
             {previewError ? (

@@ -1,0 +1,57 @@
+/* 담당 촬영 알림의 본문, 기록 시각과 발송 결과를 구분합니다. */
+.inbox {
+  display: grid;
+  gap: var(--mp-space-20);
+  max-width: 64rem;
+  min-width: 0;
+  padding: clamp(var(--mp-space-16), 2vw, var(--mp-space-32));
+}
+.inbox header {
+  display: flex;
+  gap: var(--mp-space-12);
+  align-items: center;
+}
+.inbox header svg {
+  color: var(--mp-color-text-accent);
+}
+.inbox h2 {
+  font-size: var(--mp-type-h3-size);
+  line-height: var(--mp-type-h3-line-height);
+}
+.inbox ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inbox li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mp-space-8) var(--mp-space-16);
+  padding-block: var(--mp-space-16);
+  border-top: 1px solid var(--mp-color-border-subtle);
+}
+.inbox li:last-child {
+  padding-bottom: 0;
+}
+.inbox li > div {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.inbox li p {
+  color: var(--mp-color-text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.inbox time {
+  display: block;
+  margin-top: var(--mp-space-4);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  padding-block: var(--mp-space-20);
+  text-align: center;
+  border-top: 1px solid var(--mp-color-border-subtle);
+}

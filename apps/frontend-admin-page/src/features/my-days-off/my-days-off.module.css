@@ -1,22 +1,39 @@
-/* 월별 휴무 달력의 일곱 열과 저장 상태를 작은 화면에서도 읽기 쉽게 배치합니다. */
-.screen,
+/* 월별 달력과 선택한 휴무 날짜를 본문 너비에 맞춰 배치합니다. */
 .calendar {
-  display: grid;
-  gap: var(--mp-space-16);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mp-space-24);
+  max-width: 64rem;
+  padding: clamp(var(--mp-space-16), 2vw, var(--mp-space-32));
 }
-.calendar {
-  width: 100%;
-  max-width: 600px;
+.month {
+  flex: 2 1 22rem;
   min-width: 0;
+  display: grid;
+  gap: var(--mp-space-12);
 }
-.header {
+.header,
+.monthControls,
+.summary h3 {
   display: flex;
   align-items: center;
+  gap: var(--mp-space-8);
+}
+.header {
   justify-content: space-between;
 }
 .header h2 {
-  margin: 0;
-  font-size: var(--mp-type-body-l-size);
+  font-size: var(--mp-type-h2-size);
+  line-height: var(--mp-type-h2-line-height);
+  font-variant-numeric: tabular-nums;
+}
+.monthControls button {
+  width: var(--mp-space-40);
+  min-height: var(--mp-space-40);
+  padding: 0;
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-12);
 }
 .previous {
   transform: rotate(90deg);
@@ -24,26 +41,74 @@
 .next {
   transform: rotate(-90deg);
 }
+.hint {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+  line-height: var(--mp-type-body-m-line-height);
+  word-break: keep-all;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
   align-items: center;
-}
-.weekday,
-.summary {
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-label-s-size);
+  border-top: 1px solid var(--mp-color-border-subtle);
+  margin-top: var(--mp-space-4);
 }
 .weekday {
-  padding-block: var(--mp-space-8);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  padding-block: var(--mp-space-12);
 }
 .grid .day {
+  width: 100%;
+  max-width: 3.5rem;
   justify-self: center;
-  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.day:hover:not([data-selected], :disabled) {
+  background: var(--mp-color-bg-elevated);
 }
 .summary {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: grid;
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-20);
+  border-radius: var(--mp-radius-12);
+  background: var(--mp-color-bg-elevated);
+}
+.summary h3 {
+  font-size: var(--mp-type-body-m-size);
+  font-weight: var(--mp-type-label-m-weight);
+}
+.summary h3 svg {
+  color: var(--mp-color-text-accent);
+}
+.count {
+  display: flex;
+  gap: var(--mp-space-4);
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mp-type-body-m-size);
+}
+.count strong {
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-display-l-size);
+  line-height: var(--mp-type-display-l-line-height);
+}
+.dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-8);
+  list-style: none;
   margin: 0;
-  border-top: 1px solid var(--mp-color-border-subtle);
-  padding-top: var(--mp-space-16);
+  padding: 0;
+}
+.dates li {
+  padding: var(--mp-space-4) var(--mp-space-8);
+  border-radius: var(--mp-radius-8);
+  background: var(--mp-color-bg-accent-tint);
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-label-s-size);
 }

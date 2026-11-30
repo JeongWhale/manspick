@@ -50,10 +50,11 @@
     width: 100%;
     gap: 8px;
   }
-  .actions > button,
-  .actions > a {
+  .heading .actions > button[data-size],
+  .heading .actions > a {
     min-width: 0;
     flex: 1;
+    padding-inline: var(--mp-space-8);
   }
 }
 .fixtureAssignment {

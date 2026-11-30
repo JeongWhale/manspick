@@ -7,7 +7,6 @@ import { Button, DateCell, Loading, Notice, Panel } from '@manspick/design-syste
 import { Icon } from '@manspick/design-system/icons';
 import { koreaDate } from '@manspick/domain';
 import { api } from '@manspick/web/client';
-import { SectionHeader } from '@manspick/design-system/patterns';
 import styles from './my-days-off.module.css';
 
 export function MyDaysOff() {
@@ -62,36 +61,34 @@ export function MyDaysOff() {
   }
 
   return (
-    <div className={styles.screen}>
-      <SectionHeader
-        heading="h2"
-        title="근무 불가일"
-        description="근무할 수 없는 날짜를 선택하세요. 선택 즉시 저장되며, 한 번 더 누르면 해제됩니다."
-      />
-      <Panel className={styles.calendar}>
+    <Panel className={styles.calendar}>
+      <div className={styles.month}>
         <header className={styles.header}>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="이전 달"
-            disabled={saving}
-            onClick={() => changeMonth(-1)}
-          >
-            <Icon name="solar/alt-arrow-down-linear" className={styles.previous} size={18} />
-          </Button>
           <h2 aria-live="polite">
             {year}년 {monthNumber}월
           </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="다음 달"
-            disabled={saving}
-            onClick={() => changeMonth(1)}
-          >
-            <Icon name="solar/alt-arrow-down-linear" className={styles.next} size={18} />
-          </Button>
+          <div className={styles.monthControls}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="이전 달"
+              disabled={saving}
+              onClick={() => changeMonth(-1)}
+            >
+              <Icon name="solar/alt-arrow-down-linear" className={styles.previous} size={18} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="다음 달"
+              disabled={saving}
+              onClick={() => changeMonth(1)}
+            >
+              <Icon name="solar/alt-arrow-down-linear" className={styles.next} size={18} />
+            </Button>
+          </div>
         </header>
+        <p className={styles.hint}>근무할 수 없는 날짜를 선택하세요. 다시 누르면 해제됩니다.</p>
         {error && (
           <Notice tone="error">
             {error}
@@ -109,51 +106,64 @@ export function MyDaysOff() {
           </Notice>
         )}
         {calendar ? (
-          <>
-            <div
-              className={styles.grid}
-              role="group"
-              aria-label={`${monthNumber}월 근무 불가일 선택`}
-              aria-busy={saving}
-            >
-              {['일', '월', '화', '수', '목', '금', '토'].map((weekday) => (
-                <span className={styles.weekday} key={weekday}>
-                  {weekday}
-                </span>
-              ))}
-              {Array.from({ length: start.getUTCDay() }, (_, i) => (
-                <span key={`blank-${i}`} aria-hidden="true" />
-              ))}
-              {Array.from({ length: dayCount }, (_, i) => {
-                const day = i + 1;
-                const date = `${month}-${String(day).padStart(2, '0')}`;
-                const selected = calendar.dates.includes(date);
-                return (
-                  <DateCell
-                    key={date}
-                    className={styles.day}
-                    day={day}
-                    today={date === today}
-                    selected={selected}
-                    disabled={saving}
-                    aria-label={`${monthNumber}월 ${day}일 · ${selected ? '근무 불가일 해제' : '근무 불가일 등록'}`}
-                    onClick={() => setDay(date, !selected)}
-                  />
-                );
-              })}
-            </div>
-            <p className={styles.summary} role="status">
-              {saving
-                ? '저장 중…'
-                : calendar.dates.length
-                  ? `근무 불가일 · ${calendar.dates.map((date) => Number(date.slice(-2)) + '일').join(', ')}`
-                  : '이번 달에 등록한 근무 불가일이 없습니다.'}
-            </p>
-          </>
+          <div
+            className={styles.grid}
+            role="group"
+            aria-label={`${monthNumber}월 근무 불가일 선택`}
+            aria-busy={saving}
+          >
+            {['일', '월', '화', '수', '목', '금', '토'].map((weekday) => (
+              <span className={styles.weekday} key={weekday}>
+                {weekday}
+              </span>
+            ))}
+            {Array.from({ length: start.getUTCDay() }, (_, i) => (
+              <span key={`blank-${i}`} aria-hidden="true" />
+            ))}
+            {Array.from({ length: dayCount }, (_, i) => {
+              const day = i + 1;
+              const date = `${month}-${String(day).padStart(2, '0')}`;
+              const selected = calendar.dates.includes(date);
+              return (
+                <DateCell
+                  key={date}
+                  className={styles.day}
+                  day={day}
+                  today={date === today}
+                  selected={selected}
+                  disabled={saving}
+                  aria-label={`${monthNumber}월 ${day}일 · ${selected ? '근무 불가일 해제' : '근무 불가일 등록'}`}
+                  onClick={() => setDay(date, !selected)}
+                />
+              );
+            })}
+          </div>
         ) : (
           !error && <Loading />
         )}
-      </Panel>
-    </div>
+      </div>
+      {calendar && (
+        <section className={styles.summary} aria-label="이달의 근무 불가일">
+          <h3>
+            <Icon name="calendar" size={18} />
+            등록한 근무 불가일
+          </h3>
+          <p className={styles.count} role="status">
+            <strong>{calendar.dates.length}</strong>일{saving && <span>저장 중…</span>}
+          </p>
+          {calendar.dates.length ? (
+            <ul className={styles.dates}>
+              {calendar.dates.map((date) => (
+                <li key={date}>
+                  <time dateTime={date}>{Number(date.slice(-2))}일</time>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.hint}>이번 달에 등록한 근무 불가일이 없습니다.</p>
+          )}
+        </section>
+      )}
+    </Panel>
   );
 }

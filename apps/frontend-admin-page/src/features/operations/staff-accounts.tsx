@@ -6,6 +6,7 @@ import { Button, Loading, Notice, Panel, Switch } from '@manspick/design-system/
 import { Dialog, SelectField, SettingRow, TextField } from '@manspick/design-system/patterns';
 import { api, ApiError } from '@manspick/web/client';
 import { roles } from '../workspace/model';
+import { PageHeading } from '../workspace/page-heading';
 import styles from './management.module.css';
 
 type Draft =
@@ -117,30 +118,28 @@ export function StaffAccounts({
         : '직원 계정 편집';
   const conflict =
     draft?.kind !== 'create' && saveError instanceof ApiError && saveError.status === 409;
+  const addAccount = !readOnly && (
+    <Button
+      size="sm"
+      disabled={!accounts || busy}
+      onClick={() =>
+        open({ kind: 'create', name: '', email: '', username: '', password: '', role: 'staff' })
+      }
+    >
+      직원 추가
+    </Button>
+  );
 
   return (
-    <div className={styles.form}>
-      <div className={styles.cardHeading}>
-        {standalone ? <h1>{readOnly ? '직원 목록' : '직원 계정 관리'}</h1> : <h2>직원 계정</h2>}
-        {!readOnly && (
-          <Button
-            size="sm"
-            disabled={!accounts || busy}
-            onClick={() =>
-              open({
-                kind: 'create',
-                name: '',
-                email: '',
-                username: '',
-                password: '',
-                role: 'staff',
-              })
-            }
-          >
-            직원 추가
-          </Button>
-        )}
-      </div>
+    <div className={standalone ? styles.screen : styles.form}>
+      {standalone ? (
+        <PageHeading title={readOnly ? '직원 목록' : '직원 계정 관리'} actions={addAccount} />
+      ) : (
+        <div className={styles.cardHeading}>
+          <h2>직원 계정</h2>
+          {addAccount}
+        </div>
+      )}
       {loadError && (
         <Notice tone="error">
           {loadError}{' '}
@@ -152,7 +151,7 @@ export function StaffAccounts({
       {feedback && <Notice tone="success">{feedback}</Notice>}
       {!draft && saveError && <Notice tone="error">{saveError.message}</Notice>}
       {accounts?.length ? (
-        <Panel role="list" aria-label="직원 계정 목록">
+        <Panel role="list" aria-label="직원 계정 목록" className={styles.staffList}>
           {accounts.map((account) => (
             <SettingRow
               role="listitem"

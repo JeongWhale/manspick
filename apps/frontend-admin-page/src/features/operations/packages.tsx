@@ -61,7 +61,7 @@ export function Packages() {
     <div className={styles.screen}>
       <PageHeading
         title="패키지 · 옵션 관리"
-        description="고객 옵션 선택 화면(고객 1단계)과 디렉터 자동 배정의 기준 데이터 · 패키지 v1 (AI · DSLR · 강의 판매 종료)"
+        description="고객이 선택할 상품과 부가서비스, 디렉터 자동 배정 기준을 관리합니다."
         actions={
           <>
             <SettingsHistory />
@@ -355,7 +355,7 @@ function PackageContent({
         <>
           <h2 className={styles.sectionTitle}>부가서비스</h2>
           <div className={styles.tableWrap}>
-            <table>
+            <table aria-label="부가서비스 목록">
               <thead>
                 <tr>
                   <th>부가서비스</th>
@@ -365,15 +365,15 @@ function PackageContent({
                   <th>설명</th>
                   <th>가능 디렉터</th>
                   {onActiveChange && <th>노출</th>}
-                  {edit && <th />}
+                  {edit && <th aria-label="편집" />}
                 </tr>
               </thead>
               <tbody>
                 {data.addons.map((addon) => (
                   <tr key={addon.id}>
-                    <th>{addon.name}</th>
-                    <td>{money(addon.price)}</td>
-                    <td>
+                    <th scope="row">{addon.name}</th>
+                    <td data-label="가격">{money(addon.price)}</td>
+                    <td data-label="수량">
                       {addon.quantityMode === 'outfit'
                         ? '대여 + 코디 ≤ 패키지 벌수'
                         : addon.quantityMode === 'shopping'
@@ -388,9 +388,9 @@ function PackageContent({
                         ? ` · ${addon.hiddenPackageIds.map((id) => data.packages.find((pack) => pack.id === id)?.name ?? id).join(' · ')} 숨김`
                         : ''}
                     </td>
-                    <td>난이도 +{addon.difficultyWeight ?? 0}</td>
-                    <td>{addon.description}</td>
-                    <td>
+                    <td data-label="난이도 가중">+{addon.difficultyWeight ?? 0}</td>
+                    <td data-label="설명">{addon.description || '—'}</td>
+                    <td data-label="가능 디렉터">
                       {data.directorSkills
                         ?.filter((skill) => skill.addonId === addon.id)
                         .map(
@@ -401,7 +401,7 @@ function PackageContent({
                         .join(' · ') || '—'}
                     </td>
                     {onActiveChange && (
-                      <td>
+                      <td data-label="노출">
                         <Switch
                           label={`${addon.name} 판매 노출`}
                           hideLabel
@@ -414,7 +414,7 @@ function PackageContent({
                       </td>
                     )}
                     {edit && (
-                      <td>
+                      <td className={styles.rowAction}>
                         <Button size="sm" variant="ghost" onClick={() => edit(addon, 'addon')}>
                           편집
                         </Button>
@@ -571,7 +571,7 @@ function PackageItems({
       {data.addons.map((addon) => {
         const current = items.find((item) => item.itemId === addon.id);
         return (
-          <div key={addon.id} className={styles.cardHeading}>
+          <div key={addon.id} className={styles.itemFields}>
             <SelectField
               label={addon.name}
               disabled={busy}

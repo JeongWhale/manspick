@@ -16,6 +16,7 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
     const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
     const listRequests = [];
     const unexpected = [];
+    const unavailable = new Set();
     await page.route('**/api/**', (route) => {
       const { pathname, searchParams } = new URL(route.request().url());
       const respond = (data) => route.fulfill({ json: { data } });
@@ -38,7 +39,13 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
           groupCounts: { today: 1, week: 1, preparation: 1, complete: 0 },
         });
       }
-      if (pathname === '/api/me/days-off') return respond({ dates: [] });
+      if (pathname === '/api/me/days-off') return respond({ dates: [...unavailable] });
+      if (pathname.startsWith('/api/me/days-off/') && route.request().method() === 'PUT') {
+        const date = pathname.split('/').at(-1);
+        if (route.request().postDataJSON().unavailable) unavailable.add(date);
+        else unavailable.delete(date);
+        return respond({ dates: [...unavailable] });
+      }
       if (pathname === '/api/staff/inbox') {
         return respond({
           items: [
@@ -69,7 +76,23 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       assert.equal(await page.getByRole('tab', { name: '담당 촬영' }).count(), 0);
     }
     await page.getByRole('tab', { name: '근무 불가일' }).click();
-    await page.getByRole('group', { name: /근무 불가일 선택/ }).waitFor();
+    const calendar = page.getByRole('group', { name: /근무 불가일 선택/ });
+    const summary = page.getByRole('region', { name: '이달의 근무 불가일' });
+    const firstDay = calendar.getByRole('button').first();
+    await firstDay.click();
+    await summary.locator('time').filter({ hasText: /^1일$/ }).waitFor();
+    assert.equal(await firstDay.getAttribute('aria-pressed'), 'true');
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 840 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const bounds = await calendar.boundingBox();
+      const summaryBounds = await summary.boundingBox();
+      assert.ok(bounds && summaryBounds);
+      if (width === 320) assert.ok(summaryBounds.y >= bounds.y + bounds.height);
+      if (width === 1440) assert.ok(summaryBounds.x >= bounds.x + bounds.width);
+    }
+    await firstDay.click();
+    await summary.getByText('이번 달에 등록한 근무 불가일이 없습니다.').waitFor();
     await page.getByRole('tab', { name: '담당 알림' }).click();
     await page.getByText(/담당 배정 알림/).waitFor();
     if (role === 'staff') assert.equal(listRequests.length, 0);

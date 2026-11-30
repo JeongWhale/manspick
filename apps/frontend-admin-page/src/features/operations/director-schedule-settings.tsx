@@ -4,6 +4,7 @@ import type { SettingsSectionsDTO, SettingsAction } from '@manspick/contracts';
 import { Button, Panel } from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { dateTime } from '@manspick/web/format';
+import styles from './management.module.css';
 
 export function DirectorScheduleSettings({
   data,
@@ -25,16 +26,18 @@ export function DirectorScheduleSettings({
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   return (
-    <Panel>
+    <Panel className={styles.productCard}>
       <h2>입사일과 근무 시간</h2>
       <TextField label="입사일" type="date" value={hired} onValueChange={setHired} />
-      <p>
+      <p className={styles.muted}>
         근무 구간을 등록하면 해당 구간 안에서 일정을 배정합니다. 구간이 비어 있으면 기본 영업시간과
         휴무일을 적용합니다.
       </p>
       {windows.map((w, i) => (
-        <div key={w.startsAt}>
-          {dateTime(w.startsAt)} – {dateTime(w.endsAt)}{' '}
+        <div key={w.startsAt} className={styles.workWindow}>
+          <span>
+            {dateTime(w.startsAt)} – {dateTime(w.endsAt)}
+          </span>
           <Button
             size="sm"
             variant="secondary"
