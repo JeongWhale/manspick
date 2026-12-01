@@ -5,6 +5,63 @@ import { fileURLToPath } from 'node:url';
 
 const appUrl = process.env.LANDING_APP_URL;
 
+test(
+  '푸터 연락처와 사업자 정보 팝업을 모바일과 데스크톱에서 사용한다',
+  { skip: !appUrl },
+  async () => {
+    process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
+      new URL('../.local/playwright', import.meta.url),
+    );
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ reducedMotion: 'reduce' });
+      await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('[data-motion-ready="true"]');
+      const footer = page.getByRole('contentinfo');
+      const trigger = footer.getByRole('button', { name: '사업자 정보' });
+      const dialog = page.getByRole('dialog', { name: '사업자 정보' });
+      const close = dialog.getByRole('button', { name: '닫기' });
+      const phone = '010-4934-0093';
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const phoneLink = footer.getByRole('link', { name: phone });
+        assert.equal(await phoneLink.getAttribute('href'), 'tel:' + phone);
+        for (const label of ['Service', 'Contact']) {
+          const visibleLabel = footer.getByText(label, { exact: true }).filter({ visible: true });
+          assert.equal(await visibleLabel.evaluate((el) => el.innerText), label.toUpperCase());
+        }
+        const initialOverflow = await page.evaluate(() => document.body.style.overflow);
+        for (const dismissal of ['Escape', 'backdrop', 'button']) {
+          await trigger.click();
+          await dialog.waitFor();
+          assert.equal(await dialog.locator('dt').count(), 7);
+          assert.equal(await dialog.getByText('804-18-02180').isVisible(), true);
+          assert.equal(
+            await dialog.getByRole('link', { name: phone }).getAttribute('href'),
+            'tel:' + phone,
+          );
+          assert.equal(await close.evaluate((el) => el === document.activeElement), true);
+          assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden');
+          await page.keyboard.press('Shift+Tab');
+          assert.equal(
+            await dialog.getByRole('link').evaluate((el) => el === document.activeElement),
+            true,
+          );
+          if (dismissal === 'Escape') await page.keyboard.press('Escape');
+          if (dismissal === 'backdrop') await page.mouse.click(5, 5);
+          if (dismissal === 'button') await close.click();
+          await dialog.waitFor({ state: 'hidden' });
+          assert.equal(await page.evaluate(() => document.body.style.overflow), initialOverflow);
+          assert.equal(await trigger.evaluate((el) => el === document.activeElement), true);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
 test('화면 높이에 맞춘 첫 화면과 모바일 보조 문구·섹션을 표시한다', { skip: !appUrl }, async () => {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
     new URL('../.local/playwright', import.meta.url),

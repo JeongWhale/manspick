@@ -13,3 +13,4 @@ export type {
 } from './booking-time-options.ts';
 export type { MetricsDTO } from './analytics.ts';
 export type { StaffDaysOffDTO } from './staff-days-off.ts';
+export type { LandingCheckoutRequestDTO, LandingCheckoutResultDTO } from './landing-payment.ts';

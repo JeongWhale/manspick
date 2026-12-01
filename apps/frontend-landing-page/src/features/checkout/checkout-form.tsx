@@ -1,0 +1,216 @@
+// 예약자 동의와 결제창을 관리하고 미연동 시 같은 견적으로 카카오 상담을 안내합니다.
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { LandingCheckoutRequestDTO, LandingCheckoutResultDTO } from '@manspick/contracts';
+import { Button } from '@manspick/design-system/components/button';
+import { Notice } from '@manspick/design-system/components/notice';
+import { InfoRow } from '@manspick/design-system/patterns/info-row';
+import { TextField } from '@manspick/design-system/patterns/text-field';
+import type { LandingOrder } from '@manspick/domain';
+import { api, ApiError } from '@manspick/web/client';
+import { money } from '@manspick/web/format';
+import { kakaoUrl } from '../site';
+import styles from './checkout.module.css';
+
+type CheckoutState = 'idle' | 'loading' | 'waiting' | 'received' | 'fallback';
+
+function formatPhone(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, -4)}-${digits.slice(-4)}`;
+}
+
+export function CheckoutForm({ order }: { order: LandingOrder }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [state, setState] = useState<CheckoutState>('idle');
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const attempt = useRef<{ popup: Window | null; orderNo?: string } | null>(null);
+
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      const pending = attempt.current;
+      if (
+        !pending?.orderNo ||
+        event.origin !== window.location.origin ||
+        event.source !== pending.popup ||
+        event.data?.type !== 'mp-pay-result' ||
+        event.data.orderNo !== pending.orderNo
+      )
+        return;
+      attempt.current = null;
+      if (event.data.result === 'success') setState('received');
+      else {
+        setState('idle');
+        setError('결제가 완료되지 않았습니다. 다시 시도하거나 카카오톡으로 문의해 주세요.');
+      }
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, []);
+
+  useEffect(() => {
+    if (state !== 'waiting') return;
+    const timer = window.setInterval(() => {
+      if (attempt.current?.popup?.closed) {
+        attempt.current = null;
+        setState('idle');
+        setError('결제창이 닫혔습니다. 재시도 전 결제 내역을 확인해 주세요.');
+      }
+    }, 600);
+    return () => window.clearInterval(timer);
+  }, [state]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (attempt.current || state === 'received') return;
+    if (!name.trim()) {
+      setError('이름을 입력해 주세요.');
+      event.currentTarget.querySelector('input')?.focus();
+      return;
+    }
+    setError('');
+    const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const popup = mobile ? null : window.open('about:blank', '_blank', 'width=520,height=760');
+    attempt.current = { popup };
+    setState('loading');
+    try {
+      const request: LandingCheckoutRequestDTO = {
+        ...order.selection,
+        name: name.trim(),
+        tel: phone.replace(/\D/g, ''),
+        mobile,
+      };
+      const result = await api<LandingCheckoutResultDTO>('/pay/checkout', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      });
+      attempt.current.orderNo = result.orderNo;
+      if (popup && !popup.closed) {
+        popup.location.replace(result.paymentUrl);
+        setState('waiting');
+      } else window.location.assign(result.paymentUrl);
+    } catch (issue) {
+      popup?.close();
+      attempt.current = null;
+      if (issue instanceof ApiError && issue.code === 'NOT_CONFIGURED') {
+        setState('fallback');
+        const summary = [
+          '[맨즈픽 예약 문의]',
+          `${order.pack.name} 패키지 ${money(order.pack.price)}`,
+          ...order.lines.map((line) => `+ ${line.label} ${money(line.price)}`),
+          `합계 ${money(order.amount)}`,
+        ].join('\n');
+        try {
+          await navigator.clipboard.writeText(summary);
+          setCopied(true);
+        } catch {
+          setCopied(false);
+        }
+      } else {
+        setState('idle');
+        setError(
+          issue instanceof ApiError
+            ? issue.message
+            : '결제창에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        );
+      }
+    }
+  }
+
+  if (state === 'received')
+    return (
+      <Notice tone="success">
+        결제가 접수되었습니다. 결제 확인 후 입력하신 연락처로 촬영 일정을 안내해 드립니다.
+      </Notice>
+    );
+  return (
+    <form className={styles.form} method="post" onSubmit={submit}>
+      <section className={styles.card}>
+        <h2>예약자 정보</h2>
+        <div className={styles.fields}>
+          <TextField
+            label="이름"
+            name="name"
+            value={name}
+            onValueChange={setName}
+            autoComplete="name"
+            placeholder="홍길동"
+            required
+            maxLength={30}
+          />
+          <TextField
+            label="연락처"
+            name="tel"
+            value={phone}
+            onValueChange={(value) => setPhone(formatPhone(value))}
+            type="tel"
+            autoComplete="tel"
+            inputMode="numeric"
+            pattern="[0-9]{3}-[0-9]{3,4}-[0-9]{4}"
+            placeholder="010-0000-0000"
+            required
+          />
+        </div>
+        <p>결제 후 입력하신 연락처로 촬영 일정을 조율해 드립니다.</p>
+      </section>
+      <section className={styles.card}>
+        <h2>결제 수단</h2>
+        <p>결제하기를 누르면 열리는 결제창에서 결제 수단을 선택합니다.</p>
+      </section>
+      <section className={styles.card}>
+        <h2>취소·환불 안내</h2>
+        <InfoRow label="촬영일 3일 전까지" value="전액 환불" />
+        <InfoRow label="촬영일 2일 전 ~ 전날" value="50% 차감 후 환불" />
+        <InfoRow label="촬영 당일 취소·노쇼" value="환불 불가" />
+        <label className={styles.consent}>
+          <input type="checkbox" required />
+          <span>
+            <a href="/terms" target="_blank" rel="noopener">
+              이용약관
+            </a>{' '}
+            및 취소·환불 규정에 동의합니다.
+          </span>
+        </label>
+        <label className={styles.consent}>
+          <input type="checkbox" required />
+          <span>
+            <a href="/privacy" target="_blank" rel="noopener">
+              개인정보 수집·이용
+            </a>
+            에 동의합니다.
+          </span>
+        </label>
+      </section>
+      {error && <Notice tone="error">{error}</Notice>}
+      {state !== 'fallback' && (
+        <Button
+          fullWidth
+          type="submit"
+          loading={state === 'loading'}
+          disabled={state === 'waiting'}
+        >
+          {money(order.amount)} 결제하기
+        </Button>
+      )}
+      {state === 'waiting' && <Notice>새로 열린 결제창에서 결제를 진행해 주세요.</Notice>}
+      {state === 'fallback' && (
+        <section className={styles.card} role="status">
+          <h2>온라인 결제를 준비하고 있습니다</h2>
+          <p>
+            결제된 금액은 없습니다.{' '}
+            {copied
+              ? '복사한 구성을 채팅창에 붙여넣어 주세요.'
+              : '채팅창에 선택하신 패키지와 옵션을 알려 주세요.'}
+          </p>
+          <a className={styles.kakao} href={kakaoUrl} target="_blank" rel="noopener noreferrer">
+            카카오톡으로 예약하기
+          </a>
+        </section>
+      )}
+    </form>
+  );
+}

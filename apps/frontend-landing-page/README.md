@@ -1,19 +1,22 @@
 # 맨즈픽 랜딩 앱
 
-서비스 소개, 촬영 패키지 추천, 상담을 제공하는 공개 사이트입니다. 루트에서 `yarn dev`를 실행하고 [localhost:3000](http://localhost:3000)을 엽니다. 화면 문구·사진·연출의 기준은 [원본 사이트 소스](https://github.com/JeongWhale/manspick-site/tree/0f62aa2ee68722b19c0b7547c6dfb7501cdbdd10)입니다.
+서비스 소개, 촬영 패키지 추천, 상담을 제공하는 공개 사이트입니다. 루트에서 `yarn dev`를 실행하고 [localhost:3000](http://localhost:3000)을 엽니다. 화면 문구·사진·연출의 기준은 [원본 사이트 소스](https://github.com/JeongWhale/manspick-site/tree/686229a56a2e804dbdd90cb302380fa78ea14fec)입니다.
 
 ## 화면과 데이터
 
-| 경로                 | 제공 방식과 담당 코드                                                                                                                                |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                  | 빌드 시 HTML과 RSC를 생성합니다. [landing](src/features/landing/)에 섹션, 갤러리, 상담 폼과 방문 지표 수집이 있습니다.                               |
-| `/recommend`         | 요청 시 렌더링합니다. `?pkg=one`, `hybrid`, `allday`를 첫 화면에 반영합니다. [package-quiz](src/features/package-quiz/)에 추천·견적 계산이 있습니다. |
-| `/terms`, `/privacy` | 빌드 시 생성하는 약관·개인정보처리방침입니다. 이전 `.html` 주소는 쿼리를 보존해 새 주소로 이동합니다.                                                |
-| `/api/*`             | `@manspick/web/proxy`를 통해 공통 서버에 요청합니다.                                                                                                 |
+| 경로                       | 제공 방식과 담당 코드                                                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                        | 빌드 시 HTML과 RSC를 생성합니다. [landing](src/features/landing/)에 섹션, 갤러리, 상담 폼과 방문 지표 수집이 있습니다.                               |
+| `/recommend`               | 요청 시 렌더링합니다. `?pkg=one`, `hybrid`, `allday`를 첫 화면에 반영합니다. [package-quiz](src/features/package-quiz/)에 추천·견적 계산이 있습니다. |
+| `/checkout`, `/pay-result` | 추천 구성을 결제창에 전달하고 처리 결과를 안내합니다. 기존 `.html` 주소에서도 패키지·옵션과 주문번호를 보존합니다.                                   |
+| `/terms`, `/privacy`       | 빌드 시 생성하는 약관·개인정보처리방침입니다. 이전 `.html` 주소는 쿼리를 보존해 새 주소로 이동합니다.                                                |
+| `/api/*`                   | `@manspick/web/proxy`를 통해 공통 서버에 요청합니다.                                                                                                 |
 
-추천 견적은 [상담용 상품](src/features/package-quiz/marketing-offers.ts)을 사용하고 카카오 상담으로 연결합니다. 실제 주문과 희망 일정은 고객 앱에서 접수합니다. 상담 폼은 동의와 연락처를 확인한 뒤 기존 Google 양식으로 제출합니다. 잔여석·열람자 표시는 시뮬레이션 값입니다.
+추천 견적은 [상담용 상품](src/features/package-quiz/marketing-offers.ts)을 사용하고 카카오 상담으로 연결합니다. 추천의 직접 결제 링크는 숨김 상태입니다. 결제창에서 키가 미설정된 경우 카카오 상담으로 안내합니다. 고객 앱의 예약·희망 일정 접수는 별도 흐름입니다. [결제 서버 설정](../server/README.md) 상담 폼은 동의와 연락처를 확인한 뒤 기존 Google 양식으로 제출합니다. 잔여석·열람자 표시는 시뮬레이션 값입니다.
 
 ## 검색과 캐시
+
+새 랜딩의 공개 주소는 [맨즈픽 랜딩 Worker](https://manspick-landing.manspick.workers.dev)입니다. 대표 도메인의 DNS 전환은 Worker 배포와 별도로 관리합니다.
 
 운영 빌드는 `https://www.manspick.co.kr`를 기본 주소로 사용합니다. 운영 도메인의 홈·약관·개인정보 페이지가 검색과 사이트맵에 포함됩니다. 대표 주소, OG, 구조화 데이터의 기준은 [SEO 설정](src/features/seo/settings.ts)과 [빌드 설정](vite.config.ts)에서 확인할 수 있습니다.
 
@@ -34,7 +37,7 @@
 
 ```powershell
 $env:LANDING_APP_URL = 'http://127.0.0.1:3000'
-node --test --test-concurrency=1 tests/landing.browser.test.mjs tests/landing-site.browser.test.mjs tests/landing-media.browser.test.mjs tests/landing-fonts.browser.test.mjs
+node --test --test-concurrency=1 tests/landing.browser.test.mjs tests/landing-site.browser.test.mjs tests/landing-media.browser.test.mjs tests/landing-fonts.browser.test.mjs tests/landing-checkout.browser.test.mjs
 ```
 
 SSG와 검색 헤더는 빌드 프리뷰에서 확인합니다. [정적 페이지 검사](../../tests/landing-static.browser.test.mjs)는 `LANDING_BUILD_ROOT`에 빌드한 앱 디렉터리, `LANDING_APP_URL`에 해당 프리뷰 주소를 지정합니다. 검색 허용 빌드는 `LANDING_INDEXABLE=true`를 사용합니다.

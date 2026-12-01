@@ -29,3 +29,10 @@ export {
   additionalDifficultyWeight,
 } from './catalog.ts';
 export type { PackageRules, AddonRules } from './catalog.ts';
+export {
+  landingPackages,
+  landingAddons,
+  buildLandingOrder,
+  parseLandingOrderCode,
+} from './landing-order.ts';
+export type { LandingSelection, LandingOrder } from './landing-order.ts';

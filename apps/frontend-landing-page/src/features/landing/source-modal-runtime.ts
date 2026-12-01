@@ -1,5 +1,7 @@
-// 상담·팀 모달과 폼 검증은 사용자가 처음 열 때 연결합니다.
+// 상담·팀·사업자 정보 모달과 폼 검증은 사용자가 처음 열 때 연결합니다.
 import type { Scope } from './source-scope';
+
+export type SourceModalKind = 'lead' | 'team' | 'business';
 
 function createModal(scope: Scope, id: string, cancelPending: () => void) {
   const modal = scope.query(`#${id}`);
@@ -134,15 +136,17 @@ function attachLeadForm(scope: Scope) {
 export function createSourceModals(scope: Scope, cancelPending: () => void) {
   const openLead = createModal(scope, 'lead-modal', cancelPending);
   const openTeam = createModal(scope, 'team-modal', cancelPending);
+  const openBusiness = createModal(scope, 'biz-modal', cancelPending);
   attachLeadForm(scope);
   return {
-    async open(kind: 'lead' | 'team', trigger: HTMLElement, isCurrent: () => boolean) {
-      if (kind === 'lead') {
-        if (isCurrent()) openLead(trigger);
-        return;
+    async open(kind: SourceModalKind, trigger: HTMLElement, isCurrent: () => boolean) {
+      if (kind === 'team') {
+        const { renderTeamGallery } = await import('./source-media-runtime');
+        if (isCurrent() && renderTeamGallery(scope, trigger.dataset.team)) openTeam(trigger);
+      } else if (isCurrent()) {
+        const openModal = kind === 'lead' ? openLead : openBusiness;
+        openModal(trigger);
       }
-      const { renderTeamGallery } = await import('./source-media-runtime');
-      if (isCurrent() && renderTeamGallery(scope, trigger.dataset.team)) openTeam(trigger);
     },
   };
 }

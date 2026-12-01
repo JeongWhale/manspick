@@ -7,6 +7,8 @@ export default defineConfig({
       throw new Error('랜딩 앱은 로컬 개발과 운영 배포를 지원합니다.');
     return {
       name: 'manspick-landing',
+      workersDev: mode === 'production',
+      previewUrls: false,
       entrypoint: 'vinext/server/fetch-handler',
       compatibilityDate: '2026-11-06',
       compatibilityFlags: ['nodejs_compat'],

@@ -11,6 +11,10 @@ export interface Env {
   STAFF_WORKSPACE?: 'demo';
   LOCAL_DEMO?: string;
   BOOKING_TEST_CHECKOUT?: string;
+  LUCY_API_KEY?: string;
+  LUCY_MID?: string;
+  LUCY_NOTI_SECRET?: string;
+  LUCY_API_BASE?: string;
   CUSTOMER_FIXTURE_LOGIN?: string;
   STAFF_FIXTURE_LOGIN?: string;
   EMAIL?: {

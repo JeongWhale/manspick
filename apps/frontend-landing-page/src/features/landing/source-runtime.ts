@@ -1,5 +1,6 @@
 // 원본 맨즈픽의 화면 동작을 React 화면 수명 안에서 실행하고 모두 정리합니다.
 import { semanticTokens } from '@manspick/design-system/tokens';
+import type { SourceModalKind } from './source-modal-runtime';
 import { attachSourceRadar } from './source-radar';
 import { createScope, type Scope } from './source-scope';
 
@@ -249,7 +250,7 @@ function attachModals(scope: Scope) {
   scope.on<KeyboardEvent>(document, 'keydown', (event) => {
     if (event.key === 'Escape') cancel();
   });
-  const open = async (kind: 'lead' | 'team', trigger: HTMLElement) => {
+  const open = async (kind: SourceModalKind, trigger: HTMLElement) => {
     cancel();
     const currentRequest = request;
     const isCurrent = () => scope.isActive() && request === currentRequest;
@@ -289,6 +290,8 @@ function attachModals(scope: Scope) {
   scope
     .all('.team-card')
     .forEach((trigger) => scope.on(trigger, 'click', () => void open('team', trigger)));
+  const businessInfo = scope.query('#biz-info-open');
+  if (businessInfo) scope.on(businessInfo, 'click', () => void open('business', businessInfo));
 }
 
 function attachRotation(scope: Scope) {

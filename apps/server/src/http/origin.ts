@@ -6,6 +6,14 @@ import type { Env } from '../runtime/env.ts';
 export function enforceOrigin(request: Request, env: Env) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
   const origin = request.headers.get('Origin');
+  // 결제사의 서버 간 통보에는 브라우저 Origin이 없습니다. 전용 컨트롤러에서 MID와 HMAC을 검증합니다.
+  if (
+    !origin &&
+    request.method === 'POST' &&
+    new URL(request.url).pathname === '/api/pay/notify' &&
+    request.headers.get('X-Manspick-Surface') === 'landing'
+  )
+    return;
   if (!origin && localDemo(request, env)) return;
   const own = new URL(request.url).origin;
   if (origin === own) return;

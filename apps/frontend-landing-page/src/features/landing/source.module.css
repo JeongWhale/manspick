@@ -160,6 +160,19 @@
   backdrop-filter: blur(24px);
 }
 
+.root :global(#biz-modal) {
+  z-index: 110;
+}
+
+.root :global(.biz-modal-backdrop) {
+  background: var(--mp-site-color-rgba-0-0-0-0-7);
+  backdrop-filter: blur(4px);
+}
+
+.root :global(#biz-modal dl) {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
 /* 화면 밖 본문은 HTML에 유지하고 레이아웃·페인트만 필요할 때 계산합니다. */
 .root :global(main > section:not(#hero)) {
   content-visibility: auto;

@@ -1,0 +1,30 @@
+// 공개 랜딩의 결제창 요청과 결제사 통보를 예약 접수와 독립적으로 처리합니다.
+import { Controller, Post } from '@nestjs/common';
+import { DomainError } from '@manspick/domain';
+import { Public } from '../http/access.ts';
+import { ApiContext, type RequestContext } from '../http/context.ts';
+import { success } from '../http/responses.ts';
+import { issueLandingCheckout } from './landing-checkout.ts';
+import { acceptLandingNotification } from './landing-notification.ts';
+
+function requireLanding(request: Request) {
+  if (request.headers.get('X-Manspick-Surface') !== 'landing')
+    throw new DomainError('FORBIDDEN', '랜딩 사이트에서만 사용할 수 있습니다.', 403);
+}
+
+@Public()
+@Controller('api/pay')
+export class LandingPaymentController {
+  @Post('checkout')
+  async checkout(@ApiContext() { request, env }: RequestContext) {
+    requireLanding(request);
+    return success(await issueLandingCheckout(request, env));
+  }
+
+  @Post('notify')
+  async notify(@ApiContext() { request, env }: RequestContext) {
+    requireLanding(request);
+    await acceptLandingNotification(request, env);
+    return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+}

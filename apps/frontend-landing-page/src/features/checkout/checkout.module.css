@@ -1,0 +1,148 @@
+/* 결제 폼과 주문 요약을 좁은 화면에서는 한 열에, 넓은 화면에서는 나란히 배치합니다. */
+.main,
+.footer,
+.bar {
+  width: min(100%, 1024px);
+  margin-inline: auto;
+  padding-inline: var(--mp-customer-page-gutter);
+}
+.bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  border-bottom: 1px solid var(--mp-color-border-subtle);
+}
+.main {
+  padding-block: var(--mp-space-40);
+  min-height: 80dvh;
+  word-break: keep-all;
+}
+.main h1 {
+  margin-bottom: var(--mp-space-24);
+}
+.form,
+.grid,
+.fields {
+  display: grid;
+  gap: var(--mp-space-16);
+}
+.grid {
+  align-items: start;
+}
+.card {
+  padding: var(--mp-space-24);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-16);
+  background: var(--mp-color-bg-glass);
+  min-width: 0;
+}
+.card h2 {
+  font-size: var(--mp-type-h3-size);
+  margin-bottom: var(--mp-space-16);
+}
+.card h3 {
+  font-size: var(--mp-type-body-m-size);
+  margin-top: var(--mp-space-20);
+}
+.card p,
+.contact,
+.footer {
+  color: var(--mp-color-text-secondary);
+}
+.fields + p,
+.result p {
+  margin-top: var(--mp-space-16);
+}
+.includes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-8);
+  list-style: none;
+  margin: var(--mp-space-16) 0;
+  padding: 0;
+}
+.includes li {
+  padding: 2px var(--mp-space-8);
+  border-radius: var(--mp-radius-full);
+  background: var(--mp-color-bg-elevated);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+}
+.consent {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mp-space-8);
+  margin-top: var(--mp-space-12);
+  cursor: pointer;
+}
+.consent input {
+  accent-color: var(--mp-color-action-primary);
+}
+.consent a,
+.footer a:hover,
+.bar a:hover,
+.contact {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.consent a {
+  color: var(--mp-color-text-accent);
+}
+.primaryLink,
+.kakao {
+  display: inline-block;
+  padding: var(--mp-space-12) var(--mp-space-24);
+  margin-top: var(--mp-space-16);
+  border-radius: var(--mp-radius-full);
+  font-weight: var(--mp-type-body-m-strong-weight);
+  background: var(--mp-color-action-primary);
+  color: var(--mp-color-text-on-accent);
+}
+.kakao {
+  background: var(--mp-primitive-color-kakao-yellow);
+  color: var(--mp-color-text-on-kakao);
+}
+.footer {
+  padding-block: var(--mp-space-24);
+  border-top: 1px solid var(--mp-color-border-subtle);
+  font-size: var(--mp-type-caption-size);
+}
+.result {
+  min-height: 100dvh;
+  padding: var(--mp-space-20);
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.result section {
+  max-width: 420px;
+  display: grid;
+  gap: var(--mp-space-8);
+}
+.result h1 {
+  font-size: var(--mp-type-h1-size);
+}
+.result button {
+  margin-top: var(--mp-space-16);
+}
+@media (min-width: 640px) {
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--mp-space-24);
+  }
+  .grid aside {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 76px;
+  }
+  .grid form {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}

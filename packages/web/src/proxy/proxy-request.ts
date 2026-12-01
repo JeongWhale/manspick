@@ -9,7 +9,10 @@ export async function proxyRequest(
   if (
     surface === 'landing' &&
     !['/api/catalog', '/api/health'].includes(url.pathname) &&
-    !(request.method === 'POST' && url.pathname === '/api/analytics/events')
+    !(
+      request.method === 'POST' &&
+      ['/api/analytics/events', '/api/pay/checkout', '/api/pay/notify'].includes(url.pathname)
+    )
   ) {
     return Response.json(
       { error: { code: 'FORBIDDEN', message: '공개 사이트에서는 업무 API를 사용할 수 없습니다.' } },

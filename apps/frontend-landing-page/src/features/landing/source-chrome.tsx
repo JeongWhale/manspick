@@ -872,6 +872,14 @@ export function SourceOverlays() {
   );
 }
 
+function BusinessPhoneLink() {
+  return (
+    <a href="tel:010-4934-0093" className="hover:text-white transition">
+      010-4934-0093
+    </a>
+  );
+}
+
 export function SourceFooter() {
   return (
     <>
@@ -956,7 +964,7 @@ export function SourceFooter() {
             {'\n        '}
             <div>
               {'\n          '}
-              <p className="text-xs uppercase tracking-widest text-zinc-500 mb-4">{'서비스'}</p>
+              <p className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Service</p>
               {'\n          '}
               <ul className="space-y-2 text-sm text-zinc-400">
                 {'\n            '}
@@ -1014,13 +1022,16 @@ export function SourceFooter() {
             {'\n        '}
             <div>
               {'\n          '}
-              <p className="text-xs uppercase tracking-widest text-zinc-500 mb-4">{'연락'}</p>
+              <p className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Contact</p>
               {'\n          '}
               <ul className="space-y-2 text-sm text-zinc-400">
                 {'\n            '}
                 <li>{'서울특별시 강서구 양천로 94, G85호'}</li>
                 {'\n            '}
                 <li>{'매일 11:00 — 21:00'}</li>
+                <li>
+                  <BusinessPhoneLink />
+                </li>
                 {'\n            '}
                 <li>
                   <a href="mailto:wook971215@gmail.com" className="hover:text-white transition">
@@ -1105,7 +1116,7 @@ export function SourceFooter() {
               {'\n          '}
               <div className="flex-1 min-w-0">
                 {'\n            '}
-                <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2.5">{'서비스'}</p>
+                <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2.5">Service</p>
                 {'\n            '}
                 <ul className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-zinc-500">
                   {'\n              '}
@@ -1163,13 +1174,16 @@ export function SourceFooter() {
               {'\n          '}
               <div className="flex-shrink-0">
                 {'\n            '}
-                <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2.5">{'연락'}</p>
+                <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2.5">Contact</p>
                 {'\n            '}
                 <ul className="space-y-1 text-xs text-zinc-500">
                   {'\n              '}
                   <li>{'강서구 양천로 94, G85호'}</li>
                   {'\n              '}
                   <li>{'매일 11:00 — 21:00'}</li>
+                  <li>
+                    <BusinessPhoneLink />
+                  </li>
                   {'\n              '}
                   <li>
                     <a href="mailto:wook971215@gmail.com" className="hover:text-white transition">
@@ -1185,56 +1199,7 @@ export function SourceFooter() {
             {'\n      '}
           </div>
           {'\n      '}
-          <div className="mt-12 pt-6 border-t border-white/5 text-xs text-zinc-500 leading-relaxed space-y-1">
-            {'\n        '}
-            <p className="flex flex-wrap gap-x-1">
-              {'\n          '}
-              <span>
-                <span className="text-zinc-500">{'상호'}</span>
-                {' 맨즈픽(MANSPICK)'}
-              </span>
-              {'\n          '}
-              <span className="hidden sm:inline text-zinc-700">{'|'}</span>
-              {'\n          '}
-              <span>
-                <span className="text-zinc-500">{'대표'}</span>
-                {' 정현욱'}
-              </span>
-              {'\n          '}
-              <span className="hidden sm:inline text-zinc-700">{'|'}</span>
-              {'\n          '}
-              <span>
-                <span className="text-zinc-500">{'사업자등록번호'}</span>
-                {' 804-18-02180'}
-              </span>
-              {'\n        '}
-            </p>
-            {'\n        '}
-            <p className="flex flex-wrap gap-x-1">
-              {'\n          '}
-              <span>
-                <span className="text-zinc-500">{'업태'}</span>
-                {' 전문, 과학 및 기술서비스업'}
-              </span>
-              {'\n          '}
-              <span className="hidden sm:inline text-zinc-700">{'|'}</span>
-              {'\n          '}
-              <span>
-                <span className="text-zinc-500">{'종목'}</span>
-                {' 인물 사진 및 행사용 영상 촬영업'}
-              </span>
-              {'\n        '}
-            </p>
-            {'\n        '}
-            <p>
-              {'\n          '}
-              <span className="text-zinc-500">{'소재지'}</span>
-              {' 서울특별시 강서구 양천로 94, G85호(염창동)\n        '}
-            </p>
-            {'\n      '}
-          </div>
-          {'\n      '}
-          <div className="mt-6 pt-6 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+          <div className="mt-10 pt-6 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             {'\n        '}
             <p>{'© 2026 MANSPICK. All rights reserved.'}</p>
             {'\n        '}
@@ -1247,6 +1212,15 @@ export function SourceFooter() {
               <a href="/privacy" className="hover:text-white transition">
                 {'개인정보처리방침'}
               </a>
+              <button
+                id="biz-info-open"
+                type="button"
+                aria-haspopup="dialog"
+                aria-controls="biz-modal"
+                className="hover:text-white transition"
+              >
+                사업자 정보
+              </button>
               {'\n        '}
             </div>
             {'\n      '}
@@ -1261,6 +1235,48 @@ export function SourceFooter() {
         </div>
         {'\n  '}
       </footer>
+      <div
+        id="biz-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="biz-modal-title"
+        aria-hidden="true"
+        className="fixed inset-0 hidden items-center justify-center p-4"
+      >
+        <div className="biz-modal-backdrop absolute inset-0" />
+        <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl glass-strong p-6 md:p-8">
+          <button
+            id="biz-modal-close"
+            type="button"
+            aria-label="닫기"
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition"
+          >
+            <SourceIcon name="solar/close-circle-linear" className="text-lg" />
+          </button>
+          <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2">Business Info</p>
+          <h3 id="biz-modal-title" className="font-display text-lg font-bold text-white mb-6">
+            사업자 정보
+          </h3>
+          <dl className="grid gap-3 text-sm leading-relaxed break-keep text-zinc-200">
+            <dt className="text-zinc-500">상호</dt>
+            <dd>맨즈픽(MANSPICK)</dd>
+            <dt className="text-zinc-500">대표</dt>
+            <dd>정현욱</dd>
+            <dt className="text-zinc-500">사업자등록번호</dt>
+            <dd>804-18-02180</dd>
+            <dt className="text-zinc-500">연락처</dt>
+            <dd>
+              <BusinessPhoneLink />
+            </dd>
+            <dt className="text-zinc-500">업태</dt>
+            <dd>전문, 과학 및 기술서비스업</dd>
+            <dt className="text-zinc-500">종목</dt>
+            <dd>인물 사진 및 행사용 영상 촬영업</dd>
+            <dt className="text-zinc-500">소재지</dt>
+            <dd>서울특별시 강서구 양천로 94, G85호(염창동)</dd>
+          </dl>
+        </div>
+      </div>
     </>
   );
 }

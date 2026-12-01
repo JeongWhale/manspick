@@ -4,9 +4,10 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import type { AddonDTO, PackageDTO } from '@manspick/contracts';
 import { Icon } from '@manspick/design-system/icons';
+import { buildLandingOrder } from '@manspick/domain';
 import { kakaoUrl } from '../site';
 import { addonIcons } from './quiz-data';
-import { marketingQuote, marketingIncludes, marketingAddonSummary } from './marketing-offers';
+import { marketingQuote, marketingIncludes } from './marketing-offers';
 import styles from './package-quiz.module.css';
 
 type QuizResultProps = {
@@ -44,16 +45,22 @@ export function QuizResult({
     return () => observer.disconnect();
   }, []);
   const options = marketingQuote(selected, addons, quantities);
-  const total = selected.price + options.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const includes = [
-    ...marketingIncludes[selected.id],
-    ...options
-      .filter((item) => item.quantity > 0)
-      .map(
-        (item) =>
-          `${marketingAddonSummary[item.id]}${item.quantityMode === 'outfit' ? ` ×${item.quantity}` : ''}`,
-      ),
-  ];
+  const order = buildLandingOrder({
+    pkg: selected.id,
+    'clothes-rental': quantities.rental,
+    'clothes-brand': quantities.outfit,
+    addons: options
+      .filter((item) => item.quantityMode === 'single' && item.quantity)
+      .map((item) => item.id),
+  });
+  if (!order) return null;
+  const { selection, amount: total } = order;
+  const checkoutQuery = new URLSearchParams({ pkg: selected.id });
+  for (const key of ['clothes-rental', 'clothes-brand'] as const) {
+    if (selection[key]) checkoutQuery.set(key, String(selection[key]));
+  }
+  if (selection.addons.length) checkoutQuery.set('addons', selection.addons.join(','));
+  const includes = [...marketingIncludes[selected.id], ...order.lines.map((item) => item.label)];
 
   return (
     <>
@@ -218,6 +225,10 @@ export function QuizResult({
             >
               이 구성으로 상담하기
               <Icon name="solar/arrow-right-linear" size={16} />
+            </a>
+            {/* 원본처럼 결제 연동을 공개할 때까지 직접 결제 진입점은 숨깁니다. */}
+            <a hidden href={`/checkout?${checkoutQuery}`}>
+              바로 결제하기
             </a>
           </div>
           <p className={styles.captureHint}>

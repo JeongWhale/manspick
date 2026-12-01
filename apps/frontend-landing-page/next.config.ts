@@ -16,6 +16,10 @@ const config: NextConfig = {
         headers: excluded,
       },
       ...['/recommend/:path*', '/api/:path*'].map((source) => ({ source, headers: excluded })),
+      ...['/checkout', '/pay-result'].map((source) => ({
+        source,
+        headers: [...excluded, { key: 'Cache-Control', value: 'private, no-store' }],
+      })),
       // SSG는 배포별 ASSETS 캐시에서 재사용하고, 고정 페이지 URL은 최신 배포를 확인합니다.
       ...['/', '/terms', '/privacy'].map((source) => ({
         source,
