@@ -4,7 +4,8 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useHydrated } from '../site/use-hydrated';
 import { customerLogo } from '@manspick/design-system/assets';
 import { AppBar, Button, Notice } from '@manspick/design-system/components';
 import { ChoiceCard } from '@manspick/design-system/patterns';
@@ -19,15 +20,13 @@ import {
 import { QuizResult } from './quiz-result';
 import styles from './package-quiz.module.css';
 
-const hydration = { subscribe: () => () => {}, client: () => true, server: () => false };
-
 export function PackageQuiz({
   packages,
   addons,
   initialPackage,
 }: MarketingCatalog & { initialPackage?: string }) {
   const router = useRouter();
-  const ready = useSyncExternalStore(hydration.subscribe, hydration.client, hydration.server);
+  const ready = useHydrated();
   const available = packages.filter((pack) => pack.active);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswers>({});

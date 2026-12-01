@@ -11,6 +11,7 @@ import type { LandingOrder } from '@manspick/domain';
 import { api, ApiError } from '@manspick/web/client';
 import { money } from '@manspick/web/format';
 import { kakaoUrl } from '../site';
+import { useHydrated } from '../site/use-hydrated';
 import styles from './checkout.module.css';
 
 type CheckoutState = 'idle' | 'loading' | 'waiting' | 'received' | 'fallback';
@@ -23,6 +24,7 @@ function formatPhone(value: string) {
 }
 
 export function CheckoutForm({ order }: { order: LandingOrder }) {
+  const ready = useHydrated();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [state, setState] = useState<CheckoutState>('idle');
@@ -128,7 +130,7 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
       </Notice>
     );
   return (
-    <form className={styles.form} method="post" onSubmit={submit}>
+    <form className={styles.form} method="post" onSubmit={submit} inert={!ready} aria-busy={!ready}>
       <section className={styles.card}>
         <h2>예약자 정보</h2>
         <div className={styles.fields}>

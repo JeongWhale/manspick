@@ -8,6 +8,7 @@ import { CheckoutForm } from '../../features/checkout/checkout-form';
 import styles from '../../features/checkout/checkout.module.css';
 import { marketingIncludes } from '../../features/package-quiz/marketing-offers';
 import { pageMetadata } from '../../features/seo';
+import { kakaoUrl } from '../../features/site';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -47,6 +48,11 @@ export default async function CheckoutPage({
       />
       <main className={styles.main} id="main-content">
         <h1>결제하기</h1>
+        <noscript>
+          <a href={kakaoUrl} className={styles.kakao}>
+            카카오톡으로 예약하기
+          </a>
+        </noscript>
         {order ? (
           <div className={styles.grid}>
             <aside className={styles.card} aria-label="주문 내용">

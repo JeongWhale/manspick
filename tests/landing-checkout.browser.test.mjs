@@ -21,6 +21,8 @@ test(
           reducedMotion: 'reduce',
         });
         const request = page.context().request;
+        const initial = await request.get(site + '/checkout?pkg=one');
+        assert.match(await initial.text(), /<form\b[^>]*\binert(?:=""|\s|>)/);
         const invalid = await request.get(site + '/checkout?pkg=unknown');
         assert.match(await invalid.text(), /선택된 구성이 없습니다/);
         const legacy = await request.get(site + '/checkout.html?pkg=hybrid', { maxRedirects: 0 });
