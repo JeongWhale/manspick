@@ -88,7 +88,10 @@ export function MyDaysOff() {
             </Button>
           </div>
         </header>
-        <p className={styles.hint}>근무할 수 없는 날짜를 선택하세요. 다시 누르면 해제됩니다.</p>
+        <p className={styles.hint}>
+          날짜를 누르면 근무 불가일을 등록하거나 해제할 수 있습니다. ‘일정 있음’으로 표시된 날은
+          등록할 수 없습니다.
+        </p>
         {error && (
           <Notice tone="error">
             {error}
@@ -124,15 +127,19 @@ export function MyDaysOff() {
               const day = i + 1;
               const date = `${month}-${String(day).padStart(2, '0')}`;
               const selected = calendar.dates.includes(date);
+              const booked = calendar.bookedDates.includes(date);
+              const action = selected ? '근무 불가일 해제' : '근무 불가일 등록';
               return (
                 <DateCell
                   key={date}
                   className={styles.day}
                   day={day}
+                  caption={booked ? '일정 있음' : undefined}
+                  data-booked={booked || undefined}
                   today={date === today}
                   selected={selected}
-                  disabled={saving}
-                  aria-label={`${monthNumber}월 ${day}일 · ${selected ? '근무 불가일 해제' : '근무 불가일 등록'}`}
+                  disabled={saving || (booked && !selected)}
+                  aria-label={`${monthNumber}월 ${day}일 · ${booked && !selected ? '근무 불가일 등록 불가' : action}`}
                   onClick={() => setDay(date, !selected)}
                 />
               );

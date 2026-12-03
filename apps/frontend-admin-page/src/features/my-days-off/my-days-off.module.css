@@ -69,6 +69,13 @@
 .day:hover:not([data-selected], :disabled) {
   background: var(--mp-color-bg-elevated);
 }
+.grid .day[data-booked]:disabled {
+  opacity: 1;
+}
+.grid .day[data-booked]:not([data-selected]) {
+  background: var(--mp-color-bg-elevated);
+  color: var(--mp-color-text-secondary);
+}
 .summary {
   flex: 1 1 14rem;
   min-width: 0;

@@ -2,7 +2,7 @@
 import { datePlusDays, DomainError, SLOT_TIMES } from '@manspick/domain';
 import type { Actor, StaffDaysOffDTO } from '@manspick/contracts';
 import { auditStatement } from '../activity/audit.ts';
-import { releaseExpiredHolds } from '../booking/holds.ts';
+import { reclaimableHold, releaseExpiredHolds } from '../booking/holds.ts';
 import { conflictingReservations } from '../booking/reservations.ts';
 import { batch, first, rows, statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
@@ -13,18 +13,55 @@ function staffId(actor: Actor) {
   return actor.id;
 }
 
+// 희망 일시는 점유하지 않습니다. 촬영·확정 점유 구간의 끝이 자정이면 다음 날은 비어 있습니다.
+function bookedStaffDates(person: string, days: string[], now: string) {
+  return {
+    sql: `WITH assigned AS (
+      SELECT s.id,s.starts_at,s.ends_at FROM shoots s
+      WHERE (s.director_id=? OR s.id IN (
+        SELECT booking_id FROM booking_staff WHERE staff_id=? AND released_at IS NULL
+      ))
+        AND s.status!='cancelled' AND NOT ${reclaimableHold}
+    ), occupied(first_day,last_day) AS (
+      SELECT date(a.starts_at,'+09:00'),COALESCE(date(a.ends_at,'+09:00','-0.001 seconds'),date(a.starts_at,'+09:00'))
+        FROM assigned a
+      UNION ALL
+      SELECT date(c.occupancy_starts_at,'+09:00'),date(c.occupancy_ends_at,'+09:00','-0.001 seconds')
+        FROM booking_confirmations c JOIN assigned a ON a.id=c.booking_id
+      UNION ALL
+      SELECT l.date,l.date FROM slots l JOIN shoots s ON s.id=l.shoot_id
+        WHERE (l.director_id=? OR l.shoot_id IN (SELECT a.id FROM assigned a))
+          AND s.status!='cancelled' AND NOT ${reclaimableHold}
+    )
+    SELECT DISTINCT d.value AS date FROM occupied o JOIN json_each(?) d
+      ON d.value BETWEEN o.first_day AND o.last_day ORDER BY date`,
+    values: [person, person, now, person, now, JSON.stringify(days)],
+  };
+}
+
 export async function myDaysOff(env: Env, actor: Actor, month: string): Promise<StaffDaysOffDTO> {
   const person = staffId(actor);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
     throw new DomainError('INVALID_DATE', '조회할 연월을 확인해주세요.');
-  const dates = await rows<{ date: string }>(
-    env,
-    'SELECT date FROM director_days_off WHERE director_id=? AND date BETWEEN ? AND ? ORDER BY date',
-    person,
-    month + '-01',
-    month + '-31',
+  const days = Array.from({ length: 31 }, (_, i) => datePlusDays(month + '-01', i)).filter((day) =>
+    day.startsWith(month),
   );
-  return { month, dates: dates.map((row) => row.date) };
+  const booked = bookedStaffDates(person, days, new Date().toISOString());
+  const [dates, bookedDates] = await Promise.all([
+    rows<{ date: string }>(
+      env,
+      'SELECT date FROM director_days_off WHERE director_id=? AND date BETWEEN ? AND ? ORDER BY date',
+      person,
+      days[0]!,
+      days.at(-1)!,
+    ),
+    rows<{ date: string }>(env, booked.sql, ...booked.values),
+  ]);
+  return {
+    month,
+    dates: dates.map((row) => row.date),
+    bookedDates: bookedDates.map((row) => row.date),
+  };
 }
 
 export async function dayOffStatements(
@@ -51,21 +88,22 @@ export async function dayOffStatements(
     endsAt: `${datePlusDays(date, 1)}T00:00:00+09:00`,
   };
   const conflicts = conflictingReservations(person, date, [...SLOT_TIMES], interval);
-  await releaseExpiredHolds(env, new Date().toISOString(), conflicts);
-  const query = `SELECT s.id FROM shoots s WHERE ${conflicts.sql}
-    UNION ALL SELECT c.booking_id FROM booking_confirmations c JOIN shoots s ON s.id=c.booking_id
-    WHERE s.director_id=? AND s.status!='cancelled'
-      AND julianday(c.occupancy_starts_at)<julianday(?) AND julianday(c.occupancy_ends_at)>julianday(?)`;
-  const values = [...conflicts.values, person, interval.endsAt, interval.startsAt];
-  if (await first(env, `${query} LIMIT 1`, ...values))
-    throw new DomainError('DAY_OCCUPIED', '예약된 촬영을 먼저 재배정해주세요.', 409);
+  const now = new Date().toISOString();
+  await releaseExpiredHolds(env, now, conflicts);
+  const booked = bookedStaffDates(person, [date], now);
+  if (await first(env, booked.sql, ...booked.values))
+    throw new DomainError(
+      'DAY_OCCUPIED',
+      '이미 배정된 일정이 있어 근무 불가일로 지정할 수 없습니다.',
+      409,
+    );
   const guard = id();
   return [
     statement(
       env,
-      `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(${query})`,
+      `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(${booked.sql})`,
       guard,
-      ...values,
+      ...booked.values,
     ),
     statement(
       env,

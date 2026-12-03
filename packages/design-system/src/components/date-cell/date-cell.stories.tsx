@@ -27,6 +27,9 @@ export const States: Story = {
       backgroundColor: 'rgb(45, 118, 246)',
       color: 'rgb(255, 255, 255)',
     });
+    const booked = within(canvasElement).getByRole('button', { name: /17 일정 있음/ });
+    await expect(booked).toBeDisabled();
+    await expect(within(booked).getByText('일정 있음')).toBeVisible();
   },
 
   render: () => (
@@ -34,7 +37,7 @@ export const States: Story = {
       <DateCell day={14} aria-label="11월 14일" />
       <DateCell day={15} selected marker aria-label="11월 15일" />
       <DateCell day={16} today aria-label="11월 16일" />
-      <DateCell day={17} disabled aria-label="11월 17일 예약 불가" />
+      <DateCell day={17} disabled caption="일정 있음" aria-label="11월 17일" />
     </Stack>
   ),
 };

@@ -17,6 +17,24 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
     const listRequests = [];
     const unexpected = [];
     const unavailable = new Set();
+    const bookedByMonth = new Map();
+    const mutations = [];
+    let calendarReads = 0;
+
+    function monthCalendar(month) {
+      if (!bookedByMonth.has(month)) {
+        // 다음 달은 이미 근무 불가와 일정이 겹쳐 있는 기존 데이터입니다.
+        const date = month + (bookedByMonth.size ? '-04' : '-02');
+        if (bookedByMonth.size) unavailable.add(date);
+        bookedByMonth.set(month, new Set([date]));
+      }
+      return {
+        month,
+        dates: [...unavailable].filter((date) => date.startsWith(month + '-')),
+        bookedDates: [...bookedByMonth.get(month)],
+      };
+    }
+
     await page.route('**/api/**', (route) => {
       const { pathname, searchParams } = new URL(route.request().url());
       const respond = (data) => route.fulfill({ json: { data } });
@@ -39,12 +57,26 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
           groupCounts: { today: 1, week: 1, preparation: 1, complete: 0 },
         });
       }
-      if (pathname === '/api/me/days-off') return respond({ dates: [...unavailable] });
+      if (pathname === '/api/me/days-off') {
+        calendarReads++;
+        return respond(monthCalendar(searchParams.get('month')));
+      }
       if (pathname.startsWith('/api/me/days-off/') && route.request().method() === 'PUT') {
         const date = pathname.split('/').at(-1);
-        if (route.request().postDataJSON().unavailable) unavailable.add(date);
+        const body = route.request().postDataJSON();
+        mutations.push([date, body.unavailable]);
+        if (body.unavailable && date.endsWith('-03')) {
+          bookedByMonth.get(date.slice(0, 7)).add(date);
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: { code: 'DAY_OCCUPIED', message: '예약된 촬영을 먼저 재배정해주세요.' },
+            },
+          });
+        }
+        if (body.unavailable) unavailable.add(date);
         else unavailable.delete(date);
-        return respond({ dates: [...unavailable] });
+        return respond(monthCalendar(date.slice(0, 7)));
       }
       if (pathname === '/api/staff/inbox') {
         return respond({
@@ -79,6 +111,11 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
     const calendar = page.getByRole('group', { name: /근무 불가일 선택/ });
     const summary = page.getByRole('region', { name: '이달의 근무 불가일' });
     const firstDay = calendar.getByRole('button').first();
+    const bookedDay = calendar.getByRole('button').nth(1);
+    const conflictDay = calendar.getByRole('button').nth(2);
+    assert.ok(await bookedDay.isDisabled());
+    await bookedDay.getByText('일정 있음', { exact: true }).waitFor();
+    await bookedDay.evaluate((button) => button.click());
     await firstDay.click();
     await summary.locator('time').filter({ hasText: /^1일$/ }).waitFor();
     assert.equal(await firstDay.getAttribute('aria-pressed'), 'true');
@@ -88,11 +125,57 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       const bounds = await calendar.boundingBox();
       const summaryBounds = await summary.boundingBox();
       assert.ok(bounds && summaryBounds);
+      const captionFits = await bookedDay
+        .getByText('일정 있음', { exact: true })
+        .evaluate((caption) => {
+          const cell = caption.closest('button').getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(caption);
+          return [...range.getClientRects()].every(
+            (text) =>
+              text.width > 0 &&
+              text.height > 0 &&
+              text.left >= cell.left - 1 &&
+              text.right <= cell.right + 1 &&
+              text.top >= cell.top - 1 &&
+              text.bottom <= cell.bottom + 1,
+          );
+        });
+      assert.ok(captionFits, width + 'px 달력에서 일정 문구가 이웃 날짜를 가리지 않는다');
       if (width === 320) assert.ok(summaryBounds.y >= bounds.y + bounds.height);
       if (width === 1440) assert.ok(summaryBounds.x >= bounds.x + bounds.width);
     }
     await firstDay.click();
     await summary.getByText('이번 달에 등록한 근무 불가일이 없습니다.').waitFor();
+    const readsBeforeConflict = calendarReads;
+    assert.ok(await conflictDay.isEnabled());
+    await conflictDay.click();
+    await conflictDay.getByText('일정 있음', { exact: true }).waitFor();
+    assert.ok(await conflictDay.isDisabled());
+    assert.ok(calendarReads > readsBeforeConflict, '저장 중 생긴 일정 충돌은 달력을 재조회한다');
+    await page.getByRole('button', { name: '다음 달' }).click();
+    const overlap = calendar.getByRole('button').nth(3);
+    await summary.locator('time').filter({ hasText: /^4일$/ }).waitFor();
+    assert.ok(await bookedDay.isEnabled(), '다른 달의 일정으로 두 번째 날짜를 막지 않는다');
+    await overlap.getByText('일정 있음', { exact: true }).waitFor();
+    assert.equal(await overlap.getAttribute('aria-pressed'), 'true');
+    await overlap.click();
+    await summary.getByText('이번 달에 등록한 근무 불가일이 없습니다.').waitFor();
+    assert.ok(await overlap.isDisabled(), '기존 근무 불가 등록만 해제하고 새 등록은 차단한다');
+    await overlap.evaluate((button) => button.click());
+    await page.getByRole('button', { name: '이전 달' }).click();
+    await conflictDay.getByText('일정 있음', { exact: true }).waitFor();
+    assert.ok(await bookedDay.isDisabled());
+    assert.deepEqual(
+      mutations.map(([date, state]) => [date.slice(-2), state]),
+      [
+        ['01', true],
+        ['01', false],
+        ['03', true],
+        ['04', false],
+      ],
+    );
+    assert.equal(await summary.locator('time').count(), 0);
     await page.getByRole('tab', { name: '담당 알림' }).click();
     await page.getByText(/담당 배정 알림/).waitFor();
     if (role === 'staff') assert.equal(listRequests.length, 0);

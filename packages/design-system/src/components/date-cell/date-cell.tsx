@@ -7,6 +7,7 @@ export type DateCellProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'child
   selected?: boolean;
   today?: boolean;
   marker?: boolean;
+  caption?: string;
 };
 
 export function DateCell({
@@ -14,14 +15,16 @@ export function DateCell({
   selected = false,
   today = false,
   marker = false,
+  caption,
   className = '',
   ...props
 }: DateCellProps) {
+  const visibleLabel = caption ? `${day} ${caption}` : String(day);
   return (
     <button
       {...props}
       type="button"
-      aria-label={props['aria-label'] ? `${day} · ${props['aria-label']}` : undefined}
+      aria-label={props['aria-label'] ? `${visibleLabel} · ${props['aria-label']}` : undefined}
       className={`${styles.dateCell} ${className}`}
       aria-pressed={selected}
       aria-current={today ? 'date' : undefined}
@@ -29,6 +32,7 @@ export function DateCell({
       data-contrast-exception={selected ? 'figma-blue500' : undefined}
     >
       <span>{day}</span>
+      {caption && <span className={styles.caption}> {caption}</span>}
       {(marker || today) && <span className={styles.dateMarker} aria-hidden="true" />}
     </button>
   );

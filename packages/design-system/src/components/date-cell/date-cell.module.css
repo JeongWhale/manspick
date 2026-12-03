@@ -41,3 +41,17 @@
 .dateCell[data-selected] .dateMarker {
   background: var(--mp-color-text-on-accent);
 }
+.dateCell:has(.caption) {
+  flex-direction: column;
+  padding: var(--mp-space-4) 0;
+}
+.caption {
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+  word-break: keep-all;
+}
+.dateCell:has(.caption) .dateMarker {
+  top: var(--mp-space-4);
+  right: var(--mp-space-4);
+  bottom: auto;
+}

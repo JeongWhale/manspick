@@ -8,6 +8,7 @@ import type {
   SessionDTO,
   ShootDetail,
   StaffAccountDTO,
+  StaffDaysOffDTO,
 } from '@manspick/contracts';
 import { datePlusDays, koreaDate } from '@manspick/domain';
 import { staffDemoSql, staffDemoStorage } from '../apps/server/src/database/staff-demo-storage.ts';
@@ -202,10 +203,16 @@ test('public staff use the role workflows and share only synthetic data in the p
       .length,
     3,
   );
+  db.exec(`UPDATE shoots SET starts_at='2098-05-07T04:00:00Z',ends_at='2098-05-07T06:00:00Z' WHERE id='demo-preparation';
+    UPDATE staff_demo_shoots SET starts_at='2098-05-08T04:00:00Z',ends_at='2098-05-08T06:00:00Z' WHERE id='demo-preparation';`);
   await data(await request('me/days-off/2098-05-07', director, 'PUT', { unavailable: true }));
-  assert.match(
-    JSON.stringify(await data(await request('me/days-off?month=2098-05', director))),
-    /2098-05-07/,
+  assert.deepEqual(
+    await data<StaffDaysOffDTO>(await request('me/days-off?month=2098-05', director)),
+    { month: '2098-05', dates: ['2098-05-07'], bookedDates: ['2098-05-08'] },
+  );
+  assert.equal(
+    (await request('me/days-off/2098-05-08', director, 'PUT', { unavailable: true })).status,
+    409,
   );
   assert.equal(
     db.prepare("SELECT 1 FROM director_days_off WHERE date='2098-05-07'").get(),

@@ -6,6 +6,8 @@ import { DEFAULT_OPERATIONS_POLICY } from '@manspick/domain';
 import { availableSlots, scheduleOption } from '../apps/server/src/booking/schedule-options.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
 import { createSession } from '../apps/server/src/security/sessions.ts';
+import { myDaysOff, setMyDayOff } from '../apps/server/src/settings/staff-days-off.ts';
+import { setup } from './helpers/booking-db.ts';
 import { LocalD1 } from './helpers/local-d1.ts';
 import { handleRequest } from './helpers/server.ts';
 
@@ -109,4 +111,61 @@ test('employees manage only their own monthly days off and director assignment h
   };
   assert.equal((await request(director, '/' + date, unavailable)).status, 409);
   assert.deepEqual(await list(director), []);
+});
+
+test('booked days cover the assigned Korean dates for fixed shoots, confirmations, slots and live holds', async (t) => {
+  const { db, env } = setup();
+  t.after(() => db.close());
+  const director: Actor = { kind: 'staff', id: 'demo-director', role: 'director', name: '디렉터' };
+  const staff: Actor = { kind: 'staff', id: 'demo-staff', role: 'staff', name: '운영 직원' };
+  const admin: Actor = { kind: 'staff', id: 'demo-admin', role: 'admin', name: '대표' };
+  db.exec(`DELETE FROM slots;
+    DELETE FROM booking_staff WHERE booking_id='demo-preparation';
+    UPDATE shoots SET starts_at='2098-01-31T14:59:00Z', ends_at='2098-02-01T15:00:00Z' WHERE id='demo-preparation';
+    UPDATE shoots SET starts_at=NULL, ends_at=NULL WHERE id='demo-selection';
+    INSERT INTO booking_time_options(id,booking_id,starts_at) VALUES
+      ('chosen','demo-selection','2098-02-06T16:00:00Z'), ('other','demo-selection','2098-02-10T04:00:00Z');
+    INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
+      VALUES('demo-selection','chosen','demo-director','스튜디오','2098-01-01','2098-02-06T14:30:00Z','2098-02-06T18:00:00Z');
+    INSERT INTO slots(id,director_id,date,time,shoot_id) VALUES
+      ('only-slot','demo-director','2098-02-11','13:00','demo-preparation'),
+      ('cancelled-slot','demo-director','2098-02-12','13:00','demo-result');
+    UPDATE shoots SET status='cancelled',starts_at='2098-02-12T04:00:00Z',ends_at='2098-02-12T06:00:00Z' WHERE id='demo-result';
+    UPDATE shoots SET starts_at='2098-02-15T04:00:00Z',ends_at='2098-02-15T06:00:00Z' WHERE id='demo-payment';
+    INSERT INTO booking_staff(booking_id,staff_id,role,assigned_at) VALUES('demo-selection','demo-staff','cs','2098-01-01');
+    INSERT INTO booking_staff(booking_id,staff_id,role,assigned_at,released_at)
+      VALUES('demo-selection','demo-admin','cs','2098-01-01','2098-01-02');`);
+  assert.deepEqual((await myDaysOff(env, director, '2098-01')).bookedDates, ['2098-01-31']);
+  assert.deepEqual((await myDaysOff(env, director, '2098-02')).bookedDates, [
+    '2098-02-01',
+    '2098-02-06',
+    '2098-02-07',
+    '2098-02-11',
+    '2098-02-15',
+  ]);
+  assert.deepEqual((await myDaysOff(env, staff, '2098-02')).bookedDates, [
+    '2098-02-06',
+    '2098-02-07',
+  ]);
+  assert.deepEqual((await myDaysOff(env, admin, '2098-02')).bookedDates, []);
+  for (const [actor, date] of [
+    [director, '2098-02-01'],
+    [staff, '2098-02-07'],
+  ] as const) {
+    await assert.rejects(setMyDayOff(env, actor, date, { unavailable: true }), {
+      code: 'DAY_OCCUPIED',
+    });
+  }
+  db.prepare(
+    "INSERT INTO director_days_off(director_id,date) VALUES('demo-staff','2098-02-07')",
+  ).run();
+  const cleared = await setMyDayOff(env, staff, '2098-02-07', { unavailable: false });
+  assert.deepEqual(cleared.dates, []);
+  assert.deepEqual(cleared.bookedDates, ['2098-02-06', '2098-02-07']);
+  db.prepare("UPDATE payments SET held_until='2000-01-01' WHERE shoot_id='demo-payment'").run();
+  const expiredDay = '2098-02-15';
+  assert.ok(!(await myDaysOff(env, director, '2098-02')).bookedDates.includes(expiredDay));
+  assert.deepEqual((await setMyDayOff(env, director, expiredDay, { unavailable: true })).dates, [
+    expiredDay,
+  ]);
 });

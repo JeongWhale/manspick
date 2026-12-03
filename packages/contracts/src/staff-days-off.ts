@@ -1,2 +1,2 @@
-// 로그인한 직원의 한 달 근무 불가 날짜(한국 날짜)를 전달합니다.
-export type StaffDaysOffDTO = { month: string; dates: string[] };
+// 로그인한 직원의 월별 근무 불가일과 일정이 잡힌 날짜를 한국 날짜로 전달합니다.
+export type StaffDaysOffDTO = { month: string; dates: string[]; bookedDates: string[] };
