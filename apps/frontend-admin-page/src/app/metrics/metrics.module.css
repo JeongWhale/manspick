@@ -1,31 +1,11 @@
 /* 랜딩 행동 차트를 기기 너비에 맞춰 배치하고 지표의 단위와 실제 값을 함께 표시합니다. */
 .metrics {
+  min-width: 0;
   max-width: 76rem;
-  margin: auto;
-  padding: 0 var(--mp-space-32) var(--mp-space-40);
+  container-type: inline-size;
   display: grid;
   gap: var(--mp-space-16);
   font-variant-numeric: tabular-nums;
-}
-
-.appBar {
-  padding: var(--mp-space-12) 0;
-  border-bottom: 1px solid var(--mp-color-border-subtle);
-}
-
-.homeLink {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  min-height: var(--mp-space-32);
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-body-m-size);
-}
-
-.pageTitle {
-  margin-top: var(--mp-space-16);
-  font-size: var(--mp-type-display-l-size);
-  line-height: var(--mp-type-display-l-line-height);
 }
 
 .landing {
@@ -462,11 +442,7 @@
   font-weight: var(--mp-type-label-s-weight);
 }
 
-@media (max-width: 760px) {
-  .metrics {
-    padding-inline: var(--mp-space-16);
-  }
-
+@container (max-width: 760px) {
   .charts,
   .funnels {
     grid-template-columns: minmax(0, 1fr);
