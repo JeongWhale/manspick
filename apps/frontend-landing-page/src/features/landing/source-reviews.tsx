@@ -159,7 +159,10 @@ export function SourceReviews() {
         <ReviewRow reviews={firstRow} />
         <ReviewRow reviews={secondRow} reverse />
       </section>
-      <section className="relative py-12 md:py-16 lg:py-20 border-y border-white/5 bg-gradient-to-b from-transparent via-accent-500/[0.03] to-transparent">
+      <section
+        id="recommend"
+        className="relative py-12 md:py-16 lg:py-20 border-y border-white/5 bg-gradient-to-b from-transparent via-accent-500/[0.03] to-transparent"
+      >
         {'\n    '}
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {'\n      '}
@@ -190,6 +193,7 @@ export function SourceReviews() {
           </p>
           {'\n      '}
           <Link
+            data-analytics-target="recommend"
             href="/recommend"
             prefetch={false}
             className="reveal mt-8 inline-flex items-center gap-2 bg-accent-500 hover:bg-accent-600 text-white font-bold text-sm px-6 py-3 rounded-full transition-all duration-200 shadow-lg shadow-accent-500/20"

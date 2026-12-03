@@ -321,6 +321,7 @@ export function SourceOffer() {
               <p className="text-xs text-zinc-500 mt-4">{'이동: 도보'}</p>
               {'\n          '}
               <Link
+                data-analytics-target="package-one"
                 href="/recommend?pkg=one"
                 prefetch={false}
                 className="cta-primary mt-6 inline-flex items-center justify-center gap-2 glass hover:bg-white/10 text-white font-semibold py-3 rounded-full"
@@ -482,6 +483,7 @@ export function SourceOffer() {
               <p className="text-xs text-zinc-400 mt-4">{'이동: 도보'}</p>
               {'\n          '}
               <Link
+                data-analytics-target="package-hybrid"
                 href="/recommend?pkg=hybrid"
                 prefetch={false}
                 className="cta-primary mt-6 inline-flex items-center justify-center gap-2 bg-accent-500 hover:bg-accent-600 text-white font-semibold py-3 rounded-full"
@@ -647,6 +649,7 @@ export function SourceOffer() {
               <p className="text-xs text-zinc-500 mt-4">{'이동: 차량 이동'}</p>
               {'\n          '}
               <Link
+                data-analytics-target="package-allday"
                 href="/recommend?pkg=allday"
                 prefetch={false}
                 className="cta-primary mt-6 inline-flex items-center justify-center gap-2 glass hover:bg-white/10 text-white font-semibold py-3 rounded-full"
@@ -766,7 +769,10 @@ export function SourceOffer() {
             {'\n        '}
             <details className="reveal glass rounded-2xl p-5 md:p-6 group">
               {'\n          '}
-              <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+              <summary
+                data-analytics-target="faq-first-shoot"
+                className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+              >
                 {'\n            '}
                 <span className="break-keep">
                   {'사진을 한 번도 안 찍어봐서 어색한데 괜찮을까요?'}
@@ -789,7 +795,10 @@ export function SourceOffer() {
             {'\n        '}
             <details className="reveal glass rounded-2xl p-5 md:p-6 group">
               {'\n          '}
-              <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+              <summary
+                data-analytics-target="faq-outfit"
+                className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+              >
                 {'\n            '}
                 <span className="break-keep">{'의상은 어떻게 준비해야 하나요?'}</span>
                 {'\n            '}
@@ -810,7 +819,10 @@ export function SourceOffer() {
             {'\n        '}
             <details className="reveal glass rounded-2xl p-5 md:p-6 group">
               {'\n          '}
-              <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+              <summary
+                data-analytics-target="faq-location"
+                className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+              >
                 {'\n            '}
                 <span className="break-keep">{'촬영은 어디에서 진행되나요?'}</span>
                 {'\n            '}
@@ -831,7 +843,10 @@ export function SourceOffer() {
             {'\n        '}
             <details className="reveal glass rounded-2xl p-5 md:p-6 group">
               {'\n          '}
-              <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+              <summary
+                data-analytics-target="faq-appearance"
+                className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+              >
                 {'\n            '}
                 <span className="break-keep">
                   {'머리숱이 적거나 외모에 자신이 없는데 가능할까요?'}
@@ -857,7 +872,10 @@ export function SourceOffer() {
               {'\n          '}
               <details className="reveal in glass rounded-2xl p-5 md:p-6 group">
                 {'\n            '}
-                <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+                <summary
+                  data-analytics-target="faq-duration"
+                  className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+                >
                   {'\n              '}
                   <span className="break-keep">{'촬영은 얼마나 걸리나요?'}</span>
                   {'\n              '}
@@ -878,7 +896,10 @@ export function SourceOffer() {
               {'\n          '}
               <details className="reveal in glass rounded-2xl p-5 md:p-6 group">
                 {'\n            '}
-                <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+                <summary
+                  data-analytics-target="faq-delivery"
+                  className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+                >
                   {'\n              '}
                   <span className="break-keep">{'사진은 어떻게 받을 수 있나요?'}</span>
                   {'\n              '}
@@ -899,7 +920,10 @@ export function SourceOffer() {
               {'\n          '}
               <details className="reveal in glass rounded-2xl p-5 md:p-6 group">
                 {'\n            '}
-                <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+                <summary
+                  data-analytics-target="faq-hair"
+                  className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+                >
                   {'\n              '}
                   <span className="break-keep">{'헤어 세팅도 해주나요?'}</span>
                   {'\n              '}
@@ -920,7 +944,10 @@ export function SourceOffer() {
               {'\n          '}
               <details className="reveal in glass rounded-2xl p-5 md:p-6 group">
                 {'\n            '}
-                <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+                <summary
+                  data-analytics-target="faq-cancel"
+                  className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+                >
                   {'\n              '}
                   <span className="break-keep">{'예약 변경이나 취소가 가능한가요?'}</span>
                   {'\n              '}
@@ -941,7 +968,10 @@ export function SourceOffer() {
               {'\n          '}
               <details className="reveal in glass rounded-2xl p-5 md:p-6 group">
                 {'\n            '}
-                <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+                <summary
+                  data-analytics-target="faq-alone"
+                  className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+                >
                   {'\n              '}
                   <span className="break-keep">{'혼자 가야 하나요?'}</span>
                   {'\n              '}
@@ -962,7 +992,10 @@ export function SourceOffer() {
               {'\n          '}
               <details className="reveal in glass rounded-2xl p-5 md:p-6 group">
                 {'\n            '}
-                <summary className="flex items-center justify-between cursor-pointer text-white font-semibold list-none">
+                <summary
+                  data-analytics-target="faq-usage"
+                  className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+                >
                   {'\n              '}
                   <span className="break-keep">
                     {'소개팅앱, SNS, 링크드인 등 다양한 곳에 쓸 수 있나요?'}
@@ -987,6 +1020,7 @@ export function SourceOffer() {
             {'\n\n        '}
             {'\n        '}
             <button
+              data-analytics-target="faq-more"
               id="faq-toggle"
               className="hidden w-full mt-4 flex items-center justify-center gap-2 text-sm text-zinc-400 hover:text-white transition py-3 rounded-2xl glass hover:bg-white/5"
               type="button"
@@ -1062,6 +1096,7 @@ export function SourceOffer() {
             {'\n        '}
             {'\n        '}
             <a
+              data-analytics-target="kakao"
               href="https://pf.kakao.com/_kNxoMn"
               target="_blank"
               rel="noopener noreferrer"
@@ -1095,6 +1130,7 @@ export function SourceOffer() {
             {'\n        '}
             <button
               type="button"
+              data-analytics-target="lead-open"
               id="open-leadmodal-cta"
               className="guidebook-blink mt-1 text-xs sm:text-sm text-zinc-400 hover:text-white transition inline-flex items-center gap-1.5 underline underline-offset-4 decoration-zinc-700"
             >

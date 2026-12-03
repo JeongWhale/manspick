@@ -36,3 +36,4 @@ export {
   parseLandingOrderCode,
 } from './landing-order.ts';
 export type { LandingSelection, LandingOrder } from './landing-order.ts';
+export { landingSectionLabels, landingTargetLabels } from './landing-analytics.ts';

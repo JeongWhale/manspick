@@ -15,14 +15,22 @@ export function visitId() {
 
 export function trackEvent(
   event: string,
-  detail: { channel?: string; section?: string; durationMs?: number } = {},
+  detail: {
+    channel?: string;
+    section?: string;
+    durationMs?: number;
+    pageViewId?: string;
+    device?: 'mobile' | 'desktop';
+    target?: string;
+  } = {},
 ) {
   const body = JSON.stringify({
     id: crypto.randomUUID(),
     visitorId: visitId(),
     event,
-    device: window.matchMedia('(max-width: 767px)').matches ? 'mobile' : 'desktop',
     ...detail,
+    device:
+      detail.device ?? (window.matchMedia('(max-width: 767px)').matches ? 'mobile' : 'desktop'),
   });
   const endpoint = '/api/analytics/events';
   if (!navigator.sendBeacon?.(endpoint, new Blob([body], { type: 'application/json' })))

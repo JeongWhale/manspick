@@ -1,26 +1,268 @@
-/* 운영 지표 표는 작은 화면에서도 각 지표의 열을 유지합니다. */
+/* 랜딩 행동 차트를 기기 너비에 맞춰 배치하고 지표의 단위와 실제 값을 함께 표시합니다. */
 .metrics {
-  max-width: 68rem;
+  max-width: 76rem;
   margin: auto;
-  padding: 2rem 1rem;
+  padding: 0 var(--mp-space-32) var(--mp-space-40);
   display: grid;
-  gap: 1rem;
-}
-.metrics section {
-  overflow-x: auto;
-}
-.metrics table {
-  width: 100%;
-  border-collapse: collapse;
+  gap: var(--mp-space-16);
   font-variant-numeric: tabular-nums;
 }
-.metrics th,
-.metrics td {
-  padding: 0.625rem 0.5rem;
-  text-align: right;
-  white-space: nowrap;
-  border-bottom: 1px solid currentColor;
+
+.appBar {
+  padding: var(--mp-space-12) 0;
+  border-bottom: 1px solid var(--mp-color-border-subtle);
 }
-.metrics th:first-child {
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+  min-height: var(--mp-space-32);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-body-m-size);
+}
+
+.pageTitle {
+  margin-top: var(--mp-space-16);
+  font-size: var(--mp-type-display-l-size);
+  line-height: var(--mp-type-display-l-line-height);
+}
+
+.landing {
+  display: grid;
+  gap: var(--mp-space-16);
+  min-width: 0;
+  margin: var(--mp-space-16) 0;
+}
+
+.landingHeader,
+.cardHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+}
+
+.landingHeader p,
+.chartNote,
+.funnel p {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+}
+
+.landingHeader p {
+  margin-top: var(--mp-space-4);
+}
+
+.landingHeader select,
+.cardHeading select {
+  min-width: 7rem;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: var(--mp-space-20) 0;
+  background: var(--mp-color-bg-surface);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-panel-radius);
+}
+
+.summary div {
+  min-width: 0;
+  padding-inline: var(--mp-space-24);
+}
+
+.summary div + div {
+  border-left: 1px solid var(--mp-color-border-strong);
+}
+
+.summary dt {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+}
+
+.summary dd {
+  margin: var(--mp-space-4) 0 0;
+  font-family: var(--mp-font-display);
+  font-size: var(--mp-type-display-l-size);
+  font-weight: var(--mp-type-display-l-weight);
+  line-height: var(--mp-type-display-l-line-height);
+  overflow-wrap: anywhere;
+}
+
+.summary dd small {
+  margin-left: var(--mp-space-4);
+  font-family: var(--mp-font-body);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-body-m-size);
+  font-weight: var(--mp-type-body-m-weight);
+}
+
+.charts,
+.funnels {
+  display: grid;
+  gap: var(--mp-space-16);
+  align-items: start;
+}
+
+.charts {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.funnels {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chartPanel,
+.funnel {
+  display: grid;
+  min-width: 0;
+  gap: var(--mp-space-16);
+}
+
+.chartPanel h3 {
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h3-weight);
+}
+
+.bars,
+.targets {
+  display: grid;
+  gap: var(--mp-space-12);
+  margin: 0;
+  padding: 0;
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--mp-space-16);
+  min-height: var(--mp-space-24);
+}
+
+.barRow dt,
+.targets li {
+  font-size: var(--mp-type-body-m-size);
+}
+
+.barRow dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: var(--mp-space-12);
+  margin: 0;
+}
+
+.barRow:has(small) dd {
+  grid-template-columns: minmax(0, 1fr) 7rem;
+}
+
+.track {
+  display: block;
+  flex: 1;
+  height: var(--mp-space-8);
+  overflow: hidden;
+  border-radius: var(--mp-radius-full);
+  background: var(--mp-color-bg-elevated);
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mp-color-action-primary);
+}
+
+.value {
+  min-width: 4rem;
+  text-align: right;
+  font-size: var(--mp-type-body-m-strong-size);
+  font-weight: var(--mp-type-body-m-strong-weight);
+}
+
+.value small,
+.targets small {
+  display: block;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  font-weight: var(--mp-type-caption-weight);
+}
+
+.targets {
+  gap: var(--mp-space-16);
+  list-style: none;
+}
+
+.targets li {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mp-space-4) var(--mp-space-12);
+}
+
+.targets strong {
+  font-weight: var(--mp-type-body-m-strong-weight);
+}
+
+.targets .track {
+  grid-column: 1 / -1;
+  height: var(--mp-space-4);
+}
+
+.targets .track > span {
+  background: var(--mp-color-text-accent);
+}
+
+.funnel {
+  overflow-x: auto;
+}
+
+.funnel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--mp-type-label-s-size);
+}
+
+.funnel th,
+.funnel td {
+  padding: var(--mp-space-8) var(--mp-space-4);
+  text-align: right;
+  border-bottom: 1px solid var(--mp-color-border-subtle);
+}
+
+.funnel th:first-child {
   text-align: left;
+}
+
+.funnel thead th {
+  color: var(--mp-color-text-secondary);
+  font-weight: var(--mp-type-label-s-weight);
+}
+
+@media (max-width: 760px) {
+  .metrics {
+    padding-inline: var(--mp-space-16);
+  }
+
+  .charts,
+  .funnels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary div {
+    padding-inline: var(--mp-space-12);
+  }
+
+  .summary dd {
+    font-size: var(--mp-type-h1-size);
+    line-height: var(--mp-type-h1-line-height);
+  }
+
+  .barRow,
+  .barRow dd {
+    gap: var(--mp-space-8);
+  }
 }

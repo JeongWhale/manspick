@@ -69,6 +69,7 @@ export function SourceHero() {
             >
               {'\n          '}
               <a
+                data-analytics-target="kakao"
                 href="https://pf.kakao.com/_kNxoMn"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -82,6 +83,7 @@ export function SourceHero() {
               </a>
               {'\n          '}
               <a
+                data-analytics-target="jump-pricing"
                 href="#pricing"
                 className="cta-primary inline-flex items-center justify-center gap-2 glass hover:bg-white/5 text-white font-semibold px-8 py-4 text-base rounded-full"
               >
@@ -91,6 +93,7 @@ export function SourceHero() {
             </div>
             {'\n        '}
             <a
+              data-analytics-target="jump-before-after"
               href="#before-after"
               className="reveal mt-4 text-xs text-zinc-500 hover:text-zinc-300 transition inline-flex items-center gap-1 underline underline-offset-4 decoration-zinc-700"
               style={{ transitionDelay: '340ms' } as CSSProperties}
@@ -188,7 +191,7 @@ export function SourceHero() {
         </div>
         {'\n  '}
       </section>
-      <section className="relative py-12 md:py-14 lg:py-16 border-y border-white/5">
+      <section id="featured" className="relative py-12 md:py-14 lg:py-16 border-y border-white/5">
         {'\n    '}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {'\n      '}

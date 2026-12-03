@@ -9,6 +9,7 @@ export interface MetricsDTO {
     clicks: number;
     durationMs: number;
   }[];
+  clickTargets: { device: string; section: string; target: string | null; clicks: number }[];
   orders: { stage: string; visits: number }[];
   postOrder: {
     completed: number;

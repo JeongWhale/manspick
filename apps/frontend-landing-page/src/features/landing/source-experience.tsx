@@ -4,6 +4,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import '@manspick/design-system/styles/site-tokens.css';
 import { attachSourceInteractions } from './source-runtime';
+import { attachLandingAnalytics } from './landing-analytics';
 import styles from './source.module.css';
 
 export function SourceExperience({ children }: { children: ReactNode }) {
@@ -11,7 +12,12 @@ export function SourceExperience({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!root.current) return;
-    return attachSourceInteractions(root.current);
+    const stopInteractions = attachSourceInteractions(root.current);
+    const stopAnalytics = attachLandingAnalytics(root.current);
+    return () => {
+      stopAnalytics();
+      stopInteractions();
+    };
   }, []);
 
   return (

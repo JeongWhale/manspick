@@ -435,6 +435,7 @@ export function SourceHow() {
             <button
               type="button"
               className="team-card reveal relative rounded-2xl md:rounded-3xl overflow-hidden aspect-[3/4] flex flex-col justify-end text-left group"
+              data-analytics-target="team-influencer"
               data-team="influencer"
             >
               {'\n          '}
@@ -511,6 +512,7 @@ export function SourceHow() {
             <button
               type="button"
               className="team-card reveal relative rounded-2xl md:rounded-3xl overflow-hidden aspect-[3/4] flex flex-col justify-end text-left group"
+              data-analytics-target="team-hair"
               data-team="hair"
               style={{ transitionDelay: '100ms' } as CSSProperties}
             >
@@ -628,6 +630,7 @@ export function SourceTeamModal() {
           {'\n            '}
           <button
             type="button"
+            data-analytics-target="team-close"
             id="team-modal-close"
             className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white transition-colors"
             aria-label="닫기"

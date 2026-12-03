@@ -126,7 +126,7 @@ export function SourceNavigation() {
         {'\n    '}
         <div className="glass-strong rounded-full px-4 md:px-5 py-2.5 md:py-3 flex items-center justify-between gap-3">
           {'\n      '}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+          <Link data-analytics-target="home" href="/" className="flex items-center gap-2 shrink-0">
             {'\n        '}
             <div className="w-7 h-7 rounded-full bg-accent-500 flex items-center justify-center">
               {'\n          '}
@@ -142,35 +142,55 @@ export function SourceNavigation() {
           {'\n      '}
           <div className="hidden lg:flex items-center gap-6 xl:gap-7 text-sm text-zinc-300">
             {'\n        '}
-            <a href="#why" className="hover:text-white transition">
+            <a data-analytics-target="nav-why" href="#why" className="hover:text-white transition">
               {'왜 맨즈픽?'}
             </a>
             {'\n        '}
-            <a href="#before-after" className="hover:text-white transition">
+            <a
+              data-analytics-target="nav-before-after"
+              href="#before-after"
+              className="hover:text-white transition"
+            >
               {'변신 사례'}
             </a>
             {'\n        '}
-            <a href="#how" className="hover:text-white transition">
+            <a data-analytics-target="nav-how" href="#how" className="hover:text-white transition">
               {'3가지 노하우'}
             </a>
             {'\n        '}
-            <a href="#reviews" className="hover:text-white transition">
+            <a
+              data-analytics-target="nav-reviews"
+              href="#reviews"
+              className="hover:text-white transition"
+            >
               {'후기'}
             </a>
             {'\n        '}
-            <a href="#team" className="hover:text-white transition">
+            <a
+              data-analytics-target="nav-team"
+              href="#team"
+              className="hover:text-white transition"
+            >
               {'팀 소개'}
             </a>
             {'\n        '}
-            <a href="#process" className="hover:text-white transition">
+            <a
+              data-analytics-target="nav-process"
+              href="#process"
+              className="hover:text-white transition"
+            >
               {'진행 과정'}
             </a>
             {'\n        '}
-            <a href="#pricing" className="hover:text-white transition">
+            <a
+              data-analytics-target="nav-pricing"
+              href="#pricing"
+              className="hover:text-white transition"
+            >
               {'패키지'}
             </a>
             {'\n        '}
-            <a href="#faq" className="hover:text-white transition">
+            <a data-analytics-target="nav-faq" href="#faq" className="hover:text-white transition">
               {'FAQ'}
             </a>
             {'\n      '}
@@ -179,6 +199,7 @@ export function SourceNavigation() {
           <div className="flex items-center gap-2">
             {'\n        '}
             <Link
+              data-analytics-target="nav-recommend"
               href="/recommend"
               prefetch={false}
               className="cta-primary inline-flex items-center gap-1.5 bg-accent-500 hover:bg-accent-600 text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 rounded-full"
@@ -193,6 +214,7 @@ export function SourceNavigation() {
             </Link>
             {'\n        '}
             <button
+              data-analytics-target="menu"
               id="mobile-menu-toggle"
               type="button"
               aria-label="메뉴 열기"
@@ -222,6 +244,7 @@ export function SourceNavigation() {
         >
           {'\n      '}
           <a
+            data-analytics-target="nav-why"
             href="#why"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -231,6 +254,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-before-after"
             href="#before-after"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -240,6 +264,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-how"
             href="#how"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -249,6 +274,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-reviews"
             href="#reviews"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -258,6 +284,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-team"
             href="#team"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -267,6 +294,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-process"
             href="#process"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -276,6 +304,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-pricing"
             href="#pricing"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -285,6 +314,7 @@ export function SourceNavigation() {
           </a>
           {'\n      '}
           <a
+            data-analytics-target="nav-faq"
             href="#faq"
             className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
           >
@@ -317,6 +347,7 @@ export function SourceOverlays() {
           {'\n      '}
           <button
             type="button"
+            data-analytics-target="lead-close"
             id="lead-modal-close"
             aria-label="닫기"
             className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition"
@@ -636,6 +667,7 @@ export function SourceOverlays() {
                 <span className="text-xs text-zinc-400 leading-relaxed">
                   {'\n              '}
                   <a
+                    data-analytics-target="privacy"
                     href="/privacy"
                     target="_blank"
                     className="text-accent-400 underline underline-offset-2 hover:text-white transition"
@@ -653,6 +685,7 @@ export function SourceOverlays() {
               {'\n\n          '}
               <button
                 type="submit"
+                data-analytics-target="lead-submit"
                 id="lead-submit-btn"
                 disabled={true}
                 className="cta-primary w-full inline-flex items-center justify-center gap-3 bg-accent-500 hover:bg-accent-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-accent-500 text-white font-bold text-base py-4 rounded-xl transition"
@@ -748,6 +781,7 @@ export function SourceOverlays() {
       >
         {'\n    '}
         <a
+          data-analytics-target="floating-kakao"
           href="https://pf.kakao.com/_kNxoMn"
           target="_blank"
           rel="noopener noreferrer"
@@ -760,6 +794,7 @@ export function SourceOverlays() {
         </a>
         {'\n    '}
         <a
+          data-analytics-target="instagram"
           href="https://www.instagram.com/we.are.manspick/"
           target="_blank"
           rel="noopener noreferrer"
@@ -772,6 +807,7 @@ export function SourceOverlays() {
         </a>
         {'\n    '}
         <a
+          data-analytics-target="naver-map"
           href="https://naver.me/GipSFyDX"
           target="_blank"
           rel="noopener noreferrer"
@@ -786,6 +822,7 @@ export function SourceOverlays() {
         <span className="w-6 h-px bg-white/10"></span>
         {'\n    '}
         <button
+          data-analytics-target="top"
           id="back-to-top"
           aria-label="맨 위로"
           className="w-10 h-10 rounded-full glass-strong flex items-center justify-center text-zinc-400 hover:text-white hover:border-white/20 transition-all duration-200 shadow-lg"
@@ -840,6 +877,7 @@ export function SourceOverlays() {
           </div>
           {'\n\n      '}
           <a
+            data-analytics-target="sticky-kakao"
             href="https://pf.kakao.com/_kNxoMn"
             target="_blank"
             rel="noopener noreferrer"
@@ -874,7 +912,11 @@ export function SourceOverlays() {
 
 function BusinessPhoneLink() {
   return (
-    <a href="tel:010-4934-0093" className="hover:text-white transition">
+    <a
+      data-analytics-target="phone"
+      href="tel:010-4934-0093"
+      className="hover:text-white transition"
+    >
       010-4934-0093
     </a>
   );
@@ -883,7 +925,7 @@ function BusinessPhoneLink() {
 export function SourceFooter() {
   return (
     <>
-      <footer className="border-t border-white/5 pt-12 pb-28 md:py-14 bg-zinc-950">
+      <footer id="footer" className="border-t border-white/5 pt-12 pb-28 md:py-14 bg-zinc-950">
         {'\n    '}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {'\n      '}
@@ -923,6 +965,7 @@ export function SourceFooter() {
               <div className="flex items-center gap-3 mt-4">
                 {'\n            '}
                 <a
+                  data-analytics-target="kakao"
                   href="https://pf.kakao.com/_kNxoMn"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -935,6 +978,7 @@ export function SourceFooter() {
                 </a>
                 {'\n            '}
                 <a
+                  data-analytics-target="instagram"
                   href="https://www.instagram.com/we.are.manspick/"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -947,6 +991,7 @@ export function SourceFooter() {
                 </a>
                 {'\n            '}
                 <a
+                  data-analytics-target="naver-map"
                   href="https://naver.me/GipSFyDX"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -969,49 +1014,82 @@ export function SourceFooter() {
               <ul className="space-y-2 text-sm text-zinc-400">
                 {'\n            '}
                 <li>
-                  <a href="#before-after" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-before-after"
+                    href="#before-after"
+                    className="hover:text-white transition"
+                  >
                     {'변신 사례'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#how" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-how"
+                    href="#how"
+                    className="hover:text-white transition"
+                  >
                     {'3가지 노하우'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#reviews" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-reviews"
+                    href="#reviews"
+                    className="hover:text-white transition"
+                  >
                     {'후기'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#team" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-team"
+                    href="#team"
+                    className="hover:text-white transition"
+                  >
                     {'팀 소개'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#process" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-process"
+                    href="#process"
+                    className="hover:text-white transition"
+                  >
                     {'진행 과정'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#pricing" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-pricing"
+                    href="#pricing"
+                    className="hover:text-white transition"
+                  >
                     {'패키지'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#faq" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="jump-faq"
+                    href="#faq"
+                    className="hover:text-white transition"
+                  >
                     {'FAQ'}
                   </a>
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="#" data-open-lead-modal="" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="lead-open"
+                    href="#"
+                    data-open-lead-modal=""
+                    className="hover:text-white transition"
+                  >
                     {'무료 가이드북'}
                   </a>
                 </li>
@@ -1034,7 +1112,11 @@ export function SourceFooter() {
                 </li>
                 {'\n            '}
                 <li>
-                  <a href="mailto:wook971215@gmail.com" className="hover:text-white transition">
+                  <a
+                    data-analytics-target="email"
+                    href="mailto:wook971215@gmail.com"
+                    className="hover:text-white transition"
+                  >
                     {'wook971215@gmail.com'}
                   </a>
                 </li>
@@ -1073,6 +1155,7 @@ export function SourceFooter() {
               <div className="flex items-center gap-2.5 mt-3">
                 {'\n            '}
                 <a
+                  data-analytics-target="kakao"
                   href="https://pf.kakao.com/_kNxoMn"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1085,6 +1168,7 @@ export function SourceFooter() {
                 </a>
                 {'\n            '}
                 <a
+                  data-analytics-target="instagram"
                   href="https://www.instagram.com/we.are.manspick/"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1097,6 +1181,7 @@ export function SourceFooter() {
                 </a>
                 {'\n            '}
                 <a
+                  data-analytics-target="naver-map"
                   href="https://naver.me/GipSFyDX"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1121,49 +1206,82 @@ export function SourceFooter() {
                 <ul className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-zinc-500">
                   {'\n              '}
                   <li>
-                    <a href="#before-after" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-before-after"
+                      href="#before-after"
+                      className="hover:text-white transition"
+                    >
                       {'변신 사례'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#team" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-team"
+                      href="#team"
+                      className="hover:text-white transition"
+                    >
                       {'팀 소개'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#how" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-how"
+                      href="#how"
+                      className="hover:text-white transition"
+                    >
                       {'3가지 노하우'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#process" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-process"
+                      href="#process"
+                      className="hover:text-white transition"
+                    >
                       {'진행 과정'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#reviews" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-reviews"
+                      href="#reviews"
+                      className="hover:text-white transition"
+                    >
                       {'후기'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#pricing" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-pricing"
+                      href="#pricing"
+                      className="hover:text-white transition"
+                    >
                       {'패키지'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#faq" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="jump-faq"
+                      href="#faq"
+                      className="hover:text-white transition"
+                    >
                       {'FAQ'}
                     </a>
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="#" data-open-lead-modal="" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="lead-open"
+                      href="#"
+                      data-open-lead-modal=""
+                      className="hover:text-white transition"
+                    >
                       {'무료 가이드북'}
                     </a>
                   </li>
@@ -1186,7 +1304,11 @@ export function SourceFooter() {
                   </li>
                   {'\n              '}
                   <li>
-                    <a href="mailto:wook971215@gmail.com" className="hover:text-white transition">
+                    <a
+                      data-analytics-target="email"
+                      href="mailto:wook971215@gmail.com"
+                      className="hover:text-white transition"
+                    >
                       {'wook971215@gmail.com'}
                     </a>
                   </li>
@@ -1205,14 +1327,23 @@ export function SourceFooter() {
             {'\n        '}
             <div className="flex items-center gap-5">
               {'\n          '}
-              <a href="/terms" className="hover:text-white transition">
+              <a
+                data-analytics-target="terms"
+                href="/terms"
+                className="hover:text-white transition"
+              >
                 {'이용약관'}
               </a>
               {'\n          '}
-              <a href="/privacy" className="hover:text-white transition">
+              <a
+                data-analytics-target="privacy"
+                href="/privacy"
+                className="hover:text-white transition"
+              >
                 {'개인정보처리방침'}
               </a>
               <button
+                data-analytics-target="business-open"
                 id="biz-info-open"
                 type="button"
                 aria-haspopup="dialog"
@@ -1246,6 +1377,7 @@ export function SourceFooter() {
         <div className="biz-modal-backdrop absolute inset-0" />
         <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl glass-strong p-6 md:p-8">
           <button
+            data-analytics-target="business-close"
             id="biz-modal-close"
             type="button"
             aria-label="닫기"

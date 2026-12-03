@@ -14,6 +14,12 @@
 
 추천 견적은 [상담용 상품](src/features/package-quiz/marketing-offers.ts)을 사용하고 카카오 상담으로 연결합니다. 추천의 직접 결제 링크는 숨김 상태입니다. 결제창에서 키가 미설정된 경우 카카오 상담으로 안내합니다. 고객 앱의 예약·희망 일정 접수는 별도 흐름입니다. [결제 서버 설정](../server/README.md) 상담 폼은 동의와 연락처를 확인한 뒤 기존 Google 양식으로 제출합니다. 잔여석·열람자 표시는 시뮬레이션 값입니다.
 
+## 랜딩 행동 통계
+
+홈이 실제로 표시될 때 방문을 시작하고, 첫 화면 폭이 767px 이하면 모바일로 분류합니다. 화면 높이 45% 지점에 걸친 섹션 한 곳에 시간을 누적합니다. 탭을 숨기면 기록을 일시 정지하고, 화면으로 돌아오면 이어서 측정합니다. 홈을 떠나거나 다른 페이지로 이동하면 마지막 섹션에 이탈을 기록합니다. 뒤로 가기로 홈에 다시 들어오면 새 방문입니다. 모바일 OS가 탭을 강제 종료하면 마지막 이탈 신호는 누락될 수 있습니다.
+
+섹션 도달은 방문당 한 번, 버튼·링크 클릭은 누를 때마다 합산합니다. 고정 메뉴와 하단 상담 버튼은 누를 당시 보던 섹션에, 모달 내부 버튼은 모달을 연 섹션에 귀속합니다. 폼 입력값과 링크 주소는 보내지 않고 [공용 목록](../../packages/domain/src/landing-analytics.ts)의 식별자만 기록합니다.
+
 ## 검색과 캐시
 
 새 랜딩의 공개 주소는 [맨즈픽 랜딩 Worker](https://manspick-landing.manspick.workers.dev)입니다. 대표 도메인의 DNS 전환은 Worker 배포와 별도로 관리합니다.
@@ -37,7 +43,7 @@
 
 ```powershell
 $env:LANDING_APP_URL = 'http://127.0.0.1:3000'
-node --test --test-concurrency=1 tests/landing.browser.test.mjs tests/landing-site.browser.test.mjs tests/landing-media.browser.test.mjs tests/landing-fonts.browser.test.mjs tests/landing-checkout.browser.test.mjs
+node --test --test-concurrency=1 tests/landing.browser.test.mjs tests/landing-site.browser.test.mjs tests/landing-media.browser.test.mjs tests/landing-fonts.browser.test.mjs tests/landing-checkout.browser.test.mjs tests/landing-analytics.browser.test.mjs
 ```
 
 SSG와 검색 헤더는 빌드 프리뷰에서 확인합니다. [정적 페이지 검사](../../tests/landing-static.browser.test.mjs)는 `LANDING_BUILD_ROOT`에 빌드한 앱 디렉터리, `LANDING_APP_URL`에 해당 프리뷰 주소를 지정합니다. 검색 허용 빌드는 `LANDING_INDEXABLE=true`를 사용합니다.

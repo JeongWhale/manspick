@@ -28,6 +28,8 @@
 
 직원 역할·활성 상태를 변경하면 기존 세션과 미사용 로그인 링크를 회수합니다. 화면 접근과 데이터 변경 권한은 공통 서버에서 검사합니다.
 
+통계의 **랜딩페이지**에서 접속 기기를 선택하면 누적 방문·이탈·클릭과 두 차트가 함께 바뀝니다. 섹션별 행동 탭에서 도달 수, 도달한 방문 중 관측된 이탈 비율, 도달당 평균 체류 시간, 클릭 수를 확인합니다. 오른쪽의 클릭한 항목은 섹션을 선택해 버튼·링크별 횟수를 볼 수 있습니다. 대상 정보가 없는 과거 클릭은 ‘미분류’로 표시합니다. [집계 기준](../../docs/product-requirements.md#지표-확인-페이지)
+
 수동 등록도 고객 접수와 같은 예약 API를 사용합니다. 상품이나 운영 기한을 수정하면 새 예약부터 적용됩니다. 안내 문구는 조건에 맞는 템플릿을 골라 직원이 카카오채널에서 발송하고 화면에 완료를 기록합니다. 결과 사진은 네이버 클라우드에서 전달합니다.
 
 ## 수정할 곳과 검증
@@ -38,5 +40,5 @@
 
 ```powershell
 $env:ADMIN_APP_URL = 'http://127.0.0.1:3002'
-node --test tests/manual-registration.browser.test.mjs tests/admin-schedule.browser.test.mjs
+node --test tests/manual-registration.browser.test.mjs tests/admin-schedule.browser.test.mjs tests/admin-landing-metrics.browser.test.mjs
 ```

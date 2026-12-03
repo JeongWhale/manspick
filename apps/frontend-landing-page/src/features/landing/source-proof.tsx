@@ -76,6 +76,7 @@ export function SourceProof() {
                   {'\n              '}
                   <button
                     type="button"
+                    data-analytics-target="selfcheck-photo"
                     data-selfcheck="프로필 사진이 어색해요"
                     className="selfcheck-chip glass hover:bg-accent-500/15 hover:border-accent-400 border border-white/10 text-zinc-300 hover:text-white text-xs md:text-sm font-medium px-3.5 py-2 rounded-full transition"
                   >
@@ -84,6 +85,7 @@ export function SourceProof() {
                   {'\n              '}
                   <button
                     type="button"
+                    data-analytics-target="selfcheck-date"
                     data-selfcheck="소개팅 앞두고 급해요"
                     className="selfcheck-chip glass hover:bg-accent-500/15 hover:border-accent-400 border border-white/10 text-zinc-300 hover:text-white text-xs md:text-sm font-medium px-3.5 py-2 rounded-full transition"
                   >
@@ -92,6 +94,7 @@ export function SourceProof() {
                   {'\n              '}
                   <button
                     type="button"
+                    data-analytics-target="selfcheck-mirror"
                     data-selfcheck="거울과 사진이 달라요"
                     className="selfcheck-chip glass hover:bg-accent-500/15 hover:border-accent-400 border border-white/10 text-zinc-300 hover:text-white text-xs md:text-sm font-medium px-3.5 py-2 rounded-full transition"
                   >
@@ -641,7 +644,7 @@ export function SourceProof() {
         </div>
         {'\n  '}
       </section>
-      <section className="relative py-16 md:py-24 lg:py-32 overflow-hidden">
+      <section id="impact" className="relative py-16 md:py-24 lg:py-32 overflow-hidden">
         {'\n    '}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           {'\n      '}

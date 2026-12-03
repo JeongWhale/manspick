@@ -1,5 +1,6 @@
 // 익명 화면 이벤트를 제한된 값으로 수집하고, 업무 전환 및 실수납은 서버 기록에서 집계합니다.
-import { DomainError } from '@manspick/domain';
+import { DomainError, landingSectionLabels, landingTargetLabels } from '@manspick/domain';
+import type { MetricsDTO } from '@manspick/contracts';
 import { first, rows, statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { hash } from '../security/crypto.ts';
@@ -13,21 +14,10 @@ const landingEvents = [
   'section_exit',
 ];
 const orderEvents = ['order_options', 'order_details', 'order_schedule'];
-const sections = [
-  'hero',
-  'why',
-  'before-after',
-  'reviews',
-  'how',
-  'team',
-  'process',
-  'pricing',
-  'faq',
-  'cta',
-  'section-2',
-  'section-5',
-  'section-9',
-];
+// 이전 랜딩은 이름이 없는 세 섹션을 문서 순번으로 기록했습니다.
+const legacySections = ['section-2', 'section-5', 'section-9'];
+const sectionKey = `CASE section WHEN 'section-2' THEN 'featured' WHEN 'section-5' THEN 'impact'
+  WHEN 'section-9' THEN 'recommend' ELSE section END`;
 const channels = ['pg', 'bank', 'unpaid', 'kmong', 'frip', 'soomgo', 'smartstore'];
 
 export function validVisit(value: unknown): string | null {
@@ -42,7 +32,8 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     duration = body.durationMs,
     channel = body.channel;
   const visit = validVisit(body.visitorId),
-    eventId = validVisit(body.id);
+    eventId = validVisit(body.id),
+    pageView = validVisit(body.pageViewId);
   const landing =
     typeof event === 'string' && landingEvents.includes(event) && surface === 'landing';
   const order = typeof event === 'string' && orderEvents.includes(event) && surface === 'user';
@@ -50,10 +41,17 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     !eventId ||
     !visit ||
     (!landing && !order) ||
+    (body.pageViewId !== undefined && (!landing || !pageView)) ||
+    (body.target !== undefined &&
+      (event !== 'section_click' ||
+        typeof body.target !== 'string' ||
+        !Object.hasOwn(landingTargetLabels, body.target))) ||
+    (pageView && event === 'section_click' && !body.target) ||
     (device !== 'mobile' && device !== 'desktop') ||
     (event !== 'landing_visit' &&
       landing &&
-      (typeof section !== 'string' || !sections.includes(section))) ||
+      (typeof section !== 'string' ||
+        !(Object.hasOwn(landingSectionLabels, section) || legacySections.includes(section)))) ||
     (event === 'section_dwell' &&
       (typeof duration !== 'number' ||
         !Number.isSafeInteger(duration) ||
@@ -78,7 +76,7 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     throw new DomainError('RATE_LIMITED', '잠시 후 다시 시도해주세요.', 429);
   await statement(
     env,
-    'INSERT INTO analytics_events(id,event_name,visitor_id,device_type,section,duration_ms,sales_channel) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+    'INSERT INTO analytics_events(id,event_name,visitor_id,device_type,section,duration_ms,sales_channel,page_view_id,click_target) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
     eventId,
     event as string,
     visit,
@@ -86,14 +84,18 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     landing && event !== 'landing_visit' ? (section as string) : null,
     event === 'section_dwell' ? (duration as number) : null,
     order ? (channel as string) : null,
+    pageView,
+    event === 'section_click' && typeof body.target === 'string' ? body.target : null,
   ).run();
 }
 
 export async function metrics(env: Env) {
-  const [visits, sections, orders, postOrder, payments] = await Promise.all([
+  const [visits, sections, clickTargets, orders, postOrder, payments] = await Promise.all([
     rows<{ device: string; visits: number }>(
       env,
-      `SELECT device_type AS device,COUNT(DISTINCT visitor_id) AS visits FROM analytics_events WHERE event_name='landing_visit' GROUP BY device_type`,
+      `SELECT device_type AS device,COUNT(DISTINCT COALESCE(page_view_id,visitor_id)) AS visits
+      FROM analytics_events WHERE device_type IS NOT NULL AND (event_name='landing_visit' OR section IS NOT NULL)
+      GROUP BY device_type`,
     ),
     rows<{
       device: string;
@@ -104,11 +106,16 @@ export async function metrics(env: Env) {
       durationMs: number;
     }>(
       env,
-      `SELECT device_type AS device,section,
-      COUNT(DISTINCT CASE WHEN event_name='section_view' THEN visitor_id END) AS views,
-      COUNT(DISTINCT CASE WHEN event_name='section_exit' THEN visitor_id END) AS exits,
+      `SELECT device_type AS device,${sectionKey} AS section,
+      COUNT(DISTINCT COALESCE(page_view_id,visitor_id)) AS views,
+      COUNT(DISTINCT CASE WHEN event_name='section_exit' THEN COALESCE(page_view_id,visitor_id) END) AS exits,
       SUM(event_name='section_click') AS clicks,COALESCE(SUM(duration_ms),0) AS durationMs
-      FROM analytics_events WHERE section IS NOT NULL AND device_type IS NOT NULL GROUP BY device_type,section ORDER BY device_type,section`,
+      FROM analytics_events WHERE section IS NOT NULL AND device_type IS NOT NULL GROUP BY 1,2 ORDER BY 1,2`,
+    ),
+    rows<MetricsDTO['clickTargets'][number]>(
+      env,
+      `SELECT device_type AS device,${sectionKey} AS section,click_target AS target,COUNT(*) AS clicks
+      FROM analytics_events WHERE event_name='section_click' GROUP BY 1,2,3 ORDER BY 1,2,clicks DESC,3`,
     ),
     rows<{ stage: string; visits: number }>(
       env,
@@ -152,5 +159,12 @@ export async function metrics(env: Env) {
        AND channel NOT IN ('kmong','soomgo','frip','smartstore') AND provider IS NOT 'test_checkout'`,
     ),
   ]);
-  return { visits, sections, orders, postOrder, confirmedPayments: payments?.confirmed ?? 0 };
+  return {
+    visits,
+    sections,
+    clickTargets,
+    orders,
+    postOrder,
+    confirmedPayments: payments?.confirmed ?? 0,
+  };
 }
