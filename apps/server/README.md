@@ -32,6 +32,8 @@ yarn dev:server
 
 가맹점 통보 URL은 고객이 접속하는 랜딩 도메인의 `/api/pay/notify`입니다. 신규 Worker 주소는 `https://manspick-landing.manspick.workers.dev/api/pay/notify`입니다. 커스텀 도메인을 이 Worker에 연결한 후에는 `https://www.manspick.co.kr/api/pay/notify`를 사용할 수 있습니다. 서버는 MID·HMAC-SHA256 서명·주문 금액을 확인하고 승인·취소를 운영 로그로 남깁니다. 이 통보로 고객 예약이나 수납 원장을 갱신하지 않습니다. 운영 전환에는 루시페이먼츠의 IP 허용과 가맹점 통보 URL 등록이 필요합니다.
 
+운영 결제창을 발급할 때 익명 랜딩 세션과 주문을 연결합니다. 해당 주문의 최초 승인 통보가 맞춤설계 전환 지표에 반영됩니다. 직원용 `GET /api/analytics/metrics?days=7&device=all`은 최근 7일과 직전 7일을 한국 날짜로 비교합니다. 기간은 7·30일, 기기는 `all`·`mobile`·`desktop` 중 선택합니다.
+
 직원 개인 카카오 알림은 직원별 수신자를 등록한 발송사 어댑터를 `STAFF_KAKAO`에 바인딩하고 `STAFF_KAKAO_START_AT`에 운영 시작 시각을 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정하면 활성화됩니다. 0022 마이그레이션 후 생성되고 운영 시작 시각 이후에 기록된 배정·일정 확정 건만 5분 주기 작업이 전송합니다. 로컬·공개 테스트는 실제 발송을 하지 않습니다.
 
 어댑터는 `POST /notifications`의 `staffId`를 해당 직원의 등록 수신자에 매핑합니다. 본문에 `template`(`assignment` 또는 `schedule_confirmed`)과 `bookingId`가 있으며, 확정 알림에는 `startsAt`과 `location`이 포함됩니다. 동일한 `Idempotency-Key`는 한 번만 처리하고 발송 요청을 수락했을 때만 2xx를 반환해야 합니다. Worker는 매번 현재 담당자·예약·직원 계정 상태를 확인합니다. 일시 장애는 최대 8회까지 시도하고, 영구 거절·시도 소진은 직원 수신함에 실패로 표시합니다.

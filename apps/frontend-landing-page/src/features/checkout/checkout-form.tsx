@@ -8,10 +8,11 @@ import { Notice } from '@manspick/design-system/components/notice';
 import { InfoRow } from '@manspick/design-system/patterns/info-row';
 import { TextField } from '@manspick/design-system/patterns/text-field';
 import type { LandingOrder } from '@manspick/domain';
-import { api, ApiError } from '@manspick/web/client';
+import { api, ApiError, landingSession } from '@manspick/web/client';
 import { money } from '@manspick/web/format';
 import { kakaoUrl } from '../site';
 import { useHydrated } from '../site/use-hydrated';
+import { trackConsult, useLandingJourney } from '../site/use-landing-journey';
 import styles from './checkout.module.css';
 
 type CheckoutState = 'idle' | 'loading' | 'waiting' | 'received' | 'fallback';
@@ -25,6 +26,7 @@ function formatPhone(value: string) {
 
 export function CheckoutForm({ order }: { order: LandingOrder }) {
   const ready = useHydrated();
+  useLandingJourney(ready ? 'reservation_start' : null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [state, setState] = useState<CheckoutState>('idle');
@@ -80,11 +82,16 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
     attempt.current = { popup };
     setState('loading');
     try {
+      const attribution = await landingSession().then(
+        ({ sessionId, device }) => ({ sessionId, device }),
+        () => ({}),
+      );
       const request: LandingCheckoutRequestDTO = {
         ...order.selection,
         name: name.trim(),
         tel: phone.replace(/\D/g, ''),
         mobile,
+        ...attribution,
       };
       const result = await api<LandingCheckoutResultDTO>('/pay/checkout', {
         method: 'POST',
@@ -208,7 +215,13 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
               ? '복사한 구성을 채팅창에 붙여넣어 주세요.'
               : '채팅창에 선택하신 패키지와 옵션을 알려 주세요.'}
           </p>
-          <a className={styles.kakao} href={kakaoUrl} target="_blank" rel="noopener noreferrer">
+          <a
+            className={styles.kakao}
+            href={kakaoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => void trackConsult('checkout-kakao')}
+          >
             카카오톡으로 예약하기
           </a>
         </section>

@@ -13,10 +13,11 @@ const landingEvents = [
   'section_click',
   'section_exit',
 ];
+const journeyEvents = ['design_start', 'design_result', 'reservation_start', 'consult_click'];
 const orderEvents = ['order_options', 'order_details', 'order_schedule'];
 // 이전 랜딩은 이름이 없는 세 섹션을 문서 순번으로 기록했습니다.
 const legacySections = ['section-2', 'section-5', 'section-9'];
-const sectionKey = `CASE section WHEN 'section-2' THEN 'featured' WHEN 'section-5' THEN 'impact'
+export const sectionKey = `CASE section WHEN 'section-2' THEN 'featured' WHEN 'section-5' THEN 'impact'
   WHEN 'section-9' THEN 'recommend' ELSE section END`;
 const channels = ['pg', 'bank', 'unpaid', 'kmong', 'frip', 'soomgo', 'smartstore'];
 
@@ -33,16 +34,25 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     channel = body.channel;
   const visit = validVisit(body.visitorId),
     eventId = validVisit(body.id),
-    pageView = validVisit(body.pageViewId);
+    pageView = validVisit(body.pageViewId),
+    sessionId = validVisit(body.sessionId);
+  const journey =
+    typeof event === 'string' && journeyEvents.includes(event) && surface === 'landing';
   const landing =
     typeof event === 'string' && landingEvents.includes(event) && surface === 'landing';
   const order = typeof event === 'string' && orderEvents.includes(event) && surface === 'user';
   if (
     !eventId ||
     !visit ||
-    (!landing && !order) ||
-    (body.pageViewId !== undefined && (!landing || !pageView)) ||
+    (!landing && !order && !journey) ||
+    (body.sessionId !== undefined && (!(landing || journey) || !sessionId)) ||
+    (journey && !sessionId) ||
+    (body.pageViewId !== undefined && (!(landing || journey) || !pageView)) ||
+    (event === 'consult_click' &&
+      body.target !== 'result-kakao' &&
+      body.target !== 'checkout-kakao') ||
     (body.target !== undefined &&
+      event !== 'consult_click' &&
       (event !== 'section_click' ||
         typeof body.target !== 'string' ||
         !Object.hasOwn(landingTargetLabels, body.target))) ||
@@ -76,7 +86,7 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     throw new DomainError('RATE_LIMITED', '잠시 후 다시 시도해주세요.', 429);
   await statement(
     env,
-    'INSERT INTO analytics_events(id,event_name,visitor_id,device_type,section,duration_ms,sales_channel,page_view_id,click_target) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+    'INSERT INTO analytics_events(id,event_name,visitor_id,device_type,section,duration_ms,sales_channel,page_view_id,click_target,session_id) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
     eventId,
     event as string,
     visit,
@@ -85,12 +95,15 @@ export async function recordEvent(env: Env, request: Request, body: Record<strin
     event === 'section_dwell' ? (duration as number) : null,
     order ? (channel as string) : null,
     pageView,
-    event === 'section_click' && typeof body.target === 'string' ? body.target : null,
+    (event === 'section_click' || event === 'consult_click') && typeof body.target === 'string'
+      ? body.target
+      : null,
+    sessionId,
   ).run();
 }
 
 export async function metrics(env: Env) {
-  const [visits, sections, clickTargets, orders, postOrder, payments] = await Promise.all([
+  const [visits, sections, clickTargets, operations] = await Promise.all([
     rows<{ device: string; visits: number }>(
       env,
       `SELECT device_type AS device,COUNT(DISTINCT COALESCE(page_view_id,visitor_id)) AS visits
@@ -117,6 +130,13 @@ export async function metrics(env: Env) {
       `SELECT device_type AS device,${sectionKey} AS section,click_target AS target,COUNT(*) AS clicks
       FROM analytics_events WHERE event_name='section_click' GROUP BY 1,2,3 ORDER BY 1,2,clicks DESC,3`,
     ),
+    operationsMetrics(env),
+  ]);
+  return { visits, sections, clickTargets, ...operations };
+}
+
+export async function operationsMetrics(env: Env) {
+  const [orders, postOrder, payments] = await Promise.all([
     rows<{ stage: string; visits: number }>(
       env,
       `WITH tracked AS (
@@ -160,9 +180,6 @@ export async function metrics(env: Env) {
     ),
   ]);
   return {
-    visits,
-    sections,
-    clickTargets,
     orders,
     postOrder,
     confirmedPayments: payments?.confirmed ?? 0,

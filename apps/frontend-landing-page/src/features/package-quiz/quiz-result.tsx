@@ -6,6 +6,7 @@ import type { AddonDTO, PackageDTO } from '@manspick/contracts';
 import { Icon } from '@manspick/design-system/icons';
 import { buildLandingOrder } from '@manspick/domain';
 import { kakaoUrl } from '../site';
+import { trackConsult } from '../site/use-landing-journey';
 import { addonIcons } from './quiz-data';
 import { marketingQuote, marketingIncludes } from './marketing-offers';
 import styles from './package-quiz.module.css';
@@ -222,6 +223,7 @@ export function QuizResult({
               target="_blank"
               rel="noopener noreferrer"
               className={styles.bookingLink}
+              onClick={() => void trackConsult('result-kakao')}
             >
               이 구성으로 상담하기
               <Icon name="solar/arrow-right-linear" size={16} />

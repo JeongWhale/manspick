@@ -89,19 +89,16 @@ test(
       await until(() => clicked('how', 'sticky-kakao'), 'fixed CTA uses the visible section');
 
       await page.setViewportSize({ width: 1280, height: 850 });
-      // 강제로 한 시간 동안 숨긴 탭을 재현합니다. 표시 상태 복귀는 기존 방문을 이어야 합니다.
+      // 5분간 다른 탭을 다녀와도 체류 시간을 더하지 않고 같은 세션을 이어야 합니다.
       await page.evaluate(() => {
         let hidden = false;
         let offset = 0;
-        const now = performance.now.bind(performance);
+        const now = Date.now;
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-        Object.defineProperty(performance, 'now', {
-          configurable: true,
-          value: () => now() + offset,
-        });
+        Date.now = () => now() + offset;
         hidden = true;
         document.dispatchEvent(new Event('visibilitychange'));
-        offset += 3_600_000;
+        offset += 300_000;
         hidden = false;
         document.dispatchEvent(new Event('visibilitychange'));
       });
@@ -123,9 +120,16 @@ test(
       });
       await until(() => exits().length === 1, 'one exit on pagehide');
       assert.equal(pages().length, 1);
-      assert.ok(events.every((e) => e.pageViewId === mobile.pageViewId && e.device === 'mobile'));
       assert.ok(
-        events.filter((e) => e.event === 'section_dwell').every((e) => e.durationMs < 3_600_000),
+        events.every(
+          (e) =>
+            e.pageViewId === mobile.pageViewId &&
+            e.device === 'mobile' &&
+            e.sessionId === mobile.sessionId,
+        ),
+      );
+      assert.ok(
+        events.filter((e) => e.event === 'section_dwell').every((e) => e.durationMs < 300_000),
       );
       assert.ok(!JSON.stringify(events).includes('private-fixture'));
 
@@ -133,10 +137,11 @@ test(
         window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
       );
       await until(() => pages().length === 2, 'back-forward cache restores a fresh landing visit');
-      const desktop = pages()[1];
-      assert.equal(desktop.device, 'desktop');
-      assert.notEqual(desktop.pageViewId, mobile.pageViewId);
-      assert.equal(desktop.visitorId, mobile.visitorId);
+      const restoredPage = pages()[1];
+      assert.equal(restoredPage.device, 'mobile');
+      assert.equal(restoredPage.sessionId, mobile.sessionId);
+      assert.notEqual(restoredPage.pageViewId, mobile.pageViewId);
+      assert.equal(restoredPage.visitorId, mobile.visitorId);
       await page.locator('[data-analytics-target="package-one"]').click();
       await page.waitForURL('**/recommend?pkg=one');
       await page.getByRole('main').locator('[aria-busy="false"]').waitFor();
@@ -145,7 +150,7 @@ test(
         'last section on client navigation',
       );
       assert.equal(exits()[1].section, 'pricing');
-      assert.equal(exits()[1].pageViewId, desktop.pageViewId);
+      assert.equal(exits()[1].pageViewId, restoredPage.pageViewId);
       const views = events.filter((e) => e.event === 'section_view');
       assert.equal(new Set(views.map((e) => e.pageViewId + e.section)).size, views.length);
       assert.equal(new Set(events.map((e) => e.id)).size, events.length);
@@ -155,5 +160,113 @@ test(
     } finally {
       await browser.close();
     }
+  },
+);
+
+test(
+  '동시 방문 탭은 세션을 공유하고 30분 후 같은 화면에서 다음 활동으로 새 세션을 연다',
+  { skip: !appUrl, timeout: 90000 },
+  async (t) => {
+    process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
+      new URL('../.local/playwright', import.meta.url),
+    );
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const context = await browser.newContext({
+      viewport: { width: 1200, height: 800 },
+      reducedMotion: 'reduce',
+    });
+    await context.addInitScript(() => {
+      const clock = Date.now;
+      Date.now = () => clock() + Number(localStorage.getItem('test-elapsed') ?? 0);
+      const setInterval = window.setInterval.bind(window);
+      window.setInterval = (callback, delay, ...args) => {
+        if (delay === 30_000 && typeof callback === 'function')
+          window.addEventListener('test-heartbeat', () => callback(...args));
+        return setInterval(callback, delay, ...args);
+      };
+    });
+    const events = [];
+    await context.route('**/api/analytics/events', async (route) => {
+      events.push(route.request().postDataJSON());
+      await route.fulfill({ status: 202 });
+    });
+    const [first, second] = await Promise.all([context.newPage(), context.newPage()]);
+    await Promise.all([first.goto(appUrl), second.goto(appUrl)]);
+    const pageViews = () => events.filter((event) => event.event === 'landing_visit');
+    await until(() => pageViews().length === 2, 'two real page views');
+    const firstSession = pageViews()[0].sessionId;
+    assert.ok(firstSession);
+    assert.equal(pageViews()[1].sessionId, firstSession);
+    assert.notEqual(pageViews()[0].pageViewId, pageViews()[1].pageViewId);
+
+    await second.evaluate(() => localStorage.setItem('test-elapsed', String(5 * 60_000)));
+    await second.reload();
+    await until(() => pageViews().length === 3, 'reload counted as a page view after 5 minutes');
+    assert.equal(pageViews()[2].sessionId, firstSession);
+    const previousView = pageViews()[2].pageViewId;
+    await second.evaluate(() => {
+      // 전경 체류 비콘은 보내되 마지막 활동은 5분 시점으로 유지합니다.
+      localStorage.setItem('test-elapsed', String(15 * 60_000));
+      window.dispatchEvent(new Event('test-heartbeat'));
+    });
+    await until(
+      () =>
+        events.some(
+          (e) =>
+            e.pageViewId === previousView && e.event === 'section_dwell' && e.durationMs >= 590_000,
+        ),
+      'foreground heartbeat emits dwell',
+    );
+    await second.evaluate(() => {
+      localStorage.setItem('test-elapsed', String(36 * 60_000));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    });
+    await until(
+      () =>
+        events.some(
+          (e) =>
+            e.event === 'section_view' &&
+            e.sessionId !== firstSession &&
+            e.pageViewId === previousView,
+        ),
+      'new reach under a new session in the same physical view',
+    );
+    assert.equal(pageViews().length, 3);
+    const nextSession = events.find(
+      (e) => e.event === 'section_view' && e.sessionId !== firstSession,
+    ).sessionId;
+    assert.ok(
+      events
+        .filter((e) => e.sessionId === firstSession && e.event === 'section_dwell')
+        .every((e) => e.durationMs <= 1_800_000),
+    );
+    await first.goto(new URL('/recommend', appUrl).href);
+    await until(
+      () => events.some((e) => e.event === 'design_start' && e.sessionId === nextSession),
+      'other tab joins new session',
+    );
+    assert.ok(!events.some((e) => e.event === 'design_result'));
+    await first.goto(new URL('/recommend?pkg=one', appUrl).href);
+    await until(
+      () => events.some((e) => e.event === 'design_result' && e.sessionId === nextSession),
+      'package shortcut reveals real result',
+    );
+    const consult = first.getByRole('link', { name: '이 구성으로 상담하기' });
+    await consult.evaluate((el) =>
+      el.addEventListener('click', (event) => event.preventDefault(), { once: true }),
+    );
+    await consult.click();
+    await until(
+      () =>
+        events.some(
+          (e) =>
+            e.event === 'consult_click' &&
+            e.target === 'result-kakao' &&
+            e.sessionId === nextSession,
+        ),
+      'consultation CTA attributed to the result',
+    );
   },
 );

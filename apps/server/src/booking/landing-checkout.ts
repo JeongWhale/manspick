@@ -3,6 +3,8 @@ import type { LandingCheckoutResultDTO } from '@manspick/contracts';
 import { buildLandingOrder, DomainError, koreaDate } from '@manspick/domain';
 import { jsonBody } from '../http/input.ts';
 import { localDemo, type Env } from '../runtime/env.ts';
+import { validVisit } from '../analytics/analytics.ts';
+import { statement } from '../database/statements.ts';
 
 const sandbox = 'https://dev.lucypayments.com';
 const production = 'https://pay.lucypayments.com';
@@ -92,6 +94,22 @@ export async function issueLandingCheckout(
   const url = typeof checkout.paymentUrl === 'string' ? URL.parse(checkout.paymentUrl) : null;
   if (!url || url.protocol !== 'https:' || url.username || url.password)
     throw new DomainError('LUCY_CHECKOUT', '결제창 주소를 확인할 수 없습니다.', 502);
+  const sessionId = validVisit(input.sessionId);
+  if (sessionId && base === production) {
+    // 분석 기록 실패가 발급된 결제창을 고객에게 전달하는 것을 막지 않습니다.
+    try {
+      await statement(
+        env,
+        'INSERT INTO landing_checkout_attributions(order_no,session_id,order_code,amount) VALUES(?,?,?,?)',
+        orderNo,
+        sessionId,
+        order.code,
+        order.amount,
+      ).run();
+    } catch {
+      console.warn('landing_checkout_attribution_unavailable');
+    }
+  }
   console.info(
     JSON.stringify({
       event: 'landing_checkout_issued',

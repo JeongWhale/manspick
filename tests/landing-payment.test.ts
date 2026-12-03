@@ -144,3 +144,61 @@ test('only signed matching notifications are acknowledged, including repeated pa
   assert.equal(payments.get()?.total, before);
   assert.equal(info.mock.callCount(), 3);
 });
+
+test('a signed first approval credits its issued production checkout once', async (context) => {
+  const { db, env } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  context.mock.method(globalThis, 'fetch', async (url: string) =>
+    Response.json(
+      url.endsWith('/ready')
+        ? { resultCode: '0000', token: 'unused-test-token' }
+        : { resultCode: '0000', paymentUrl: 'https://pay.lucypayments.com/test' },
+    ),
+  );
+  const live = { ...env, ...configured, LUCY_API_BASE: 'https://pay.lucypayments.com' };
+  async function issue(settings: Env, sessionId: string) {
+    const response = await post(settings, 'checkout', { ...buyer, sessionId });
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { data: { orderNo: string } }).data.orderNo;
+  }
+  const firstSession = crypto.randomUUID();
+  const order = await issue(live, firstSession);
+  const second = await issue(live, crypto.randomUUID());
+  const sandboxOrder = await issue({ ...env, ...configured }, firstSession);
+  const matched = db.prepare(
+    'SELECT order_no,session_id FROM landing_checkout_attributions WHERE approved_at IS NOT NULL',
+  );
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM landing_checkout_attributions').get()?.n, 2);
+  const tid = 'approved-transaction';
+  const signature = createHmac('sha256', configured.LUCY_NOTI_SECRET)
+    .update([configured.LUCY_MID, tid, 'test-auth', '280000', '20261201'].join('|'))
+    .digest('hex');
+  const approval = {
+    mid: configured.LUCY_MID,
+    tid,
+    auth_no: 'test-auth',
+    status: 'APPROVE',
+    order_no: order,
+    reserved_index_1: 'hybrid|2|0|hair',
+    approve_amount: '280000',
+    approve_date: '2026-12-01',
+    signature,
+  };
+  assert.equal(
+    (await post(live, 'notify', { ...approval, signature: '0'.repeat(64) }, null)).status,
+    401,
+  );
+  for (const modification of [{ status: 'DECLINED' }, { order_no: sandboxOrder }])
+    assert.equal((await post(live, 'notify', { ...approval, ...modification }, null)).status, 200);
+  assert.equal(matched.all().length, 0);
+  for (const orderNo of [order, order, second])
+    assert.equal(
+      (await post(live, 'notify', { ...approval, order_no: orderNo }, null)).status,
+      200,
+    );
+  assert.deepEqual(
+    matched.all().map((row) => ({ ...row })),
+    [{ order_no: order, session_id: firstSession }],
+  );
+});

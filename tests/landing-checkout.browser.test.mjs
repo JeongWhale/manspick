@@ -21,6 +21,11 @@ test(
           reducedMotion: 'reduce',
         });
         const request = page.context().request;
+        const analytics = [];
+        await page.route('**/api/analytics/events', async (route) => {
+          analytics.push(route.request().postDataJSON());
+          await route.fulfill({ status: 202 });
+        });
         const initial = await request.get(site + '/checkout?pkg=one');
         assert.match(await initial.text(), /<form\b[^>]*\binert(?:=""|\s|>)/);
         const invalid = await request.get(site + '/checkout?pkg=unknown');
@@ -50,7 +55,18 @@ test(
         const ref = 'MP20261130-TEST0001';
         await page.route('**/api/pay/checkout', async (route) => {
           submits++;
-          assert.deepEqual(route.request().postDataJSON(), {
+          const { sessionId, device, ...order } = route.request().postDataJSON();
+          assert.match(sessionId, /^[\da-f-]{36}$/);
+          assert.equal(device, width === 390 ? 'mobile' : 'desktop');
+          for (const stage of ['design_start', 'design_result', 'reservation_start'])
+            assert.ok(
+              analytics.some(
+                (event) =>
+                  event.event === stage && event.sessionId === sessionId && event.device === device,
+              ),
+              stage,
+            );
+          assert.deepEqual(order, {
             pkg: 'hybrid',
             'clothes-rental': 1,
             'clothes-brand': 0,
@@ -84,6 +100,17 @@ test(
             await page.getByRole('link', { name: '카카오톡으로 예약하기' }).getAttribute('href'),
             'https://pf.kakao.com/_kNxoMn',
           );
+          const consult = page.getByRole('link', { name: '카카오톡으로 예약하기' });
+          await consult.evaluate((el) =>
+            el.addEventListener('click', (event) => event.preventDefault(), { once: true }),
+          );
+          const sent = page.waitForRequest(
+            (request) =>
+              request.url().endsWith('/api/analytics/events') &&
+              request.postDataJSON().event === 'consult_click',
+          );
+          await consult.click();
+          assert.equal((await sent).postDataJSON().target, 'checkout-kakao');
         } else {
           const opened = page.waitForEvent('popup');
           await pay.click();

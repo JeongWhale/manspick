@@ -1,33 +1,37 @@
-// 선택한 기기의 랜딩 방문, 섹션별 행동과 클릭한 항목을 누적 집계로 보여줍니다.
+// 선택한 기간과 기기에서 홈의 섹션별 도달, 이탈과 클릭 항목을 표시합니다.
 import { useState } from 'react';
-import type { MetricsDTO } from '@manspick/contracts';
+import type { LandingPeriodDTO, MetricsDTO } from '@manspick/contracts';
 import { landingSectionLabels, landingTargetLabels } from '@manspick/domain';
 import { Button, EmptyState, Panel } from '@manspick/design-system/components';
 import { SelectField, Tabs } from '@manspick/design-system/patterns';
 import styles from './metrics.module.css';
 
-const devices = [
-  { value: 'all', label: '모든 기기' },
-  { value: 'mobile', label: '모바일' },
-  { value: 'desktop', label: '데스크톱' },
-];
 const sectionLabels = new Map(Object.entries(landingSectionLabels));
 const sectionOrder = [...sectionLabels.keys()];
 const targetLabels = new Map(Object.entries(landingTargetLabels));
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 const metrics = [
-  { value: 'reach', label: '도달', description: '각 섹션을 본 방문 수입니다.' },
+  {
+    value: 'reach',
+    label: '도달',
+    description: '랜딩 조회 한 번에 같은 섹션을 여러 번 봐도 도달은 한 번으로 셉니다.',
+  },
   {
     value: 'exit',
     label: '이탈률',
-    description: '섹션에 도달한 방문 중 해당 섹션에서 이탈이 관측된 비율입니다.',
+    description:
+      '섹션에 도달한 랜딩 조회 중 이 섹션에서 페이지를 떠난 비율입니다. 상담이나 주문으로 이동한 경우도 포함합니다.',
   },
   {
     value: 'dwell',
     label: '평균 체류',
-    description: '해당 섹션이 화면에 보인 시간을 합산해 도달한 방문 수로 나눕니다.',
+    description: '탭이 보이는 동안 해당 섹션에 머문 시간을 합산해 섹션 도달 수로 나눕니다.',
   },
-  { value: 'click', label: '클릭', description: '각 섹션에서 버튼이나 링크 등을 누른 횟수입니다.' },
+  {
+    value: 'click',
+    label: '클릭',
+    description: '섹션의 버튼·링크를 누른 횟수입니다. 한 방문에서 세 번 누르면 3회로 셉니다.',
+  },
 ] as const;
 
 type Section = Omit<MetricsDTO['sections'][number], 'device'>;
@@ -37,10 +41,9 @@ function sectionName(id: string) {
   return sectionLabels.get(id) ?? id.replace(/^section-/, '섹션 ');
 }
 
-function sectionTotals(rows: MetricsDTO['sections'], visits: number) {
-  if (visits === 0 && rows.length === 0) return [];
+function sectionTotals(rows: MetricsDTO['sections'], knownSections: Set<string>) {
   const totals = new Map<string, Section>();
-  for (const section of sectionOrder) {
+  for (const section of knownSections) {
     totals.set(section, { section, views: 0, exits: 0, durationMs: 0, clicks: 0 });
   }
   for (const { section, views, exits, durationMs, clicks } of rows) {
@@ -60,13 +63,35 @@ function chartValue(row: Section, metric: Metric) {
   return metric === 'reach' ? row.views : row.clicks;
 }
 
-function SectionBars({ rows, metric }: { rows: Section[]; metric: Metric }) {
+function SectionBars({
+  rows,
+  previousRows,
+  metric,
+}: {
+  rows: Section[];
+  previousRows: Section[];
+  metric: Metric;
+}) {
   const unit = { reach: '회', exit: '%', dwell: '초', click: '회' }[metric];
-  const values = rows.map((row) => ({ ...row, value: chartValue(row, metric) }));
+  const bySection = new Map(previousRows.map((row) => [row.section, row]));
+  const values = rows.map((row) => ({
+    ...row,
+    value: chartValue(row, metric),
+    previous: chartValue(
+      bySection.get(row.section) ?? {
+        section: row.section,
+        views: 0,
+        exits: 0,
+        durationMs: 0,
+        clicks: 0,
+      },
+      metric,
+    ),
+  }));
   const max = metric === 'exit' ? 100 : Math.max(1, ...values.map((row) => row.value ?? 0));
   return (
     <dl className={styles.bars}>
-      {values.map(({ section, views, exits, value }) => (
+      {values.map(({ section, views, exits, value, previous }) => (
         <div key={section} className={styles.barRow}>
           <dt>{sectionName(section)}</dt>
           <dd>
@@ -75,6 +100,7 @@ function SectionBars({ rows, metric }: { rows: Section[]; metric: Metric }) {
             </span>
             <span className={styles.value}>
               {value === null ? '—' : number.format(value) + unit}
+              <small>직전 {previous === null ? '—' : number.format(previous) + unit}</small>
               {metric === 'exit' && (
                 <small>
                   이탈 {number.format(exits)} / 도달 {number.format(views)}
@@ -90,21 +116,37 @@ function SectionBars({ rows, metric }: { rows: Section[]; metric: Metric }) {
 
 function ClickTargets({
   rows,
+  previous,
   sections,
 }: {
   rows: MetricsDTO['clickTargets'];
+  previous: MetricsDTO['clickTargets'];
   sections: Section[];
 }) {
   const [section, setSection] = useState('all');
   const [expanded, setExpanded] = useState(false);
-  const totals = new Map<string, { section: string; target: string | null; clicks: number }>();
-  for (const row of rows) {
-    if (section !== 'all' && row.section !== section) continue;
-    const key = row.section + '/' + (row.target ?? '');
-    const previous = totals.get(key);
-    totals.set(key, { ...row, clicks: (previous?.clicks ?? 0) + row.clicks });
+  const totals = new Map<
+    string,
+    { section: string; target: string | null; clicks: number; prior: number }
+  >();
+  for (const [field, entries] of [
+    ['clicks', rows],
+    ['prior', previous],
+  ] as const) {
+    for (const row of entries) {
+      if (section !== 'all' && row.section !== section) continue;
+      const key = row.section + '/' + (row.target ?? '');
+      const item = totals.get(key) ?? {
+        section: row.section,
+        target: row.target,
+        clicks: 0,
+        prior: 0,
+      };
+      item[field] += row.clicks;
+      totals.set(key, item);
+    }
   }
-  const ranked = [...totals.values()].sort((a, b) => b.clicks - a.clicks);
+  const ranked = [...totals.values()].sort((a, b) => b.clicks - a.clicks || b.prior - a.prior);
   const visible = expanded ? ranked : ranked.slice(0, 6);
 
   return (
@@ -125,19 +167,25 @@ function ClickTargets({
           ]}
         />
       </div>
+      <p className={styles.chartNote}>
+        섹션 안에서 누른 항목의 횟수입니다. 과거 기록 중 대상이 없는 클릭은 미분류로 표시합니다.
+      </p>
       {visible.length === 0 ? (
         <EmptyState title="기록된 클릭이 없습니다" />
       ) : (
         <ol className={styles.targets}>
-          {visible.map(({ section: id, target, clicks }) => (
+          {visible.map(({ section: id, target, clicks, prior }) => (
             <li key={id + '/' + target}>
               <div>
                 <small>{sectionName(id)}</small>
                 <span>{target ? (targetLabels.get(target) ?? target) : '미분류'}</span>
               </div>
-              <strong>{number.format(clicks)}회</strong>
+              <div className={styles.stageValue}>
+                <strong>{number.format(clicks)}회</strong>
+                <small>직전 {number.format(prior)}회</small>
+              </div>
               <span className={styles.track} aria-hidden="true">
-                <span style={{ width: `${(100 * clicks) / ranked[0].clicks}%` }} />
+                <span style={{ width: `${(100 * clicks) / Math.max(1, ranked[0].clicks)}%` }} />
               </span>
             </li>
           ))}
@@ -157,73 +205,56 @@ function ClickTargets({
   );
 }
 
-export function LandingCharts({ data }: { data: MetricsDTO }) {
-  const [device, setDevice] = useState('all');
+export function LandingCharts({
+  data,
+  previous,
+  filterKey,
+}: {
+  data: LandingPeriodDTO;
+  previous: LandingPeriodDTO;
+  filterKey: string;
+}) {
   const [metric, setMetric] = useState('exit');
-  const matchesDevice = (row: { device: string }) => device === 'all' || row.device === device;
-  const visits = data.visits.filter(matchesDevice).reduce((sum, row) => sum + row.visits, 0);
-  const sections = sectionTotals(data.sections.filter(matchesDevice), visits);
-  const targets =
-    data.clickTargets ??
-    data.sections.filter((row) => row.clicks > 0).map((row) => ({ ...row, target: null }));
-  const summary = [
-    ['랜딩 방문', visits],
-    ['관측된 이탈', sections.reduce((sum, row) => sum + row.exits, 0)],
-    ['전체 클릭', sections.reduce((sum, row) => sum + row.clicks, 0)],
-  ] as const;
-
+  const hasActivity =
+    data.pageViews + previous.pageViews > 0 || data.sections.length + previous.sections.length > 0;
+  const knownSections = new Set(hasActivity ? sectionOrder : []);
+  for (const row of [...data.sections, ...previous.sections]) knownSections.add(row.section);
+  const sections = sectionTotals(data.sections, knownSections);
   return (
-    <section className={styles.landing} aria-labelledby="landing-heading">
-      <header className={styles.landingHeader}>
-        <div>
-          <h2 id="landing-heading">랜딩페이지</h2>
-          <p>전체 기간 누적</p>
-        </div>
-        <SelectField
-          label="접속 기기"
-          hideLabel
-          value={device}
-          onValueChange={setDevice}
-          options={devices}
-        />
-      </header>
-      <dl className={styles.summary}>
-        {summary.map(([label, total]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              {number.format(total)}
-              <small>회</small>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className={styles.charts}>
-        <Panel aria-labelledby="section-heading" className={styles.chartPanel}>
-          <h3 id="section-heading">섹션별 행동</h3>
-          {sections.length === 0 ? (
-            <EmptyState title="기록된 섹션 방문이 없습니다" />
-          ) : (
-            <Tabs
-              label="섹션 지표"
-              variant="flush"
-              value={metric}
-              onValueChange={setMetric}
-              items={metrics.map((item) => ({
-                value: item.value,
-                label: item.label,
-                content: metric === item.value && (
-                  <>
-                    <p className={styles.chartNote}>{item.description}</p>
-                    <SectionBars rows={sections} metric={item.value} />
-                  </>
-                ),
-              }))}
-            />
-          )}
-        </Panel>
-        <ClickTargets key={device} rows={targets.filter(matchesDevice)} sections={sections} />
-      </div>
-    </section>
+    <div className={styles.charts}>
+      <Panel aria-labelledby="section-heading" className={styles.chartPanel}>
+        <h3 id="section-heading">섹션별 행동</h3>
+        {sections.length === 0 ? (
+          <EmptyState title="기록된 섹션 방문이 없습니다" />
+        ) : (
+          <Tabs
+            label="섹션 지표"
+            variant="flush"
+            value={metric}
+            onValueChange={setMetric}
+            items={metrics.map((item) => ({
+              value: item.value,
+              label: item.label,
+              content: metric === item.value && (
+                <>
+                  <p className={styles.chartNote}>{item.description}</p>
+                  <SectionBars
+                    rows={sections}
+                    previousRows={sectionTotals(previous.sections, knownSections)}
+                    metric={item.value}
+                  />
+                </>
+              ),
+            }))}
+          />
+        )}
+      </Panel>
+      <ClickTargets
+        key={filterKey}
+        rows={data.clickTargets}
+        previous={previous.clickTargets}
+        sections={sections}
+      />
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, parseLandingOrderCode } from '@manspick/domain';
 import { jsonBody } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
+import { statement } from '../database/statements.ts';
 
 function field(value: unknown) {
   return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
@@ -55,7 +56,18 @@ export async function acceptLandingNotification(request: Request, env: Env) {
     throw new DomainError('INVALID_ORDER', '통보된 주문 구성을 확인할 수 없습니다.');
   if (Number(approved) !== order.amount || Number(signedAmount) > order.amount)
     throw new DomainError('AMOUNT_MISMATCH', '통보 금액이 주문 구성과 다릅니다.', 409);
-  // 원본과 같이 수납 원장이나 고객 예약을 만들지 않으므로 재통보에도 중복 수납이 발생하지 않습니다.
+  // 결제창을 발급한 주문과 일치하는 최초 승인을 기록합니다. 이후 취소 시에도 최초 승인 시점은 유지합니다.
+  if (field(body.status).toUpperCase() === 'APPROVE') {
+    await statement(
+      env,
+      `UPDATE OR IGNORE landing_checkout_attributions SET transaction_id=?, approved_at=CURRENT_TIMESTAMP
+       WHERE order_no=? AND order_code=? AND amount=? AND approved_at IS NULL`,
+      tid,
+      orderNo,
+      order.code,
+      order.amount,
+    ).run();
+  }
   console.info(
     JSON.stringify({
       event: 'landing_payment_notification',

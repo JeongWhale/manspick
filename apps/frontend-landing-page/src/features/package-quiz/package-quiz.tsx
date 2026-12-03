@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { useHydrated } from '../site/use-hydrated';
+import { useLandingJourney } from '../site/use-landing-journey';
 import { customerLogo } from '@manspick/design-system/assets';
 import { AppBar, Button, Notice } from '@manspick/design-system/components';
 import { ChoiceCard } from '@manspick/design-system/patterns';
@@ -41,6 +42,9 @@ export function PackageQuiz({
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = available.find((pack) => pack.id === selectedId) ?? available[0];
   const question = quizQuestions[step];
+  useLandingJourney(
+    ready && restored && selected ? (result ? 'design_result' : 'design_start') : null,
+  );
 
   useEffect(() => {
     if (!restored) return;

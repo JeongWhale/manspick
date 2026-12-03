@@ -20,6 +20,7 @@ export function trackEvent(
     section?: string;
     durationMs?: number;
     pageViewId?: string;
+    sessionId?: string;
     device?: 'mobile' | 'desktop';
     target?: string;
   } = {},

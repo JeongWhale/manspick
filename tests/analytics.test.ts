@@ -1,7 +1,7 @@
 // 공개 이벤트 재전송과 외부 기결제 방문이 비공개 지표를 왜곡하지 않는지 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { MetricsDTO } from '@manspick/contracts';
+import type { LandingMetricsReportDTO, MetricsDTO } from '@manspick/contracts';
 import { setup } from './helpers/booking-db.ts';
 import { metrics, recordEvent } from '../apps/server/src/analytics/analytics.ts';
 import { handleRequest } from './helpers/server.ts';
@@ -163,4 +163,26 @@ test('landing events reach the staff report with per-entry counts, device splits
     { device: 'mobile', section: 'recommend', target: 'sticky-kakao', clicks: 1 },
   ]);
   assert.ok(!JSON.stringify(data).includes(visitorId));
+  async function readPeriod(query: string) {
+    return handleRequest(
+      new Request('http://localhost:8787/api/analytics/metrics?' + query, {
+        headers: {
+          'X-Manspick-Surface': 'admin',
+          Cookie: session.headers.get('set-cookie')!.split(';')[0]!,
+        },
+      }),
+      env,
+    );
+  }
+  const filtered = await readPeriod('days=7&device=mobile');
+  assert.equal(filtered.status, 200);
+  const {
+    data: { comparison },
+  } = (await filtered.json()) as { data: LandingMetricsReportDTO };
+  assert.equal(comparison?.current.pageViews, 1);
+  assert.equal(comparison?.current.legacyPageViews, 1);
+  assert.equal(comparison?.current.sessions, 0);
+  assert.equal(comparison?.previous.daily.length, 7);
+  for (const query of ['days=8', 'days=7&device=unknown', 'device=desktop'])
+    assert.equal((await readPeriod(query)).status, 400);
 });
