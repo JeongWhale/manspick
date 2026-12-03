@@ -1,7 +1,7 @@
 // 로그인한 역할과 주소에 맞는 원본 운영 화면을 연결합니다.
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { StaffLogin, useStaffLoginToken } from '../authentication';
 import { ChangePassword } from '../authentication/change-password';
@@ -17,7 +17,13 @@ import { useWorkspace } from './use-workspace';
 import { roles } from './model';
 import styles from './workspace.module.css';
 
-export function AdminApp({ initialShootId }: { initialShootId?: string }) {
+export function AdminApp({
+  initialShootId,
+  metrics,
+}: {
+  initialShootId?: string;
+  metrics?: ReactNode;
+}) {
   const workspace = useWorkspace();
   const staffLoginToken = useStaffLoginToken();
   const { session, checked, view, error, busy, navigate } = workspace;
@@ -25,10 +31,13 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   const fixture = session?.fixture === true;
   const demo = session?.staffWorkspace === 'demo';
   const showShoot = Boolean(initialShootId) && !fixture;
+  const metricsRoute = metrics != null;
   useEffect(() => {
-    if (fixture && initialShootId) window.history.replaceState(null, '', '/');
-  }, [fixture, initialShootId]);
-  if (!checked)
+    if (!fixture) return;
+    if (metricsRoute) window.location.replace('/');
+    else if (initialShootId) window.history.replaceState(null, '', '/');
+  }, [fixture, initialShootId, metricsRoute]);
+  if (!checked || (metricsRoute && fixture))
     return (
       <main id="main" aria-label="직원 로그인 확인 중">
         <Loading />
@@ -54,11 +63,10 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
   return (
     <AdminShell
       actor={session.actor}
-      view={view}
+      view={showShoot ? 'shoot-detail' : metricsRoute ? 'metrics' : view}
       fixture={fixture}
-      detail={showShoot}
       busy={busy}
-      onNavigate={navigate}
+      onNavigate={showShoot || metricsRoute ? undefined : navigate}
       onLogout={workspace.logout}
     >
       {initialShootId && showShoot ? (
@@ -70,10 +78,15 @@ export function AdminApp({ initialShootId }: { initialShootId?: string }) {
               <Notice tone="error">{error}</Notice>
             </div>
           )}
-          {view === 'my-schedule' ||
-          view === 'today' ||
-          view === 'my-days-off' ||
-          view === 'inbox' ? (
+          {metricsRoute ? (
+            <>
+              {demo && <Notice>체험 공간의 방문·주문 기록입니다.</Notice>}
+              {metrics}
+            </>
+          ) : view === 'my-schedule' ||
+            view === 'today' ||
+            view === 'my-days-off' ||
+            view === 'inbox' ? (
             <MySchedule
               key={session.actor.id}
               actor={session.actor}

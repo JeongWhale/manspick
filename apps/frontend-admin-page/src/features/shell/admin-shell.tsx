@@ -1,6 +1,6 @@
 // 역할별 운영 메뉴와 로그인한 직원 정보를 공통 사이드바에 보여줍니다.
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { AppBar, AppBarBrand, Button, NavItem, Notice } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import type { Actor } from '@manspick/contracts';
@@ -16,31 +16,41 @@ import styles from './admin-shell.module.css';
 
 type Props = {
   actor: Actor;
-  view: View;
-  detail: boolean;
+  view: View | 'metrics' | 'shoot-detail';
   fixture?: boolean;
   busy: boolean;
-  onNavigate: (view: View) => void;
+  onNavigate?: (view: View) => void;
   onLogout: () => Promise<void>;
   children: ReactNode;
 };
 
-export function AdminShell({
-  actor,
-  view,
-  detail,
-  fixture,
-  busy,
-  onNavigate,
-  onLogout,
-  children,
-}: Props) {
+export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, children }: Props) {
+  const navigation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const menu = navigation.current;
+    const active = menu?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!menu || !active) return;
+    // 좁은 화면에서는 본문의 스크롤 위치를 유지하며 선택한 메뉴만 가로로 드러냅니다.
+    const resize = new ResizeObserver(() => {
+      if (menu.scrollWidth <= menu.clientWidth) return;
+      const bounds = menu.getBoundingClientRect();
+      const link = active.getBoundingClientRect();
+      if (link.right > bounds.right) menu.scrollLeft += link.right - bounds.right;
+      else if (link.left < bounds.left) menu.scrollLeft += link.left - bounds.left;
+    });
+    resize.observe(menu);
+    return () => resize.disconnect();
+  }, [view]);
   if (actor.role === 'customer') return null;
   const roleLabel = actor.isCeo ? '대표' : roles.find((role) => role.id === actor.role)?.label;
   const items = visibleMenu(actor.role, fixture);
-  const activeMenu = fixture && view === 'accounts' ? view : menuParent(view);
+  const activeMenu =
+    view === 'metrics' || view === 'shoot-detail' || (fixture && view === 'accounts')
+      ? view
+      : menuParent(view);
   const showDevelopmentNotice =
-    detail ||
+    view === 'metrics' ||
+    view === 'shoot-detail' ||
     view === 'profile' ||
     items.some((item) => item.id === activeMenu && item.inDevelopment);
   return (
@@ -57,19 +67,18 @@ export function AdminShell({
             </>
           }
         />
-        <nav className={styles.navigation} aria-label="운영 메뉴">
+        <nav ref={navigation} className={styles.navigation} aria-label="운영 메뉴">
           {items.map((item) => (
             <NavItem
               key={item.id}
               href={viewHref(item.id, fixture)}
-              active={!detail && activeMenu === item.id}
+              active={activeMenu === item.id}
               badge={item.inDevelopment && '(개발중)'}
               className={styles.navItem}
               icon={<Icon name={item.icon as IconName} size={18} />}
               onClick={
-                detail
-                  ? undefined
-                  : (event) => {
+                onNavigate
+                  ? (event) => {
                       if (
                         event.ctrlKey ||
                         event.metaKey ||
@@ -81,6 +90,7 @@ export function AdminShell({
                       event.preventDefault();
                       onNavigate(item.id);
                     }
+                  : undefined
               }
             >
               {item.label}
@@ -89,6 +99,7 @@ export function AdminShell({
           {!fixture && (
             <NavItem
               href="/metrics"
+              active={view === 'metrics'}
               badge="(개발중)"
               className={`${styles.navItem} ${styles.metricsLink}`}
               icon={<Icon name="board" size={18} />}
@@ -104,7 +115,7 @@ export function AdminShell({
               href={viewHref('profile')}
               aria-label="내 정보"
               title="내 정보"
-              aria-current={!detail && view === 'profile' ? 'page' : undefined}
+              aria-current={view === 'profile' ? 'page' : undefined}
             >
               <span className={styles.avatar} aria-hidden="true">
                 {actor.name.slice(0, 1)}

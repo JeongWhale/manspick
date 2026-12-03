@@ -1,20 +1,12 @@
-// 직원이 열 수 있는 독립 지표 페이지입니다.
+// 어드민 운영 메뉴 안에서 랜딩과 주문 지표를 조회합니다.
 'use client';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import type { LandingMetricsReportDTO, SessionDTO } from '@manspick/contracts';
+import type { LandingMetricsReportDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
-import {
-  AppBar,
-  AppBarBrand,
-  Button,
-  Loading,
-  Notice,
-  Panel,
-} from '@manspick/design-system/components';
+import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { RadioPills, SelectField } from '@manspick/design-system/patterns';
-import { Icon } from '@manspick/design-system/icons';
-import { developmentNotice } from '../../features/workspace/model';
+import { AdminApp } from '../../features/workspace';
+import { PageHeading } from '../../features/workspace/page-heading';
 import { LandingCharts } from './landing-charts';
 import { PeriodCharts } from './period-charts';
 import styles from './metrics.module.css';
@@ -200,46 +192,14 @@ function Reports() {
 }
 
 export default function MetricsPage() {
-  const [session, setSession] = useState<SessionDTO>();
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const stop = new AbortController();
-    api<SessionDTO>('/session', { signal: stop.signal })
-      .then((data) => {
-        if (stop.signal.aborted) return;
-        if (data.fixture) {
-          window.location.replace('/');
-          return;
-        }
-        setSession(data);
-      })
-      .catch((failure: Error) => {
-        if (!stop.signal.aborted) setError(failure.message);
-      });
-    return () => stop.abort();
-  }, []);
   return (
-    <main id="main" className={styles.metrics}>
-      <AppBar
-        className={styles.appBar}
-        brand={<AppBarBrand />}
-        actions={
-          <Link href="/" className={styles.homeLink}>
-            <Icon name="solar/arrow-left-linear" size={16} />
-            운영 홈
-          </Link>
-        }
-      />
-      <h1 className={styles.pageTitle}>운영 지표</h1>
-      <Notice>{developmentNotice}</Notice>
-      {session?.staffWorkspace === 'demo' && <Notice>체험 공간의 방문·주문 기록입니다.</Notice>}
-      {error ? (
-        <p role="alert">{error} 운영 홈에서 직원 계정으로 로그인해주세요.</p>
-      ) : session ? (
-        <Reports />
-      ) : (
-        <Loading />
-      )}
-    </main>
+    <AdminApp
+      metrics={
+        <div className={styles.metrics}>
+          <PageHeading title="운영 지표" />
+          <Reports />
+        </div>
+      }
+    />
   );
 }
