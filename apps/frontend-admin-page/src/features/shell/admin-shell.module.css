@@ -19,8 +19,39 @@
 .sidebarHeader {
   min-height: auto;
   margin-bottom: var(--mp-space-24);
-  padding: 0 var(--mp-space-12);
+  padding: 0 0 0 var(--mp-space-12);
+  gap: var(--mp-space-4);
   background: transparent;
+}
+.sidebarHeader .inboxBell {
+  position: relative;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+}
+.sidebarHeader .inboxBell:hover,
+.sidebarHeader .inboxBell[aria-current='page'] {
+  background: transparent;
+  color: var(--mp-color-text-accent);
+}
+.inboxBell > span {
+  position: absolute;
+  inset-inline-start: calc(50% + 11px);
+  inset-block-start: calc(50% - 11px);
+  transform: translate(-50%, -50%);
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-caption-size);
+  font-weight: var(--mp-type-body-m-strong-weight);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 2px var(--mp-color-bg-surface);
+  paint-order: stroke fill;
+}
+.inboxBell > span:empty {
+  display: none;
 }
 .roleCaption {
   white-space: nowrap;

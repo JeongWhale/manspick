@@ -12,28 +12,31 @@ import { schedule } from '../shoots/schedule.ts';
 import { completeNotification, saveTemplate, templates } from './commands.ts';
 import { followups, listCampaigns } from './followups.ts';
 import { listNotifications } from './queries.ts';
-import { DomainError } from '@manspick/domain';
-import { rows } from '../database/statements.ts';
-import { staffKakaoActivationTime } from '../notifications/staff-kakao.ts';
+import { readStaffInboxItem, staffInbox, staffInboxUnreadCount } from './staff-inbox.ts';
 
 @Controller('api')
 export class OperationsController {
   @Get('staff/inbox')
   async staffInbox(@ApiContext() context: RequestContext) {
-    if (context.actor.kind !== 'staff')
-      throw new DomainError('FORBIDDEN', '직원 계정이 필요합니다.', 403);
-    const start = staffKakaoActivationTime(context.env);
-    return success({
-      items: await rows(
+    const query = new URL(context.request.url).searchParams;
+    return success(
+      await staffInbox(
         context.env,
-        `SELECT id,booking_id AS bookingId,kind,body,status,created_at AS createdAt,
-         CASE WHEN delivery_due_at IS NOT NULL AND unixepoch(created_at)>=? THEN 1 ELSE 0 END AS deliveryQueued
-         FROM staff_notifications WHERE staff_id=? ORDER BY created_at DESC,id DESC LIMIT 100`,
-        start,
-        context.actor.id,
+        context.actor,
+        query.get('cursor'),
+        query.get('unread') === '1',
       ),
-      externalMessages: start !== null && start <= Date.now() / 1000,
-    });
+    );
+  }
+
+  @Get('staff/inbox/unread-count')
+  async unreadCount(@ApiContext() context: RequestContext) {
+    return success(await staffInboxUnreadCount(context.env, context.actor));
+  }
+
+  @Post('staff/inbox/:id/read')
+  async readStaffInboxItem(@ApiContext() context: RequestContext, @Param('id') id: string) {
+    return success(await readStaffInboxItem(context.env, context.actor, id));
   }
 
   @RequireRole('operator')

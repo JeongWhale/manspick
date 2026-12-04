@@ -1,0 +1,84 @@
+// 로그인한 직원의 개인 알림과 연결된 촬영을 조회하고 최초 확인 시각을 보존합니다.
+import type {
+  Actor,
+  StaffInboxDTO,
+  StaffInboxItemDTO,
+  StaffInboxReadDTO,
+  StaffInboxUnreadCountDTO,
+} from '@manspick/contracts';
+import { DomainError } from '@manspick/domain';
+import { first, rows } from '../database/statements.ts';
+import { staffKakaoActivationTime } from '../notifications/staff-kakao.ts';
+import type { Env } from '../runtime/env.ts';
+import { operator } from '../security/permissions.ts';
+import { bookingCustomerName, scheduledStart } from '../shoots/access.ts';
+
+const pageSize = 100;
+
+export async function staffInboxUnreadCount(
+  env: Env,
+  actor: Actor,
+): Promise<StaffInboxUnreadCountDTO> {
+  operator(actor);
+  const row = await first<StaffInboxUnreadCountDTO>(
+    env,
+    `SELECT count(*) AS unreadCount FROM staff_notifications
+     WHERE staff_id=? AND status!='cancelled' AND read_at IS NULL`,
+    actor.id,
+  );
+  return { unreadCount: row!.unreadCount };
+}
+
+export async function staffInbox(
+  env: Env,
+  actor: Actor,
+  cursor: string | null,
+  unreadOnly = false,
+): Promise<StaffInboxDTO> {
+  operator(actor);
+  const start = staffKakaoActivationTime(env);
+  const [messages, count] = await Promise.all([
+    rows<StaffInboxItemDTO>(
+      env,
+      `SELECT n.id,n.booking_id AS bookingId,n.kind,n.body,n.status,
+         strftime('%Y-%m-%dT%H:%M:%fZ',n.created_at) AS createdAt,
+         n.read_at AS readAt,${bookingCustomerName} AS customerName,${scheduledStart} AS startsAt,
+         CASE WHEN n.delivery_due_at IS NOT NULL AND unixepoch(n.created_at)>=? THEN 1 ELSE 0 END AS deliveryQueued
+       FROM staff_notifications n JOIN shoots s ON s.id=n.booking_id JOIN customers c ON c.id=s.customer_id
+       WHERE n.staff_id=? AND n.status!='cancelled'
+         ${unreadOnly ? 'AND n.read_at IS NULL' : ''}
+         ${cursor === null ? '' : 'AND (n.created_at,n.id)<(SELECT created_at,id FROM staff_notifications WHERE staff_id=? AND id=?)'}
+       ORDER BY n.created_at DESC,n.id DESC LIMIT ?`,
+      start,
+      actor.id,
+      ...(cursor === null ? [] : [actor.id, cursor]),
+      pageSize + 1,
+    ),
+    staffInboxUnreadCount(env, actor),
+  ]);
+  const items = messages.slice(0, pageSize);
+  return {
+    items,
+    ...count,
+    ...(messages.length > pageSize && { nextCursor: items[pageSize - 1]!.id }),
+    externalMessages: start !== null && start <= Date.now() / 1000,
+  };
+}
+
+export async function readStaffInboxItem(
+  env: Env,
+  actor: Actor,
+  id: string,
+): Promise<StaffInboxReadDTO> {
+  operator(actor);
+  const item = await first<{ readAt: string }>(
+    env,
+    `UPDATE staff_notifications SET read_at=COALESCE(read_at,?)
+     WHERE staff_id=? AND id=? AND status!='cancelled' RETURNING read_at AS readAt`,
+    new Date().toISOString(),
+    actor.id,
+    id,
+  );
+  if (!item) throw new DomainError('NOT_FOUND', '알림을 찾을 수 없습니다.', 404);
+  return { ...item, ...(await staffInboxUnreadCount(env, actor)) };
+}

@@ -55,7 +55,7 @@ erDiagram
 | `booking_surveys`, `shoot_briefs`, `booking_tasks` | 예약별 설문 응답과 제출 시각, 디렉터의 촬영 기획, 담당자별 할 일.                                                                                                                         |
 | `booking_notes`, `booking_events`, `audit_events`  | 직원 메모, 촬영 상태 변경 이력, 계정·설정·템플릿 변경 전후 값과 행위자.                                                                                                                   |
 | `uploads`, `booking_photos`                        | 파일 본문은 비공개 R2에 둔다. 내부 사진을 업로드하면 D1에 사진의 예약·객체 키·원래 이름·크기·업로더를 함께 기록한다.                                                                      |
-| `booking_notices`, `staff_notifications`           | 고객에게 안내한 당시 문구와 시각, 예약 담당 직원별 알림 대기 건. 담당 해제 시 해당 직원의 남은 배정을 확인해 대기를 취소한다.                                                             |
+| `booking_notices`, `staff_notifications`           | 고객 안내 이력과 직원별 담당 알림. 직원의 최초 확인 시각은 `read_at`에 기록한다. 담당 해제 시 남은 배정을 확인해 발송 대기를 취소하며, 미확인 개수는 취소된 알림을 제외한다.              |
 | `booking_link_notifications`                       | 이전 주문에서 대기 중인 개인 링크 알림톡의 상태와 재시도 시각. 전송 대기에 필요한 번호와 URL은 암호화하고 발송사 접수·취소 시 지운다.                                                     |
 | `campaigns`, `campaign_entries`                    | 캠페인 정의와 예약별 참여. 같은 예약은 동일 캠페인에 한 번 참여할 수 있다.                                                                                                                |
 | `analytics_events`                                 | 랜딩 행동을 익명 30분 세션과 페이지 조회 ID로 연결하고 주문·인증·설문 이벤트를 기록한다. 이전 랜딩 기록의 세션 ID는 비어 있다. [지표 집계 기준](product-requirements.md#지표-확인-페이지) |

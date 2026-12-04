@@ -20,4 +20,10 @@ export type {
   LandingComparisonDTO,
 } from './analytics.ts';
 export type { StaffDaysOffDTO } from './staff-days-off.ts';
+export type {
+  StaffInboxDTO,
+  StaffInboxItemDTO,
+  StaffInboxReadDTO,
+  StaffInboxUnreadCountDTO,
+} from './staff-inbox.ts';
 export type { LandingCheckoutRequestDTO, LandingCheckoutResultDTO } from './landing-payment.ts';

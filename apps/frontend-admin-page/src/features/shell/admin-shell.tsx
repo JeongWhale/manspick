@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AppBar, AppBarBrand, Button, NavItem, Notice } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import type { Actor } from '@manspick/contracts';
+import { InboxBell } from './inbox-bell';
 import {
   developmentNotice,
   menuParent,
@@ -57,6 +58,7 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
       <aside className={styles.sidebar}>
         <AppBar
           className={styles.sidebarHeader}
+          actions={!fixture && <InboxBell key={actor.id} active={view === 'inbox'} />}
           brand={
             <>
               <Link href="/" aria-label="MANSPICK OS 운영 홈">
