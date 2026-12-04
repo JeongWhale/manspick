@@ -109,11 +109,13 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
         else unavailable.delete(date);
         return respond(monthCalendar(date.slice(0, 7)));
       }
+      if (pathname === '/api/staff/inbox/unread-count') return respond({ unreadCount: 1 });
       if (pathname === '/api/staff/inbox') {
         return respond({
           items: [
             {
               id: 'n',
+              kind: 'assignment',
               body: '담당 배정 알림',
               status: 'pending',
               createdAt: '2026-11-30T01:00:00Z',
