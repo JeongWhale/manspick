@@ -1,0 +1,11 @@
+/* 고객 페이지를 새 탭의 전체 화면으로 표시합니다. */
+.preview {
+  min-height: 100dvh;
+}
+
+.preview iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 100dvh;
+}

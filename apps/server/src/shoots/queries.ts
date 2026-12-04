@@ -37,6 +37,7 @@ import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
+import { bookingCreatedAt, shootTimelinePage } from './history.ts';
 
 // 체험 목록은 마이그레이션에 정의된 두 가상 예약의 공개 필드만 선택합니다.
 function listSource(actor: Actor, mine = false) {
@@ -228,6 +229,17 @@ export async function listShoots(
   };
 }
 
+const boardStageSql = `CASE
+  WHEN status='cancelled' THEN NULL
+  WHEN status IN ('review_confirmed','originals_pending','originals_delivered','follow_up') THEN 6
+  WHEN status IN ('delivered','review_requested','review_pending') THEN 5
+  WHEN status='shoot_complete' THEN 4
+  WHEN status IN ('shoot_day','arrived','addons_in_progress','outfit_checked','shooting','mid_check') THEN 3
+  WHEN payment_state!='confirmed' THEN NULL
+  WHEN scheduled_at IS NULL THEN 1
+  WHEN date(scheduled_at,'+09:00')=? THEN 3
+  ELSE 2 END`;
+
 export async function listBoardShoots(
   env: Env,
   actor: Actor,
@@ -242,16 +254,7 @@ export async function listBoardShoots(
   const accessible = `WITH scoped AS (${scopedShoots}), scheduled AS (
     SELECT s.*,${scheduledStart} AS scheduled_at FROM scoped s
   ), accessible AS (
-    SELECT scheduled.*, CASE
-      WHEN status='cancelled' THEN NULL
-      WHEN status IN ('review_confirmed','originals_pending','originals_delivered','follow_up') THEN 6
-      WHEN status IN ('delivered','review_requested','review_pending') THEN 5
-      WHEN status='shoot_complete' THEN 4
-      WHEN status IN ('shoot_day','arrived','addons_in_progress','outfit_checked','shooting','mid_check') THEN 3
-      WHEN payment_state!='confirmed' THEN NULL
-      WHEN scheduled_at IS NULL THEN 1
-      WHEN date(scheduled_at,'+09:00')=? THEN 3
-      ELSE 2 END AS board_stage FROM scheduled
+    SELECT scheduled.*, ${boardStageSql} AS board_stage FROM scheduled
   )`;
   const terms: string[] = [];
   const values: SqlValue[] = [];
@@ -425,7 +428,8 @@ export async function shootDetail(
     uploads,
     requests,
     payments,
-    timeline,
+    timelinePage,
+    booking,
     notes,
     tasks,
     notices,
@@ -478,16 +482,19 @@ export async function shootDetail(
            FROM payments p WHERE p.shoot_id=?`,
       shootId,
     ),
-    rows<{
-      id: string;
-      from: string | null;
-      to: string | null;
-      actorName: string;
-      reason: string;
+    shootTimelinePage(env, shoot, null, customer ? 100 : 5),
+    first<{
+      boardStage: ShootBoardRowDTO['boardStage'];
+      startsAt: string | null;
       createdAt: string;
     }>(
       env,
-      'SELECT id,from_status AS "from",to_status AS "to",actor_name AS actorName,reason,created_at AS createdAt FROM timeline WHERE shoot_id=? ORDER BY created_at DESC LIMIT 100',
+      `SELECT ${boardStageSql} AS boardStage, scheduled_at AS startsAt, createdAt FROM (
+         SELECT s.status,? AS payment_state,${scheduledStart} AS scheduled_at,${bookingCreatedAt} AS createdAt
+         FROM shoots s LEFT JOIN bookings b ON b.id=s.id WHERE s.id=?
+       )`,
+      koreaDate(new Date()),
+      shoot.payment_state,
       shootId,
     ),
     customer
@@ -545,7 +552,9 @@ export async function shootDetail(
         'enter_campaign',
       ];
   return {
-    ...summary(shoot, actor),
+    ...summary(shoot, actor, !customer && booking ? booking.startsAt : shoot.starts_at),
+    createdAt: booking?.createdAt ?? shoot.created_at,
+    ...(!customer && booking && { boardStage: booking.boardStage }),
     tasks,
     revision: shoot.version,
     notices,
@@ -578,12 +587,13 @@ export async function shootDetail(
     requests,
     payments,
     timeline: customer
-      ? timeline.map((item) => ({
+      ? timelinePage.items.map((item) => ({
           ...item,
           actorName: '맨즈픽',
           reason: item.to ? statusInfo(item.to).label : '진행 정보가 업데이트되었습니다.',
         }))
-      : timeline,
+      : timelinePage.items,
+    ...(!customer && timelinePage.nextCursor && { timelineNextCursor: timelinePage.nextCursor }),
     notes,
     capabilities:
       shoot.status === 'cancelled'

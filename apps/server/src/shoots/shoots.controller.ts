@@ -7,11 +7,32 @@ import type { RequestContext } from '../http/context.ts';
 import { jsonBody } from '../http/input.ts';
 import { success } from '../http/responses.ts';
 import { act } from './actions.ts';
+import { customerPreview, previewCustomer } from './customer-preview.ts';
+import { download } from '../files/uploads.ts';
 import { assignmentOptions } from './assignment.ts';
+import { accessibleShoot } from './access.ts';
+import { customerBookingHistory, shootTimelinePage } from './history.ts';
 import { listBoardShoots, listShoots, shootDetail } from './queries.ts';
 
 @Controller('api/shoots')
 export class ShootsController {
+  @RequireRole('operator')
+  @Get(':shootId/customer-preview/photos/:uploadId')
+  async previewPhoto(
+    @ApiContext() context: RequestContext,
+    @Param('shootId') shootId: string,
+    @Param('uploadId') uploadId: string,
+  ) {
+    const actor = await previewCustomer(context.request, context.env, context.actor, shootId);
+    return download(context.request, context.env, actor, uploadId);
+  }
+
+  @RequireRole('operator')
+  @Get(':shootId/customer-preview')
+  async customerPreview(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
+    return success(await customerPreview(context.request, context.env, context.actor, shootId));
+  }
+
   @Get(':shootId/messages')
   async messages(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
     return success(await shootMessages(context.env, context.actor, shootId));
@@ -49,6 +70,32 @@ export class ShootsController {
   async board(@ApiContext() context: RequestContext) {
     return success(
       await listBoardShoots(context.env, context.actor, new URL(context.request.url).searchParams),
+    );
+  }
+
+  @RequireRole('operator')
+  @Get(':shootId/customer-bookings')
+  async customerBookings(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
+    return success(
+      await customerBookingHistory(
+        context.env,
+        context.actor,
+        shootId,
+        new URL(context.request.url).searchParams,
+      ),
+    );
+  }
+
+  @RequireRole('operator')
+  @Get(':shootId/timeline')
+  async timeline(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
+    const shoot = await accessibleShoot(context.env, context.actor, shootId);
+    return success(
+      await shootTimelinePage(
+        context.env,
+        shoot,
+        new URL(context.request.url).searchParams.get('cursor'),
+      ),
     );
   }
 

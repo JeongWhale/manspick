@@ -7,6 +7,7 @@ import { maskPhone } from '../security/phone.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { parseJSON } from '../shared/json.ts';
 import { bookingCustomerName, scheduledStart } from './access.ts';
+import { bookingCreatedAt } from './history.ts';
 
 type CustomerRow = {
   id: string;
@@ -24,9 +25,9 @@ function directorySource(actor: Actor) {
     return {
       customers: `SELECT id||'-customer' AS id,customer_name AS name,phone,NULL AS joined_at,0 AS without_booking
         FROM staff_fixture_board`,
-      shoots: `SELECT id,id||'-customer' AS customer_id,customer_name,phone,created_at,
+      shoots: `SELECT id,id||'-customer' AS customer_id,customer_name,phone,status,created_at,created_at AS booked_at,
         package_id,json_extract(package_snapshot,'$.name') AS package_name,starts_at
-        FROM staff_fixture_board WHERE status!='cancelled'`,
+        FROM staff_fixture_board`,
     };
   }
   return {
@@ -39,12 +40,11 @@ function directorySource(actor: Actor) {
         FROM customer_social_accounts GROUP BY customer_id
       ) a ON a.customer_id=c.id`,
     shoots: `SELECT s.id,COALESCE(o.customer_id,s.customer_id) AS customer_id,
-        ${bookingCustomerName} AS customer_name,c.phone,s.created_at,s.package_id,
-        COALESCE(CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS package_name,
+        ${bookingCustomerName} AS customer_name,c.phone,s.status,s.created_at,${bookingCreatedAt} AS booked_at,s.package_id,
+        COALESCE(o.package_name,CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS package_name,
         ${scheduledStart} AS starts_at
       FROM shoots s JOIN customers c ON c.id=s.customer_id
-      LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id
-      WHERE s.status!='cancelled'`,
+      LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id`,
   };
 }
 
@@ -81,18 +81,32 @@ export async function listCustomers(
     terms.push("(COALESCE(c.joined_at,''),c.id)<(?,?)");
     values.push(cursor[0], cursor[1]);
   }
+  const matchingCustomers = `FROM contacts c
+    LEFT JOIN reservations s ON s.customer_id=c.id AND s.status!='cancelled'
+    WHERE ${terms.join(' AND ')}`;
+  const customerOrder = "ORDER BY COALESCE(joined_at,'') DESC,id DESC";
+  const bookingFilter = Boolean(packageId || shootDate);
+  // 고객 검색은 기존 목록 포함 기준으로 한 페이지를 고른 뒤, 각 고객의 취소 건을 포함한 최신 예약을 붙입니다.
+  const pageContacts = bookingFilter
+    ? ''
+    : `page AS (
+    SELECT DISTINCT c.id,c.name,c.phone,c.joined_at ${matchingCustomers}
+    ORDER BY COALESCE(c.joined_at,'') DESC,c.id DESC LIMIT ?
+  ),`;
+  const bookingRows = bookingFilter
+    ? matchingCustomers
+    : 'FROM page c LEFT JOIN reservations s ON s.customer_id=c.id';
   const [result, packages] = await Promise.all([
     rows<CustomerRow>(
       env,
       `WITH contacts AS (${source.customers}), reservations AS (${source.shoots}),
-       ranked AS (
+       ${pageContacts} ranked AS (
          SELECT c.id,c.name,c.phone,c.joined_at,s.id AS shoot_id,s.package_name,s.starts_at,
-           ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY s.created_at DESC,s.id DESC) AS position
-         FROM contacts c LEFT JOIN reservations s ON s.customer_id=c.id
-         WHERE ${terms.join(' AND ')}
+           ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY ${bookingFilter ? 's.created_at' : 's.booked_at'} DESC,s.id DESC) AS position
+         ${bookingRows}
        )
        SELECT id,name,phone,joined_at,shoot_id,package_name,starts_at FROM ranked WHERE position=1
-       ORDER BY COALESCE(joined_at,'') DESC,id DESC LIMIT ?`,
+       ${customerOrder} ${bookingFilter ? 'LIMIT ?' : ''}`,
       ...values,
       limit + 1,
     ),
@@ -100,7 +114,7 @@ export async function listCustomers(
       ? rows<{ id: string; name: string }>(
           env,
           `SELECT package_id AS id,MAX(package_name) AS name FROM (${source.shoots}) s
-           GROUP BY package_id ORDER BY name,id`,
+           WHERE s.status!='cancelled' GROUP BY package_id ORDER BY name,id`,
         )
       : undefined,
   ]);

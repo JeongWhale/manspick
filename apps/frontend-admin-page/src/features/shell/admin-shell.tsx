@@ -50,7 +50,6 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
       : menuParent(view);
   const showDevelopmentNotice =
     view === 'metrics' ||
-    view === 'shoot-detail' ||
     view === 'profile' ||
     items.some((item) => item.id === activeMenu && item.inDevelopment);
   return (

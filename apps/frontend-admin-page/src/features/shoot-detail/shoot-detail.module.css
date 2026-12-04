@@ -16,17 +16,6 @@
   flex-wrap: wrap;
   gap: var(--mp-space-8);
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-caption-size);
-  justify-self: start;
-}
-.back:hover {
-  color: var(--mp-color-text-primary);
-}
 .detailHeading {
   display: flex;
   align-items: center;
@@ -40,18 +29,6 @@
   border-radius: var(--mp-radius-8);
   color: var(--mp-color-text-secondary);
   font-size: var(--mp-type-overline-size);
-}
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
-  align-items: start;
-  gap: var(--mp-space-24);
-}
-.lowerColumns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: var(--mp-space-16);
 }
 .sectionHeading {
   display: flex;
@@ -204,22 +181,11 @@
   flex-shrink: 0;
 }
 @media (max-width: 1200px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lowerColumns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .photoGrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (max-width: 600px) {
-  .columns,
-  .lowerColumns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--mp-space-16);
-  }
   .stack {
     gap: var(--mp-space-16);
   }
@@ -298,41 +264,6 @@
   min-width: 150px;
   font-size: var(--mp-type-body-m-size);
 }
-.statusDialog {
-  display: grid;
-  gap: 20px;
-}
-.statusGroups {
-  display: grid;
-  gap: 20px;
-}
-.statusGroup {
-  display: grid;
-  gap: 8px;
-}
-.statusGroup > h3 {
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-tertiary);
-  font-weight: var(--mp-type-body-m-weight);
-}
-.statusGroup > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.statusGroup button {
-  padding: 8px 12px;
-  background: var(--mp-color-bg-elevated);
-  border: 1px solid var(--mp-color-border-subtle);
-  border-radius: 999px;
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-caption-size);
-}
-.statusGroup button[aria-pressed='true'] {
-  background: var(--mp-color-bg-accent-tint);
-  border-color: var(--mp-color-border-accent);
-  color: var(--mp-color-text-accent);
-}
 .fileDrawer {
   display: grid;
   gap: 20px;
@@ -348,15 +279,6 @@
   height: auto;
   border-radius: 8px;
 }
-@media (min-width: 1201px) {
-  .columns {
-    grid-template-columns: 380px minmax(0, 1fr);
-    gap: 20px;
-  }
-  .columns > .stack {
-    gap: 16px;
-  }
-}
 @media (max-width: 600px) {
   .headerActions {
     width: 100%;
@@ -367,5 +289,96 @@
   }
   .summaryPanel {
     padding: 16px;
+  }
+}
+
+.overviewGrid,
+.orderGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mp-space-20);
+  align-items: start;
+}
+.orderGrid,
+.scheduleSection {
+  min-width: 0;
+}
+.scheduleSection {
+  display: grid;
+  align-content: start;
+  gap: var(--mp-space-12);
+  border-top: 1px solid var(--mp-color-border-subtle);
+  padding-top: var(--mp-space-16);
+}
+.scheduleSection ul {
+  padding-inline-start: var(--mp-space-20);
+}
+.orderHeading,
+.operationRow,
+.historyList a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mp-space-8) var(--mp-space-16);
+}
+.orderHeading h3 {
+  font-size: var(--mp-type-body-m-size);
+}
+.summaryPanel .noteInput {
+  min-height: calc(var(--mp-space-24) * 3);
+}
+.orderHeading span,
+.historyList span,
+.operationRow small {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+}
+.historyList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.historyList a,
+.operationRow {
+  border-top: 1px solid var(--mp-color-border-subtle);
+  padding-block: var(--mp-space-12);
+  overflow-wrap: anywhere;
+}
+.historyList a:hover strong,
+.previewLink:hover {
+  text-decoration: underline;
+}
+.historyList strong {
+  color: var(--mp-color-text-accent);
+}
+.taskForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--mp-space-8);
+}
+.operationRow > div {
+  display: grid;
+  gap: var(--mp-space-4);
+  min-width: 0;
+}
+.previewLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: var(--mp-space-8);
+  padding-inline: var(--mp-space-16);
+  color: var(--mp-color-text-accent);
+  background: var(--mp-color-bg-accent-tint);
+  border-radius: var(--mp-radius-8);
+  font-size: var(--mp-type-label-s-size);
+}
+@media (max-width: 850px) {
+  .overviewGrid,
+  .orderGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mp-space-16);
   }
 }

@@ -82,32 +82,74 @@ test(
           },
         });
       });
-      await page.route(/\/api\/shoots\/booking-\d+(?:\?.*)?$/, (route) => {
+      const timelineEntry = (n) => ({
+        id: String(n),
+        reason: '촬영 변경 ' + n,
+        actorName: '운영자',
+        createdAt: '2026-12-01T03:00:00Z',
+      });
+      await page.route(/\/api\/shoots\/(?:booking-\d+|past-shoot)(?:\?.*)?$/, (route) => {
         detailRequests++;
-        assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.shoot.id}`);
+        const past = new URL(route.request().url()).pathname === '/api/shoots/past-shoot';
+        if (!past)
+          assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.shoot.id}`);
         return route.fulfill({
           json: {
             data: {
               ...selected.shoot,
+              ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
               customerName: selected.name,
               phoneMasked: selected.phoneMasked,
               package: { outfits: 1 },
               addons: [],
               payments: [],
-              timeline: [],
+              timeline: past ? [] : [6, 5, 4, 3, 2].map(timelineEntry),
+              timelineNextCursor: past ? undefined : 'previous-event',
               notes: [],
               capabilities: [],
               stage: 1,
-              statusLabel: '예약 접수',
+              boardStage: 2,
+              statusLabel: '설문 제출 완료',
+              createdAt: '2026-11-30T02:00:00.000Z',
               totalAmount: 100000,
               pendingRequests: 0,
             },
           },
         });
       });
+      await page.route('**/api/shoots/*/timeline?*', (route) =>
+        route.fulfill({ json: { data: { items: [timelineEntry(1)] } } }),
+      );
       await page.route('**/api/shoots/*/messages', (route) =>
         route.fulfill({ json: { data: { items: [], templates: [] } } }),
       );
+      await page.route('**/api/shoots/*/customer-bookings?*', (route) => {
+        const past = new URL(route.request().url()).searchParams.has('cursor');
+        return route.fulfill({
+          json: {
+            data: {
+              bookings: past
+                ? [
+                    {
+                      id: 'past-shoot',
+                      packageName: '이전 프로필',
+                      startsAt: null,
+                      createdAt: '2025-11-01T01:00:00Z',
+                      status: 'delivered',
+                    },
+                  ]
+                : [
+                    {
+                      ...selected.shoot,
+                      createdAt: '2026-11-30T02:00:00Z',
+                      status: 'survey_submitted',
+                    },
+                  ],
+              nextCursor: past ? undefined : 'older',
+            },
+          },
+        });
+      });
       await page.goto(new URL('/?view=profile', appUrl).href, {
         waitUntil: 'domcontentloaded',
         timeout: 120000,
@@ -245,17 +287,35 @@ test(
         .getByText('개발도중 임시 화면입니다.', { exact: true });
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        const noticeBounds = await detailNotice.boundingBox();
-        const titleBounds = await page
-          .getByRole('heading', { name: selected.name, exact: true })
-          .boundingBox();
-        assert.ok(
-          noticeBounds && titleBounds && noticeBounds.y + noticeBounds.height <= titleBounds.y,
+        assert.equal(await detailNotice.count(), 0);
+        assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
+        assert.ok(await page.getByText('설문 제출 완료', { exact: true }).isVisible());
+        assert.equal(
+          await page
+            .getByRole('button', { name: /상태 변경|카카오채널 열기|고객 접속 링크/ })
+            .count(),
+          0,
         );
       }
+      assert.equal(await page.getByText('이전 프로필', { exact: true }).count(), 0);
+      assert.equal(await page.getByText('촬영 변경 1', { exact: true }).count(), 0);
+      await page.getByRole('button', { name: '변경 기록 더보기' }).click();
+      await page.getByText('촬영 변경 1', { exact: true }).waitFor();
+      assert.equal(await page.getByRole('button', { name: '변경 기록 더보기' }).count(), 0);
+      await page.getByRole('button', { name: '과거 촬영 더보기' }).click();
+      const pastBooking = page.getByRole('link', { name: /이전 프로필/ });
+      await pastBooking.waitFor();
+      assert.equal(await pastBooking.getAttribute('href'), '/shoots/past-shoot');
       assert.equal(new URL(page.url()).pathname, `/shoots/${selected.shoot.id}`);
       assert.ok(detailRequests > 0);
       assert.equal(await page.getByRole('searchbox').count(), 0);
+      await pastBooking.click();
+      await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
+      assert.equal(
+        await page.getByRole('link', { name: /고객 화면 미리보기/ }).getAttribute('href'),
+        '/shoots/past-shoot/preview',
+      );
+      assert.equal(await page.getByText('촬영 변경 1', { exact: true }).count(), 0);
 
       await page.route('**/api/customers?*', (route) =>
         route.fulfill({ json: { data: { customers: [], packages: [] } } }),

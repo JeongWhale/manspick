@@ -43,6 +43,7 @@ export function HoldCountdown({
 export function PaymentView({
   shoot,
   busy,
+  readOnly,
   onAction,
   onHelp,
   onNavigate,
@@ -51,6 +52,7 @@ export function PaymentView({
 }: {
   shoot: ShootDetail;
   busy: boolean;
+  readOnly?: boolean;
   onAction: (body: unknown, message?: string) => Promise<boolean>;
   onHelp: () => void;
   onNavigate: (scene: CustomerScene) => void;
@@ -247,6 +249,7 @@ export function PaymentView({
         <div className={styles.depositor}>
           <TextField
             label="입금자명"
+            readOnly={readOnly}
             className={styles.depositorField}
             data-filled={Boolean(depositor.trim()) || undefined}
             value={depositor}
@@ -266,7 +269,9 @@ export function PaymentView({
           <Button
             fullWidth
             loading={busy}
-            disabled={busy || !depositor.trim() || requested || shoot.paymentState !== 'pending'}
+            disabled={
+              readOnly || busy || !depositor.trim() || requested || shoot.paymentState !== 'pending'
+            }
             onClick={() => onAction({ type: 'request_deposit', depositor: depositor.trim() })}
           >
             {requested ? '입금 확인 요청 완료' : '입금했어요'}

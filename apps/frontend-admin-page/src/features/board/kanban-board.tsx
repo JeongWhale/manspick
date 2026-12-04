@@ -1,21 +1,14 @@
 // 촬영을 여섯 단계로 나누고 고객별 설문 입력 여부를 표시합니다.
 import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
-import { KanbanCard, StageBadge } from '@manspick/design-system/components';
+import { KanbanCard } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
 import { FixtureAssignment } from '../workspace/fixture-assignment';
 import { BoardCustomerCard } from './board-customer-card';
+import { BoardStageBadge } from './board-stage-badge';
 import styles from './customer-board.module.css';
 
-const boardStages = [
-  { stage: null, tone: 'neutral' },
-  { stage: 1, tone: 'neutral' },
-  { stage: 2, tone: 'blue' },
-  { stage: 3, tone: 'amber' },
-  { stage: 4, tone: 'purple' },
-  { stage: 5, tone: 'pink' },
-  { stage: 6, tone: 'green' },
-] as const;
+const boardStages = [null, 1, 2, 3, 4, 5, 6] as const;
 
 function scheduleClass({ boardStage, startsAt }: ShootBoardRowDTO, today: string) {
   if (boardStage !== null && boardStage >= 4) return undefined;
@@ -40,7 +33,7 @@ export function KanbanBoard({
   const [, month, day] = today.split('-');
   return (
     <div className={styles.kanban} role="region" aria-label="6단계 촬영 보드" tabIndex={0}>
-      {boardStages.map(({ stage, tone }) => {
+      {boardStages.map((stage) => {
         const items = shoots.filter((shoot) => shoot.boardStage === stage);
         if (stage === null && !items.length) return null;
         const label = stage === null ? '단계 외 촬영' : BOARD_STAGE_LABELS[stage - 1];
@@ -59,7 +52,7 @@ export function KanbanBoard({
                   {stage === null ? (
                     title
                   ) : (
-                    <StageBadge stage={stage} tone={tone} label={title} className={styles.stage} />
+                    <BoardStageBadge stage={stage} className={styles.stage} />
                   )}
                 </h3>
                 {stage === 3 ? (

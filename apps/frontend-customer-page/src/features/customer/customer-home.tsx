@@ -17,7 +17,7 @@ export function CustomerHome({
   shoot: BookingOverviewDTO;
   onNavigate: (scene: CustomerScene) => void;
   onHelp: () => void;
-  onScheduleSaved: () => Promise<void>;
+  onScheduleSaved?: () => Promise<void>;
 }) {
   const { state, scene, stage } = resolveJourney(shoot);
   const labels = {
@@ -157,7 +157,7 @@ export function CustomerHome({
                 </li>
               ))}
             </ul>
-            {options.every((option) => option.available === false) && (
+            {onScheduleSaved && options.every((option) => option.available === false) && (
               <ReplaceTimeOptions
                 key={options.map((option) => option.id).join(',')}
                 shootId={shoot.id}

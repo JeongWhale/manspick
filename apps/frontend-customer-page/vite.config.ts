@@ -9,6 +9,9 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     define: {
+      'process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN': JSON.stringify(
+        process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN || 'https://manspick-admin.manspick.workers.dev',
+      ),
       'process.env.MANSPICK_PRODUCTION_DEMO_LOGIN': JSON.stringify(
         mode === 'production' && process.env.MANSPICK_PRODUCTION_DEMO_LOGIN !== 'false'
           ? 'true'

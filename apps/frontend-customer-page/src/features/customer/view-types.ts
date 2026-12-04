@@ -5,6 +5,7 @@ import type { CustomerScene } from './journey';
 export type CustomerViewProps = {
   shoot: ShootDetail;
   busy: boolean;
+  readOnly?: boolean;
   onAction: (body: unknown, message?: string) => Promise<boolean>;
   onUpload: (file: File, kind: string) => Promise<{ id: string } | null>;
   onNavigate: (scene: CustomerScene) => void;

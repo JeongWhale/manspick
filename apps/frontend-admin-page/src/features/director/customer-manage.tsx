@@ -1,12 +1,12 @@
 // 디렉터가 고객 설계와 장소를 편집하고 당일 체크리스트로 이동하게 합니다.
 import Link from 'next/link';
 import { useState } from 'react';
-import { STAGE_LABELS } from '@manspick/domain';
-import { Button, Panel, StageBadge } from '@manspick/design-system/components';
+import { Button, Panel } from '@manspick/design-system/components';
 import { Dialog, TextArea } from '@manspick/design-system/patterns';
 import type { ShootDetail } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
 import { PlanEditor } from '../shoot-detail/overview';
+import { BoardStageBadge } from '../board/board-stage-badge';
 import { PreparationEditor } from '../shoot-detail/preparation-editor';
 import { ShootMessages } from '../shoot-detail/messages';
 import type { PerformAction } from '../shoot-detail/use-shoot-detail';
@@ -42,10 +42,7 @@ export function CustomerManage({
       <Panel className={styles.summary}>
         <div className={styles.cardTop}>
           <h2>{shoot.startsAt ? dateTime(shoot.startsAt) : '촬영 일정 확정 전'}</h2>
-          <StageBadge
-            stage={Math.max(1, shoot.stage) as 1 | 2 | 3 | 4 | 5 | 6 | 7}
-            label={STAGE_LABELS[Math.max(0, shoot.stage - 1)]!}
-          />
+          <BoardStageBadge stage={shoot.boardStage ?? null} />
         </div>
         <p>
           {shoot.packageName}

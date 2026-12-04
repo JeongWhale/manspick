@@ -1,14 +1,12 @@
 // 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { type StaffRole, STAGE_LABELS } from '@manspick/domain';
-import { Badge, Button, Loading, Notice, StageBadge } from '@manspick/design-system/components';
-import { Icon } from '@manspick/design-system/icons';
-import { dateTime } from '@manspick/web/format';
+import { koreaDate, type StaffRole } from '@manspick/domain';
+import { Badge, Button, Loading, Notice } from '@manspick/design-system/components';
+import { BoardStageBadge } from '../board/board-stage-badge';
+import { BookingHistory } from './booking-history';
 import { CustomerManage, FieldChecklist } from '../director';
 import { detailScreen } from '../workspace/model';
-import { StatusDialog } from './status-dialog';
 import { AssignmentDialog } from './assignment-dialog';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
@@ -57,38 +55,29 @@ export function ShootDetailScreen({
             <div className={styles.stackSmall}>
               <div className={styles.row}>
                 <Heading>{shoot.customerName}</Heading>
-                {shoot.stage > 0 ? (
-                  <StageBadge
-                    stage={shoot.stage as 1 | 2 | 3 | 4 | 5 | 6 | 7}
-                    label={STAGE_LABELS[shoot.stage - 1]!}
-                  />
-                ) : (
-                  <Badge>취소</Badge>
-                )}
+                <BoardStageBadge stage={shoot.boardStage ?? null} />
                 <Badge tone="blue">{shoot.statusLabel}</Badge>
               </div>
               <p className={styles.detailSubtitle}>
-                {shoot.packageName}
-                {shoot.addons.map((addon) => ` + ${addon.name}`).join('')} ·{' '}
-                {dateTime(shoot.startsAt)} · 디렉터 {shoot.directorName ?? '미배정'}
+                {shoot.packageName} ·{' '}
+                {shoot.startsAt
+                  ? '촬영일 ' + koreaDate(new Date(shoot.startsAt))
+                  : '촬영 일정 미정'}
               </p>
             </div>
             <div className={styles.headerActions}>
-              <StatusDialog shoot={shoot} busy={locked} perform={perform} />
               <AssignmentDialog shoot={shoot} busy={locked} perform={perform} />
-              <Button
-                variant="kakao"
-                disabled
-                title="정식 카카오 채널 주소가 등록되지 않았습니다"
-                leadingIcon={<Icon name="ri/kakao-talk-fill" size={18} />}
+              <a
+                className={styles.previewLink}
+                href={`/shoots/${encodeURIComponent(shoot.id)}/preview`}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                카카오채널 열기
-              </Button>
+                고객 화면 미리보기 <span aria-hidden="true">↗</span>
+              </a>
             </div>
           </header>
-          <Link href="/?view=board" className={styles.back}>
-            진행 보드로 돌아가기
-          </Link>
+          <BookingHistory key={shoot.id} shootId={shoot.id} />
           {tab === 'overview' ? (
             <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />
           ) : (

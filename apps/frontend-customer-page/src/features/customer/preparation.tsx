@@ -21,7 +21,13 @@ function directorLabel(name: string | null) {
   return name.trim().endsWith('디렉터') ? name.trim() : `${name.trim()} 디렉터`;
 }
 
-export function PreparationView({ shoot, busy, onAction, onNavigate }: CustomerViewProps) {
+export function PreparationView({
+  shoot,
+  busy,
+  readOnly,
+  onAction,
+  onNavigate,
+}: CustomerViewProps) {
   const [selected, setSelected] = useState<Guide>();
   const preparation = shoot.preparation;
   const guides = preparation?.guides ?? [];
@@ -56,7 +62,10 @@ export function PreparationView({ shoot, busy, onAction, onNavigate }: CustomerV
       {guides.length > 0 && (
         <Button
           disabled={
-            busy || Boolean(preparation?.confirmedAt) || guides.some((guide) => !guide.readAt)
+            readOnly ||
+            busy ||
+            Boolean(preparation?.confirmedAt) ||
+            guides.some((guide) => !guide.readAt)
           }
           onClick={() => void onAction({ type: 'confirm_preparation' })}
         >
@@ -81,7 +90,8 @@ export function PreparationView({ shoot, busy, onAction, onNavigate }: CustomerV
           onClick={async () => {
             if (
               selected &&
-              (selected.readAt ||
+              (readOnly ||
+                selected.readAt ||
                 (await onAction({ type: 'mark_preparation_read', guideId: selected.id })))
             )
               setSelected(undefined);

@@ -11,10 +11,12 @@ export function BookingSchedule({
   shoot,
   busy,
   perform,
+  embedded = false,
 }: {
   shoot: ShootDetail;
   busy?: boolean;
   perform?: PerformAction;
+  embedded?: boolean;
 }) {
   const options = shoot.timeOptions ?? [];
   const confirmed = shoot.confirmedSchedule;
@@ -24,9 +26,11 @@ export function BookingSchedule({
   const [editingOptionId, setEditingOptionId] = useState<string>();
   const editable = perform && shoot.capabilities.includes('confirm_schedule') && options.length > 0;
   const selected = options.find((option) => option.id === confirmed?.optionId);
+  const Container = embedded ? 'div' : Panel;
+  const Heading = embedded ? 'h3' : 'h2';
   return (
-    <Panel className={styles.stackSmall}>
-      <h2>예약 일정</h2>
+    <Container className={embedded ? styles.scheduleSection : styles.stackSmall}>
+      <Heading className={styles.panelTitle}>예약 일정</Heading>
       <InfoRow
         label="확정 일정"
         value={
@@ -137,6 +141,6 @@ export function BookingSchedule({
           )}
         </form>
       )}
-    </Panel>
+    </Container>
   );
 }

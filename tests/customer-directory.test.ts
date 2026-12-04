@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listCustomers } from '../apps/server/src/shoots/customers.ts';
+import { customerBookingHistory } from '../apps/server/src/shoots/history.ts';
 import { setup } from './helpers/booking-db.ts';
 
 const staff = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
@@ -72,6 +73,7 @@ test('search keeps the latest matching booking, including orders authenticated u
     UPDATE shoots SET starts_at='2026-12-01T15:00:00Z',created_at='2000-01-01' WHERE id='demo-preparation';
     UPDATE shoots SET created_at='2099-01-01' WHERE id='demo-payment';
     UPDATE shoots SET status='cancelled' WHERE id='demo-result';
+    UPDATE bookings SET created_at='2099-01-01' WHERE id='demo-payment';
     INSERT INTO shoot_workspace(shoot_id,profile_json) VALUES('demo-preparation','{"bookingName":"예약 별칭"}')
     ON CONFLICT(shoot_id) DO UPDATE SET profile_json=excluded.profile_json;
   `);
@@ -96,4 +98,36 @@ test('search keeps the latest matching booking, including orders authenticated u
   assert.deepEqual((await list('q=1004')).customers, []);
   assert.equal((await list('q=01000001002')).customers.length, 0);
   assert.equal((await list('q=예약 별칭&shootDate=2026-12-01')).customers.length, 0);
+});
+
+test('customer search opens the newest reservation including cancellations while booking filters keep their match', async (t) => {
+  const { db, env } = setup();
+  t.after(() => db.close());
+  db.exec(`
+    UPDATE orders SET customer_id='demo-customer-2',package_name='마지막 주문' WHERE id='demo-payment';
+    UPDATE shoots SET starts_at='2029-03-03T05:00:00Z',status='cancelled',created_at='2020-01-01' WHERE id='demo-payment';
+    UPDATE bookings SET created_at='2030-01-01' WHERE id='demo-payment';
+    UPDATE shoots SET starts_at='2029-02-01T05:00:00Z',created_at='2031-01-01' WHERE id='demo-preparation';
+    UPDATE bookings SET created_at='2029-01-01' WHERE id='demo-preparation';
+    INSERT INTO shoot_workspace(shoot_id,profile_json) VALUES('demo-preparation','{"bookingName":"이전 예약자"}')
+      ON CONFLICT(shoot_id) DO UPDATE SET profile_json=excluded.profile_json;
+  `);
+  const list = async (query: string) =>
+    (await listCustomers(env, staff, new URLSearchParams(query))).customers.find(
+      (c) => c.id === 'demo-customer-2',
+    )?.shoot;
+  const [latest] = (
+    await customerBookingHistory(env, staff, 'demo-preparation', new URLSearchParams())
+  ).bookings;
+  assert.equal(latest?.id, 'demo-payment');
+  for (const query of ['', 'q=1002', 'q=이전 예약자']) {
+    assert.deepEqual(await list(query), {
+      id: 'demo-payment',
+      packageName: '마지막 주문',
+      startsAt: '2029-03-03T05:00:00Z',
+    });
+  }
+  assert.equal((await list('packageId=hybrid'))?.id, 'demo-preparation');
+  assert.equal((await list('shootDate=2029-02-01'))?.id, 'demo-preparation');
+  assert.equal(await list('shootDate=2029-03-03'), undefined);
 });

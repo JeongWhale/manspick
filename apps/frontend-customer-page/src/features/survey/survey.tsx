@@ -70,6 +70,7 @@ type SurveyViewProps = Omit<CustomerViewProps, 'shoot' | 'onAction'> & {
 export function Survey({
   shoot,
   busy,
+  readOnly,
   onSaveSurvey,
   onUpload,
   onNavigate,
@@ -110,7 +111,7 @@ export function Survey({
   const wardrobe = shoot.addons.some(
     (addon) => ['rental', 'outfit', 'shopping'].includes(addon.id) && addon.quantity > 0,
   );
-  const closed = !canEditSurvey(shoot, now);
+  const closed = Boolean(readOnly) || !canEditSurvey(shoot, now);
   const feedback = saveFeedback[closed ? 'closed' : saveState];
   const surveyPhotos = shoot.uploads.filter((asset) => asset.kind === 'survey');
 
@@ -278,7 +279,9 @@ export function Survey({
         ))}
       </ol>
       {validation && <Notice tone="error">{validation}</Notice>}
-      {closed && <Notice>설문 편집이 종료됐어요. 변경이 필요하면 담당자에게 알려주세요.</Notice>}
+      {closed && !readOnly && (
+        <Notice>설문 편집이 종료됐어요. 변경이 필요하면 담당자에게 알려주세요.</Notice>
+      )}
       <fieldset
         className={`${layout.fieldSet} ${styles.fields}`}
         disabled={busy || closed || savingPage}
@@ -327,7 +330,7 @@ export function Survey({
                 data-empty={surveyPhotos.length === 0 || undefined}
               >
                 {surveyPhotos.map((asset) => (
-                  <a key={asset.id} href={asset.url} target="_blank" rel="noreferrer">
+                  <a key={asset.id} href={asset.url || undefined} target="_blank" rel="noreferrer">
                     <span className={styles.photoPreview}>
                       <Icon name="image" size={20} />
                       {asset.url && (
@@ -606,7 +609,18 @@ export function Survey({
         )}
       </fieldset>
       <SceneFooter sticky>
-        {closed ? (
+        {readOnly ? (
+          <div className={layout.footerActions}>
+            {page > 1 && (
+              <Button variant="secondary" onClick={() => onPageChange(page - 1)}>
+                이전
+              </Button>
+            )}
+            <Button onClick={() => (page < 4 ? onPageChange(page + 1) : onNavigate('home'))}>
+              {page < 4 ? '다음' : '나의 촬영 홈으로'}
+            </Button>
+          </div>
+        ) : closed ? (
           <Button fullWidth onClick={() => onNavigate('home')}>
             나의 촬영 홈으로
           </Button>
@@ -646,7 +660,7 @@ export function Survey({
   );
 }
 
-export function SurveyComplete({ shoot, onNavigate, onHelp }: SurveyViewProps) {
+export function SurveyComplete({ shoot, readOnly, onNavigate, onHelp }: SurveyViewProps) {
   const now = useClock();
   const answer = shoot.survey?.answers ?? {};
   const editable = canEditSurvey(shoot, now);
@@ -706,9 +720,9 @@ export function SurveyComplete({ shoot, onNavigate, onHelp }: SurveyViewProps) {
                 ? `${shootDate(shoot.survey.dueAt)}까지 다시 열어 고칠 수 있어요`
                 : '편집 기한은 담당자에게 확인해주세요'}
           </p>
-          {editable && (
+          {(editable || readOnly) && (
             <Button variant="ghost" size="sm" onClick={() => onNavigate('survey')}>
-              제출한 내용 수정하기
+              {readOnly ? '제출한 내용 보기' : '제출한 내용 수정하기'}
             </Button>
           )}
         </div>

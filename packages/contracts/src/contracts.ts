@@ -103,6 +103,12 @@ export interface CustomerListPageDTO {
   nextCursor?: string;
   packages?: Pick<PackageDTO, 'id' | 'name'>[];
 }
+export interface CustomerBookingHistoryPageDTO {
+  bookings: (Pick<ShootSummary, 'id' | 'packageName' | 'startsAt' | 'status'> & {
+    createdAt: string;
+  })[];
+  nextCursor?: string;
+}
 export interface ShootBoardRowDTO extends ShootSummary {
   boardStage: 1 | 2 | 3 | 4 | 5 | 6 | null;
   profileSubmitted: boolean;
@@ -163,6 +169,11 @@ export interface TimelineDTO {
   actorName: string;
   reason: string;
   createdAt: string;
+}
+
+export interface ShootTimelinePageDTO {
+  items: TimelineDTO[];
+  nextCursor?: string;
 }
 
 export interface PreparationDTO {
@@ -330,6 +341,8 @@ export type SettingsAction =
   | { type: 'preparation_guides'; guides: PreparationDTO['guides'] };
 
 export interface ShootDetail extends ShootSummary {
+  createdAt: string;
+  boardStage?: ShootBoardRowDTO['boardStage'];
   revision?: number;
   tasks?: { id: string; title: string; assignee: string | null; completedAt: string | null }[];
   notices?: { id: string; body: string; createdAt: string }[];
@@ -363,6 +376,7 @@ export interface ShootDetail extends ShootSummary {
   requests: RequestDTO[];
   payments: PaymentDTO[];
   timeline: TimelineDTO[];
+  timelineNextCursor?: string;
   notes: { id: string; text: string; createdAt: string; authorName: string }[];
   capabilities: string[];
   outfitPhotosRequired: number;

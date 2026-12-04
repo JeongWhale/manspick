@@ -65,10 +65,7 @@ export function useShootDetail(shootId: string, includeAssignment = false) {
             ? {
                 ...current,
                 notes: [note, ...current.notes.filter((item) => item.id !== note.id)],
-                timeline: [event, ...current.timeline.filter((item) => item.id !== event.id)].slice(
-                  0,
-                  100,
-                ),
+                timeline: [event, ...current.timeline.filter((item) => item.id !== event.id)],
               }
             : current,
         );
@@ -84,10 +81,7 @@ export function useShootDetail(shootId: string, includeAssignment = false) {
             ? {
                 ...current,
                 ...updated,
-                timeline: [event, ...current.timeline.filter((item) => item.id !== event.id)].slice(
-                  0,
-                  100,
-                ),
+                timeline: [event, ...current.timeline.filter((item) => item.id !== event.id)],
               }
             : current,
         );

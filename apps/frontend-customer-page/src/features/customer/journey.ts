@@ -14,6 +14,15 @@ export const customerStages = [
 ] as const;
 export type CustomerStage = 1 | 2 | 3 | 4 | 5;
 
+export const sceneSteps: Partial<Record<CustomerScene, CustomerStage>> = {
+  payment: 1,
+  survey: 2,
+  'survey-complete': 2,
+  preparation: 3,
+  plan: 3,
+  'shoot-day': 4,
+};
+
 export type JourneyState =
   | 'options'
   | 'payment'
