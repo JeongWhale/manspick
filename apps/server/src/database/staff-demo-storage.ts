@@ -93,7 +93,10 @@ export function staffDemoSql(sql: string): string {
         while (identifier.test(words[j] ?? '') || words[j] === ',') j++;
         if (words[j++] !== ')') continue;
       }
-      if (words[j] === 'as' && words[j + 1] === '(') edits.set(name, prefix + tokens[name]![0]);
+      if (words[j] !== 'as') continue;
+      j++;
+      if (words[j] === 'materialized') j++;
+      if (words[j] === '(') edits.set(name, prefix + tokens[name]![0]);
     }
   }
   let result = '';

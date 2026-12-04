@@ -7,6 +7,7 @@ import type {
   CustomerListPageDTO,
   SessionDTO,
   ShootDetail,
+  ShootListPageDTO,
   StaffAccountDTO,
   StaffDaysOffDTO,
 } from '@manspick/contracts';
@@ -90,6 +91,26 @@ test('public staff use the role workflows and share only synthetic data in the p
   const ceo = await login('ceo', 'ceo');
   const staff = await login('staff', 'staff');
   const director = await login('director', 'director');
+  const schedulePath = 'shoots?mine=true&group=all';
+  const schedule = await data<ShootListPageDTO>(
+    await request(schedulePath + '&limit=25', director),
+  );
+  assert.ok(schedule.shoots.length >= 2);
+  assert.ok(schedule.shoots.every((shoot) => shoot.schedulePriority));
+  const firstPage = await data<ShootListPageDTO>(
+    await request(schedulePath + '&limit=1', director),
+  );
+  assert.ok(firstPage.nextCursor);
+  const secondPage = await data<ShootListPageDTO>(
+    await request(
+      schedulePath + '&limit=1&cursor=' + encodeURIComponent(firstPage.nextCursor),
+      director,
+    ),
+  );
+  assert.deepEqual(
+    [...firstPage.shoots, ...secondPage.shoots].map(({ id }) => id),
+    schedule.shoots.slice(0, 2).map(({ id }) => id),
+  );
   db.prepare("UPDATE customers SET name='실제 영역 테스트' WHERE id='demo-customer-2'").run();
   db.exec(`INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject)
     VALUES('production-member','demo-customer-2','google','production-member')`);
