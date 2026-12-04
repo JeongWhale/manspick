@@ -13,3 +13,7 @@ export interface ReplacementCalendarDTO {
   horizonWeeks: number;
   days: { date: string; slots: { time: string; available: boolean }[] }[];
 }
+
+export interface StaffScheduleCalendarDTO extends ReplacementCalendarDTO {
+  revision: number;
+}

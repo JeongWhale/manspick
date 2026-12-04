@@ -83,47 +83,67 @@ export async function prepareScheduleConfirmation(
     condition,
     to: previous ? shoot.status : 'preparing',
     reason: '담당 디렉터가 촬영 일시와 장소 확정',
-    statements: [
-      ...(previous ? [statement(env, 'DELETE FROM slots WHERE shoot_id=?', shootId)] : []),
-      statement(
-        env,
-        `INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
-       VALUES(?,?,?,?,?,?,?) ON CONFLICT(booking_id) DO UPDATE SET option_id=excluded.option_id,confirmed_by_staff_id=excluded.confirmed_by_staff_id,location=excluded.location,confirmed_at=excluded.confirmed_at,occupancy_starts_at=excluded.occupancy_starts_at,occupancy_ends_at=excluded.occupancy_ends_at`,
-        shootId,
-        optionId,
-        actor.id,
-        location,
-        now,
-        chosen.interval.startsAt,
-        chosen.interval.endsAt,
-      ),
-      statement(
-        env,
-        `UPDATE shoots SET starts_at=?,ends_at=?,survey_due_at=?,outfit_due_at=? WHERE id=?`,
-        chosen.startsAt,
-        chosen.endsAt,
-        deadline(chosen.startsAt, policy.surveyLeadDays, new Date(now)),
-        deadline(chosen.startsAt, policy.outfitLeadDays, new Date(now)),
-        shootId,
-      ),
-      ...chosen.slots.map((time) =>
-        statement(
-          env,
-          'INSERT INTO slots(id,director_id,date,time,shoot_id) VALUES(?,?,?,?,?)',
-          id(),
-          actor.id,
-          option.date,
-          time,
-          shootId,
-        ),
-      ),
-      statement(
-        env,
-        'INSERT INTO shoot_places(id,shoot_id,label,visible) VALUES(?,?,?,1)',
-        id(),
-        shootId,
-        location,
-      ),
-    ],
+    statements: scheduleStatements(
+      context,
+      actor.id,
+      chosen,
+      optionId,
+      location,
+      policy,
+      Boolean(previous),
+    ),
   };
+}
+
+export function scheduleStatements(
+  { env, actor, shootId, now }: CommandContext,
+  directorId: string,
+  chosen: ReturnType<typeof scheduleOption>,
+  optionId: string,
+  location: string,
+  policy: Awaited<ReturnType<typeof operationsPolicy>>,
+  replaceLocks: boolean,
+) {
+  return [
+    ...(replaceLocks ? [statement(env, 'DELETE FROM slots WHERE shoot_id=?', shootId)] : []),
+    statement(
+      env,
+      `INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
+       VALUES(?,?,?,?,?,?,?) ON CONFLICT(booking_id) DO UPDATE SET option_id=excluded.option_id,confirmed_by_staff_id=excluded.confirmed_by_staff_id,location=excluded.location,confirmed_at=excluded.confirmed_at,occupancy_starts_at=excluded.occupancy_starts_at,occupancy_ends_at=excluded.occupancy_ends_at`,
+      shootId,
+      optionId,
+      actor.id,
+      location,
+      now,
+      chosen.interval.startsAt,
+      chosen.interval.endsAt,
+    ),
+    statement(
+      env,
+      `UPDATE shoots SET starts_at=?,ends_at=?,survey_due_at=?,outfit_due_at=? WHERE id=?`,
+      chosen.startsAt,
+      chosen.endsAt,
+      deadline(chosen.startsAt, policy.surveyLeadDays, new Date(now)),
+      deadline(chosen.startsAt, policy.outfitLeadDays, new Date(now)),
+      shootId,
+    ),
+    ...chosen.slots.map((time) =>
+      statement(
+        env,
+        'INSERT INTO slots(id,director_id,date,time,shoot_id) VALUES(?,?,?,?,?)',
+        id(),
+        directorId,
+        chosen.date,
+        time,
+        shootId,
+      ),
+    ),
+    statement(
+      env,
+      'INSERT INTO shoot_places(id,shoot_id,label,visible) VALUES(?,?,?,1)',
+      id(),
+      shootId,
+      location,
+    ),
+  ];
 }

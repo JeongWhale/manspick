@@ -1,5 +1,13 @@
 // 희망 일시별 촬영·점유 구간과 디렉터의 확정 가능 조건을 계산합니다.
-import { DomainError, requiredSlots, statusInRange, validateBookingDate } from '@manspick/domain';
+import {
+  datePlusDays,
+  DomainError,
+  holdExpiry,
+  koreaDate,
+  requiredSlots,
+  statusInRange,
+  validateBookingDate,
+} from '@manspick/domain';
 import type { ShootRow } from '../shoots/access.ts';
 import type { OperationsPolicy } from '@manspick/domain';
 import { first, rows } from '../database/statements.ts';
@@ -146,7 +154,7 @@ export function savedOptions(env: Env, shootId: string) {
     `SELECT t.id,date(t.starts_at,'+09:00') AS date,strftime('%H:%M',t.starts_at,'+09:00') AS time,
             t.starts_at AS startsAt,o.package_id AS packageId,o.shoot_duration_minutes AS duration
      FROM booking_time_options t JOIN bookings b ON b.id=t.booking_id JOIN orders o ON o.id=b.order_id
-     WHERE t.booking_id=? ORDER BY t.starts_at`,
+     WHERE t.booking_id=? AND t.id NOT LIKE 'staff-schedule-%' ORDER BY t.starts_at`,
     shootId,
   );
 }
@@ -187,6 +195,52 @@ export async function availableSlots(
     (await rows<{ position: number }>(env, check.sql, ...check.values)).map((row) => row.position),
   );
   return slots.map((_, index) => open.has(index));
+}
+
+export async function directorCalendar(
+  env: Env,
+  shootId: string,
+  directorId: string,
+  packageId: string,
+  duration: number,
+  items: string[],
+  policy: OperationsPolicy,
+  now: Date,
+  requireHold: boolean,
+) {
+  const today = koreaDate(now);
+  const horizonWeeks = policy.bookingHorizonWeeks;
+  const days = Array.from({ length: horizonWeeks * 7 }, (_, index) => ({
+    date: datePlusDays(today, index + 1),
+    slots: policy.slotTimes.map((time) => ({ time, available: false })),
+  }));
+  const options = [];
+  const cells = [];
+  for (const day of days) {
+    for (const cell of day.slots) {
+      try {
+        const slot = scheduleOption(
+          day.date,
+          cell.time,
+          packageId,
+          duration,
+          items.includes('shopping'),
+          policy,
+        );
+        if (requireHold) holdExpiry(now, new Date(slot.startsAt), policy);
+        options.push(slot);
+        cells.push(cell);
+      } catch (error) {
+        if (!(error instanceof DomainError && ['INVALID_SLOT', 'TOO_LATE'].includes(error.code)))
+          throw error;
+      }
+    }
+  }
+  const open = await availableSlots(env, directorId, options, items, shootId, now.toISOString());
+  cells.forEach((cell, index) => {
+    cell.available = open[index];
+  });
+  return { horizonWeeks, days };
 }
 
 export function customerScheduleDirector(

@@ -1,0 +1,42 @@
+/* 메모 개수는 버튼 모서리에, 작성자와 작성 시간은 메모 아래에 표시합니다. */
+.trigger {
+  display: inline-flex;
+  position: relative;
+  margin-inline-end: var(--mp-space-8);
+}
+.count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  transform: translate(35%, -40%);
+  pointer-events: none;
+  line-height: 1;
+}
+.editor {
+  display: grid;
+  gap: var(--mp-space-8);
+}
+.editor > button {
+  justify-self: end;
+}
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notes li {
+  display: grid;
+  gap: var(--mp-space-4);
+  padding-block: var(--mp-space-12);
+  border-top: 1px solid var(--mp-color-border-subtle);
+}
+.notes p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notes small,
+.empty {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+}

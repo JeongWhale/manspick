@@ -1,5 +1,5 @@
 // 고객이 기존 예약에서 더 이상 확정할 수 없는 희망 일정을 다시 제출합니다.
-import { datePlusDays, DomainError, holdExpiry, koreaDate } from '@manspick/domain';
+import { DomainError, holdExpiry } from '@manspick/domain';
 import type { Actor, ReplacementCalendarDTO } from '@manspick/contracts';
 import { timelineStatement } from '../activity/records.ts';
 import { mutate } from '../database/mutations.ts';
@@ -10,7 +10,7 @@ import { customer } from '../security/permissions.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
 import { accessibleShoot } from '../shoots/access.ts';
 import {
-  availableSlots,
+  directorCalendar,
   bookingItemIds,
   customerScheduleDirector,
   matchingSlots,
@@ -75,39 +75,17 @@ export async function replacementCalendar(
     shootId,
   );
   await requireExhausted(env, original);
-  const today = koreaDate(now);
-  const horizonWeeks = policy.bookingHorizonWeeks;
-  const days = Array.from({ length: horizonWeeks * 7 }, (_, index) => ({
-    date: datePlusDays(today, index + 1),
-    slots: policy.slotTimes.map((time) => ({ time, available: false })),
-  }));
-  const options = [];
-  const cells = [];
-  for (const day of days) {
-    for (const cell of day.slots) {
-      try {
-        const slot = scheduleOption(
-          day.date,
-          cell.time,
-          shoot.package_id,
-          duration,
-          items.includes('shopping'),
-          policy,
-        );
-        holdExpiry(now, new Date(slot.startsAt), policy);
-        options.push(slot);
-        cells.push(cell);
-      } catch (error) {
-        if (!(error instanceof DomainError && ['INVALID_SLOT', 'TOO_LATE'].includes(error.code)))
-          throw error;
-      }
-    }
-  }
-  const open = await availableSlots(env, directorId, options, items, shootId, now.toISOString());
-  cells.forEach((cell, index) => {
-    cell.available = open[index];
-  });
-  return { horizonWeeks, days };
+  return directorCalendar(
+    env,
+    shootId,
+    directorId,
+    shoot.package_id,
+    duration,
+    items,
+    policy,
+    now,
+    true,
+  );
 }
 
 export async function replaceTimeOptions(

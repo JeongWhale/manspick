@@ -11,6 +11,7 @@ export type {
   BookingTimeOption,
   ReplaceTimeOptionsDTO,
   ReplacementCalendarDTO,
+  StaffScheduleCalendarDTO,
 } from './booking-time-options.ts';
 export type {
   MetricsDTO,

@@ -390,6 +390,7 @@ export type ShootAction =
   | { type: 'add_task'; title: string }
   | { type: 'complete_task'; taskId: string }
   | { type: 'enter_campaign'; campaignId: string }
+  | { type: 'set_staff_schedule'; date: string; time: string; location: string; revision: number }
   | { type: 'confirm_schedule'; optionId: string; location: string; previousOptionId?: string }
   | { type: 'change_status'; status: ShootStatus; reason?: string }
   | { type: 'advance_board_stage'; fromStage: 4 | 5 }

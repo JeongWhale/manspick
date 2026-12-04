@@ -9,6 +9,7 @@ import { success } from '../http/responses.ts';
 import { act } from './actions.ts';
 import { customerPreview, previewCustomer } from './customer-preview.ts';
 import { download } from '../files/uploads.ts';
+import { staffScheduleCalendar } from './staff-schedule.ts';
 import { assignmentOptions } from './assignment.ts';
 import { accessibleShoot } from './access.ts';
 import { customerBookingHistory, shootTimelinePage } from './history.ts';
@@ -97,6 +98,12 @@ export class ShootsController {
         new URL(context.request.url).searchParams.get('cursor'),
       ),
     );
+  }
+
+  @RequireRole('operator')
+  @Get(':shootId/schedule-calendar')
+  async scheduleCalendar(@ApiContext() context: RequestContext, @Param('shootId') shootId: string) {
+    return success(await staffScheduleCalendar(context.env, context.actor, shootId));
   }
 
   @RequireRole('operator')

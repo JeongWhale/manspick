@@ -15,6 +15,7 @@ import { prepareFollowUp } from './commands/follow-up.ts';
 import type { PreparedCommand } from './commands/types.ts';
 import { prepareWorkspace } from './commands/workspace.ts';
 import { prepareAssignment } from './assignment.ts';
+import { prepareStaffSchedule } from './staff-schedule.ts';
 import { prepareScheduleConfirmation } from './commands/schedule-confirmation.ts';
 import { prepareOperations } from './commands/operations.ts';
 import { scheduledWork } from './scheduled-work.ts';
@@ -49,6 +50,9 @@ export async function writeShootAction(
     case 'complete_task':
     case 'enter_campaign':
       prepared = await prepareOperations(type, context);
+      break;
+    case 'set_staff_schedule':
+      prepared = await prepareStaffSchedule(context);
       break;
     case 'confirm_schedule':
       prepared = await prepareScheduleConfirmation(context);

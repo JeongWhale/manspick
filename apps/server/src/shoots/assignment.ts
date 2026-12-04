@@ -18,7 +18,8 @@ import { requiredText } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import type { ShootRow } from './access.ts';
-import { accessibleShoot } from './access.ts';
+import { accessibleShoot, scheduledStart } from './access.ts';
+import { isBeforeShoot } from './before-shoot.ts';
 import type { CommandContext, PreparedCommand } from './commands/types.ts';
 
 async function assignmentRequirements(env: Env, shoot: ShootRow, now: string) {
@@ -107,6 +108,20 @@ export function activeOperators(env: Env) {
   );
 }
 
+async function assertAssignmentOpen(env: Env, shoot: ShootRow) {
+  const booking = await first<{ startsAt: string | null }>(
+    env,
+    `SELECT ${scheduledStart} AS startsAt FROM shoots s WHERE s.id=?`,
+    shoot.id,
+  );
+  if (!booking || !isBeforeShoot(shoot.status, booking.startsAt))
+    throw new DomainError(
+      'ASSIGNMENT_CLOSED',
+      '촬영 시작 전 예약만 담당자를 변경할 수 있습니다.',
+      409,
+    );
+}
+
 export async function assignmentOptions(
   env: Env,
   actor: Actor,
@@ -114,6 +129,7 @@ export async function assignmentOptions(
 ): Promise<AssignmentOptionsDTO> {
   operator(actor);
   const shoot = await accessibleShoot(env, actor, shootId);
+  await assertAssignmentOpen(env, shoot);
   const [candidates, operators] = await Promise.all([
     assignmentCandidates(env, shoot),
     activeOperators(env),
@@ -124,6 +140,7 @@ export async function assignmentOptions(
 export async function prepareAssignment(context: CommandContext): Promise<PreparedCommand> {
   const { env, actor, shoot, shootId, body } = context;
   operator(actor);
+  await assertAssignmentOpen(env, shoot);
   if (body.revision !== undefined && body.revision !== shoot.version)
     throw new DomainError(
       'ASSIGNMENT_CONFLICT',
@@ -132,8 +149,11 @@ export async function prepareAssignment(context: CommandContext): Promise<Prepar
     );
   const reason = requiredText(body, 'reason', 1000);
   const statements: D1PreparedStatement[] = [];
-  const clauses: string[] = [];
-  const values: (string | number | null)[] = [];
+  const clauses = [
+    `EXISTS (SELECT 1 FROM (SELECT ${scheduledStart} AS start FROM shoots s WHERE s.id=?)
+             WHERE start IS NULL OR julianday(start)>julianday('now'))`,
+  ];
+  const values: (string | number | null)[] = [shootId];
   if (body.directorId !== undefined) {
     const person = requiredText(body, 'directorId', 100);
     const { skills, slots, items, noSchedule } = await assignmentRequirements(

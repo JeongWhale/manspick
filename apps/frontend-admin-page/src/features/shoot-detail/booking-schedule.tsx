@@ -5,6 +5,7 @@ import { Button, Panel } from '@manspick/design-system/components';
 import { SelectField, TextField, InfoRow } from '@manspick/design-system/patterns';
 import { dateTime } from '@manspick/web/format';
 import type { PerformAction } from './use-shoot-detail';
+import { StaffSchedulePicker } from './staff-schedule-picker';
 import styles from './shoot-detail.module.css';
 
 export function BookingSchedule({
@@ -24,7 +25,12 @@ export function BookingSchedule({
   const [location, setLocation] = useState('');
   const canSelect = options.some((option) => option.id === optionId && option.available !== false);
   const [editingOptionId, setEditingOptionId] = useState<string>();
-  const editable = perform && shoot.capabilities.includes('confirm_schedule') && options.length > 0;
+  const staffSchedule = perform && shoot.capabilities.includes('set_staff_schedule');
+  const editable =
+    !staffSchedule &&
+    perform &&
+    shoot.capabilities.includes('confirm_schedule') &&
+    options.length > 0;
   const selected = options.find((option) => option.id === confirmed?.optionId);
   const Container = embedded ? 'div' : Panel;
   const Heading = embedded ? 'h3' : 'h2';
@@ -36,7 +42,7 @@ export function BookingSchedule({
         value={
           selected
             ? `${selected.date} ${selected.time}`
-            : !options.length && shoot.startsAt
+            : (confirmed || !options.length) && shoot.startsAt
               ? dateTime(shoot.startsAt)
               : '일정 확정 전'
         }
@@ -48,7 +54,7 @@ export function BookingSchedule({
       {options.length > 0 && (
         <>
           <h3>고객 희망 일정</h3>
-          {!confirmed && !shoot.survey?.submittedAt && !editable && (
+          {!confirmed && !shoot.survey?.submittedAt && !editable && !staffSchedule && (
             <p>고객이 설문을 제출하면 담당 디렉터가 일정을 확정할 수 있습니다.</p>
           )}
           <ul>
@@ -64,6 +70,14 @@ export function BookingSchedule({
             ))}
           </ul>
         </>
+      )}
+      {staffSchedule && (
+        <StaffSchedulePicker
+          key={`${shoot.id}:${shoot.directorId}`}
+          shoot={shoot}
+          busy={busy}
+          perform={perform}
+        />
       )}
       {editable && confirmed && !editingOptionId && (
         <Button

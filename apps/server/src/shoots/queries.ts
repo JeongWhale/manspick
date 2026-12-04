@@ -21,6 +21,7 @@ import { first, rows } from '../database/statements.ts';
 import type { SqlValue } from '../database/statements.ts';
 import { assetDTO, visibleAssets } from '../files/access.ts';
 import { bookingSchedule, customerScheduleDirector } from '../booking/schedule-options.ts';
+import { canSetStaffSchedule } from './staff-schedule.ts';
 import { scheduledWork } from './scheduled-work.ts';
 import type { UploadRow } from '../files/access.ts';
 import type { Env } from '../runtime/env.ts';
@@ -37,6 +38,7 @@ import {
 import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
+import { isBeforeShoot } from './before-shoot.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { bookingCreatedAt, shootTimelinePage } from './history.ts';
 import {
@@ -564,7 +566,7 @@ export async function shootDetail(
         'resolve_request',
         'cancel',
         'release_hold',
-        'assign_staff',
+        ...(booking && isBeforeShoot(shoot.status, booking.startsAt) ? ['assign_staff'] : []),
         'enter_campaign',
       ];
   return {
@@ -583,7 +585,9 @@ export async function shootDetail(
     confirmedSchedule: schedule.confirmation,
     ...(await workspaceDetail(env, actor, shoot)),
     assignmentCandidates:
-      includeAssignmentCandidates && !customer ? await assignmentCandidates(env, shoot) : [],
+      includeAssignmentCandidates && capabilities.includes('assign_staff')
+        ? await assignmentCandidates(env, shoot)
+        : [],
     package: pack,
     addons,
     survey: survey
@@ -619,6 +623,14 @@ export async function shootDetail(
       shoot.status === 'cancelled'
         ? []
         : [
+            ...(canSetStaffSchedule(
+              actor,
+              shoot,
+              booking ? booking.startsAt : shoot.starts_at,
+              Boolean(survey?.submitted_at),
+            )
+              ? ['set_staff_schedule']
+              : []),
             ...capabilities,
             ...(actor.kind === 'staff' &&
             actor.role === 'director' &&

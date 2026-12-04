@@ -88,31 +88,64 @@ test(
         actorName: '운영자',
         createdAt: '2026-12-01T03:00:00Z',
       });
+      let bookingDetail;
       await page.route(/\/api\/shoots\/(?:booking-\d+|past-shoot)(?:\?.*)?$/, (route) => {
         detailRequests++;
         const past = new URL(route.request().url()).pathname === '/api/shoots/past-shoot';
         if (!past)
           assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.shoot.id}`);
+        bookingDetail = {
+          ...selected.shoot,
+          ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
+          customerName: selected.name,
+          phoneMasked: selected.phoneMasked,
+          package: { outfits: 1 },
+          addons: [],
+          payments: [],
+          timeline: past ? [] : [6, 5, 4, 3, 2].map(timelineEntry),
+          timelineNextCursor: past ? undefined : 'previous-event',
+          notes: past
+            ? []
+            : [
+                {
+                  id: 'note-1',
+                  text: '예약 전용 메모',
+                  authorName: '운영자',
+                  createdAt: '2026-12-01T03:00:00Z',
+                },
+              ],
+          capabilities: past ? [] : ['assign_staff', 'note', 'set_staff_schedule'],
+          stage: 1,
+          boardStage: 2,
+          statusLabel: past ? '촬영준비중' : '설문 제출 완료',
+          createdAt: '2026-11-30T02:00:00.000Z',
+          totalAmount: 100000,
+          pendingRequests: 0,
+        };
+        return route.fulfill({ json: { data: bookingDetail } });
+      });
+      await page.route('**/api/shoots/*/actions?*', (route) => {
+        assert.equal(
+          new URL(route.request().url()).pathname,
+          `/api/shoots/${selected.shoot.id}/actions`,
+        );
+        assert.deepEqual(route.request().postDataJSON(), {
+          type: 'set_staff_schedule',
+          date: '2099-11-03',
+          time: '15:00',
+          location: '스튜디오',
+          revision: 5,
+        });
         return route.fulfill({
           json: {
             data: {
-              ...selected.shoot,
-              ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
-              customerName: selected.name,
-              phoneMasked: selected.phoneMasked,
-              package: { outfits: 1 },
-              addons: [],
-              payments: [],
-              timeline: past ? [] : [6, 5, 4, 3, 2].map(timelineEntry),
-              timelineNextCursor: past ? undefined : 'previous-event',
-              notes: [],
-              capabilities: [],
-              stage: 1,
-              boardStage: 2,
-              statusLabel: '설문 제출 완료',
-              createdAt: '2026-11-30T02:00:00.000Z',
-              totalAmount: 100000,
-              pendingRequests: 0,
+              ...bookingDetail,
+              startsAt: '2099-11-03T06:00:00Z',
+              confirmedSchedule: {
+                optionId: 'staff-chosen',
+                location: '스튜디오',
+                confirmedAt: '2026-12-01T04:00:00Z',
+              },
             },
           },
         });
@@ -122,6 +155,43 @@ test(
       );
       await page.route('**/api/shoots/*/messages', (route) =>
         route.fulfill({ json: { data: { items: [], templates: [] } } }),
+      );
+      await page.route('**/api/bookings/*/notes', (route) => {
+        assert.equal(route.request().postDataJSON().text, '추가한 예약 메모');
+        return route.fulfill({
+          json: {
+            data: {
+              note: {
+                id: 'note-2',
+                text: '추가한 예약 메모',
+                authorName: '운영자',
+                createdAt: '2026-12-01T04:00:00Z',
+              },
+              event: timelineEntry(7),
+            },
+          },
+        });
+      });
+      await page.route('**/api/shoots/*/schedule-calendar', (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              revision: 5,
+              horizonWeeks: 2,
+              days: [
+                { date: '2099-11-01', slots: [{ time: '11:00', available: false }] },
+                {
+                  date: '2099-11-02',
+                  slots: [
+                    { time: '11:00', available: true },
+                    { time: '13:00', available: false },
+                  ],
+                },
+                { date: '2099-11-03', slots: [{ time: '15:00', available: true }] },
+              ],
+            },
+          },
+        }),
       );
       await page.route('**/api/shoots/*/customer-bookings?*', (route) => {
         const past = new URL(route.request().url()).searchParams.has('cursor');
@@ -285,11 +355,23 @@ test(
       const detailNotice = page
         .getByRole('main')
         .getByText('개발도중 임시 화면입니다.', { exact: true });
+      const info = page.getByRole('region', { name: '기본 정보와 유저 설문 조사' });
+      const order = page.getByRole('region', { name: '주문 · 촬영', exact: true });
+      await order.getByRole('heading', { name: '최근 주문 · 촬영' }).waitFor();
+      assert.ok(await info.getByRole('heading', { name: '유저 설문 조사' }).isVisible());
+      assert.ok(await order.getByRole('button', { name: '담당자 변경' }).isVisible());
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await detailNotice.count(), 0);
         assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
         assert.ok(await page.getByText('설문 제출 완료', { exact: true }).isVisible());
+        const profileBox = await info.boundingBox();
+        const orderBox = await order.boundingBox();
+        assert.ok(
+          width === 390
+            ? profileBox.y + profileBox.height <= orderBox.y
+            : profileBox.x + profileBox.width <= orderBox.x,
+        );
         assert.equal(
           await page
             .getByRole('button', { name: /상태 변경|카카오채널 열기|고객 접속 링크/ })
@@ -297,6 +379,30 @@ test(
           0,
         );
       }
+      assert.equal(await page.getByText('예약 전용 메모', { exact: true }).isVisible(), false);
+      await page.getByRole('button', { name: '내부 메모 1개' }).click();
+      const memo = page.getByRole('dialog', { name: '내부 메모' });
+      await memo.getByText('예약 전용 메모', { exact: true }).waitFor();
+      await memo.getByLabel('업무 메모').fill('추가한 예약 메모');
+      await memo.getByRole('button', { name: '메모 남기기' }).click();
+      await memo.getByText('추가한 예약 메모', { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: '내부 메모 2개' }).waitFor();
+      await order.getByRole('button', { name: '일정 변경' }).click();
+      const dates = order.getByRole('combobox', { name: '촬영 가능 날짜' });
+      await dates.waitFor();
+      assert.deepEqual(await dates.locator('option').allTextContents(), [
+        '2099-11-02',
+        '2099-11-03',
+      ]);
+      assert.ok(await order.getByRole('button', { name: '11:00' }).isVisible());
+      assert.equal(await order.getByRole('button', { name: '13:00' }).count(), 0);
+      await dates.selectOption('2099-11-03');
+      await order.getByRole('button', { name: '15:00' }).click();
+      await order.getByLabel('확정 촬영 장소').fill('스튜디오');
+      assert.ok(await order.getByRole('button', { name: '일정 저장' }).isEnabled());
+      await order.getByRole('button', { name: '일정 저장' }).click();
+      await order.getByText('스튜디오', { exact: true }).waitFor();
       assert.equal(await page.getByText('이전 프로필', { exact: true }).count(), 0);
       assert.equal(await page.getByText('촬영 변경 1', { exact: true }).count(), 0);
       await page.getByRole('button', { name: '변경 기록 더보기' }).click();
@@ -311,6 +417,12 @@ test(
       assert.equal(await page.getByRole('searchbox').count(), 0);
       await pastBooking.click();
       await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
+      assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
+      assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
+      assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
+      assert.equal(await order.getByRole('link', { name: /최근 예약/ }).count(), 0);
+      await order.getByRole('button', { name: '과거 촬영 더보기' }).click();
+      await order.getByRole('link', { name: /최근 예약/ }).waitFor();
       assert.equal(
         await page.getByRole('link', { name: /고객 화면 미리보기/ }).getAttribute('href'),
         '/shoots/past-shoot/preview',

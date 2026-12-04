@@ -1,13 +1,12 @@
 // 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { koreaDate, type StaffRole } from '@manspick/domain';
+import { BOARD_STAGE_LABELS, type StaffRole } from '@manspick/domain';
 import { Badge, Button, Loading, Notice } from '@manspick/design-system/components';
 import { BoardStageBadge } from '../board/board-stage-badge';
-import { BookingHistory } from './booking-history';
 import { CustomerManage, FieldChecklist } from '../director';
 import { detailScreen } from '../workspace/model';
-import { AssignmentDialog } from './assignment-dialog';
+import { InternalMemoButton } from './internal-memo';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
 import { ShootRequests } from './requests';
@@ -31,6 +30,9 @@ export function ShootDetailScreen({
   const screen = detailScreen(useSearchParams().get('screen'), role);
   const [uploading, setUploading] = useState(false);
   const locked = busy || uploading;
+  const boardLabel = shoot?.boardStage
+    ? BOARD_STAGE_LABELS[shoot.boardStage - 1]?.split(' (')[0]
+    : undefined;
   return (
     <div className={styles.stack}>
       {error && <Notice tone="error">{error}</Notice>}
@@ -52,21 +54,16 @@ export function ShootDetailScreen({
       ) : (
         <>
           <header className={styles.detailHeading}>
-            <div className={styles.stackSmall}>
-              <div className={styles.row}>
-                <Heading>{shoot.customerName}</Heading>
-                <BoardStageBadge stage={shoot.boardStage ?? null} />
-                <Badge tone="blue">{shoot.statusLabel}</Badge>
-              </div>
-              <p className={styles.detailSubtitle}>
-                {shoot.packageName} ·{' '}
-                {shoot.startsAt
-                  ? '촬영일 ' + koreaDate(new Date(shoot.startsAt))
-                  : '촬영 일정 미정'}
-              </p>
+            <div className={styles.row}>
+              <Heading>{shoot.customerName}</Heading>
+              <BoardStageBadge stage={shoot.boardStage ?? null} />
+              {shoot.statusLabel &&
+                shoot.statusLabel.replace(/\s/g, '') !== boardLabel?.replace(/\s/g, '') && (
+                  <Badge tone="blue">{shoot.statusLabel}</Badge>
+                )}
             </div>
             <div className={styles.headerActions}>
-              <AssignmentDialog shoot={shoot} busy={locked} perform={perform} />
+              <InternalMemoButton key={shoot.id} shoot={shoot} busy={locked} perform={perform} />
               <a
                 className={styles.previewLink}
                 href={`/shoots/${encodeURIComponent(shoot.id)}/preview`}
@@ -77,7 +74,6 @@ export function ShootDetailScreen({
               </a>
             </div>
           </header>
-          <BookingHistory key={shoot.id} shootId={shoot.id} />
           {tab === 'overview' ? (
             <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />
           ) : (

@@ -89,22 +89,6 @@
   background: var(--mp-color-bg-elevated);
   font-size: var(--mp-type-label-s-size);
 }
-.savedNote {
-  display: grid;
-  gap: var(--mp-space-8);
-  padding-top: var(--mp-space-12);
-  border-top: 1px solid var(--mp-color-border-subtle);
-}
-.savedNote p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--mp-type-label-s-size);
-  color: var(--mp-color-text-primary);
-}
-.savedNote > span {
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-overline-size);
-}
 .cancelPanel {
   display: flex;
   align-items: center;
@@ -246,13 +230,6 @@
   font-size: var(--mp-type-h1-size);
   line-height: var(--mp-type-h1-line-height);
 }
-.detailHeading .stackSmall {
-  gap: 8px;
-}
-.detailSubtitle {
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-caption-size);
-}
 .headerActions {
   display: flex;
   align-items: center;
@@ -293,13 +270,21 @@
 }
 
 .overviewGrid,
-.orderGrid {
+.profileGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mp-space-20);
   align-items: start;
 }
-.orderGrid,
+.profileGrid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.orderGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--mp-space-16);
+}
+.profileGrid > *,
 .scheduleSection {
   min-width: 0;
 }
@@ -324,9 +309,6 @@
 }
 .orderHeading h3 {
   font-size: var(--mp-type-body-m-size);
-}
-.summaryPanel .noteInput {
-  min-height: calc(var(--mp-space-24) * 3);
 }
 .orderHeading span,
 .historyList span,
@@ -377,7 +359,7 @@
 }
 @media (max-width: 850px) {
   .overviewGrid,
-  .orderGrid {
+  .profileGrid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--mp-space-16);
   }
