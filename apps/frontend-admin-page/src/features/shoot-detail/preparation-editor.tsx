@@ -1,6 +1,7 @@
 // 촬영 동네·만남 장소와 준비 안내를 저장해 고객 준비 화면에 제공합니다.
 import { useState } from 'react';
 import { Button } from '@manspick/design-system/components';
+import { Icon } from '@manspick/design-system/icons';
 import { Dialog, TextArea, TextField } from '@manspick/design-system/patterns';
 import type { PreparationDTO, ShootDetail } from '@manspick/contracts';
 import type { PerformAction } from './use-shoot-detail';
@@ -41,6 +42,7 @@ export function PreparationEditor({
       <Button
         size="sm"
         variant="secondary"
+        leadingIcon={<Icon name="solar/map-point-bold" size={16} />}
         disabled={busy || !shoot.capabilities.includes('save_preparation')}
         onClick={() => setOpen(true)}
       >

@@ -13,6 +13,7 @@ import type { ShootDetail } from '@manspick/contracts';
 import type { ReactNode } from 'react';
 import { money } from '@manspick/web/format';
 import { ShootMessages } from './messages';
+import { ShootSurvey } from './survey';
 import { ShootRequests } from './requests';
 import { ShootTimeline } from './timeline';
 import { AssignmentDialog } from './assignment-dialog';
@@ -73,13 +74,16 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
           <div className={styles.orderHeading}>
             <div>
               <h3>{shoot.packageName}</h3>
-              {shoot.createdAt && <p>예약일 {koreaDate(new Date(shoot.createdAt))}</p>}
+              <p className={styles.packageDetails}>
+                {shoot.package.duration > 0 && <span>촬영 {shoot.package.duration}분</span>}
+                <span>의상 {shoot.package.outfits}벌</span>
+              </p>
             </div>
             <div className={styles.orderPrice}>
-              <strong>{money(shoot.totalAmount)}</strong>
               <Badge tone={shoot.paymentState === 'confirmed' ? 'green' : 'amber'}>
                 {paymentLabel}
               </Badge>
+              <strong>{money(shoot.totalAmount)}</strong>
             </div>
           </div>
           <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
@@ -90,7 +94,14 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
                 <AssignmentDialog shoot={shoot} busy={busy} perform={perform} />
               )}
             </div>
-            <InfoRow label="의상" value={`${shoot.package.outfits}벌`} />
+            {shoot.createdAt && (
+              <InfoRow
+                label="예약일"
+                value={
+                  <time dateTime={shoot.createdAt}>{koreaDate(new Date(shoot.createdAt))}</time>
+                }
+              />
+            )}
             <InfoRow
               label="부가서비스"
               value={
@@ -128,14 +139,24 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
             </Button>
           )}
           <div className={styles.bookingTools}>
-            <Button size="sm" variant="secondary" onClick={() => onTabChange('photos')}>
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={<Icon name="image" size={16} />}
+              onClick={() => onTabChange('photos')}
+            >
               예약 내부 사진
             </Button>
             {can('save_preparation') && (
               <PreparationEditor shoot={shoot} busy={busy} perform={perform} />
             )}
             {can('share_plan') && (
-              <Button size="sm" variant="secondary" onClick={() => setPlanOpen(true)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon={<Icon name="solar/document-text-bold" size={16} />}
+                onClick={() => setPlanOpen(true)}
+              >
                 촬영 설계 편집 · 공유
               </Button>
             )}
@@ -149,60 +170,42 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
             <InfoRow label="직업" value={answer(answers.occupation)} />
             <InfoRow label="유입 경로" value={answer(answers.referral)} />
           </div>
-          <div className={styles.profileSection}>
-            <Heading
-              icon="solar/document-text-bold"
-              title="유저 설문 조사"
-              extra={
-                <Button size="sm" variant="ghost" onClick={() => onTabChange('survey')}>
-                  전체 보기 <Icon name="arrow" size={16} />
-                </Button>
-              }
-            />
-            {[
-              ['촬영 목적', answers.purposes],
-              ['원하는 스타일', answers.style],
-              ['촬영 고민', answers.concerns],
-              ['신청 계기', answers.motivation],
-            ].map(([label, value]) => (
-              <InfoRow key={String(label)} label={String(label)} value={answer(value)} />
-            ))}
-          </div>
+          <ShootSurvey shoot={shoot} />
         </Panel>
-      </div>
-      <div className={styles.overviewGrid}>
-        <div className={styles.stack}>
-          <Panel
-            className={`${styles.summaryPanel} ${shoot.pendingRequests > 0 ? styles.attentionPanel : ''}`}
-          >
-            <Heading
-              icon="solar/document-text-bold"
-              title="고객 요청"
-              extra={
-                <Badge tone={shoot.pendingRequests > 0 ? 'amber' : 'neutral'}>
-                  {shoot.pendingRequests}건
-                </Badge>
-              }
-            />
-            <InfoRow
-              label="안내 확인"
-              value={
-                guides.length
-                  ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
-                  : '등록된 안내 없음'
-              }
-            />
-            {shoot.pendingRequests > 0 && (
-              <ShootRequests shoot={shoot} busy={busy} perform={perform} compact />
+        <div className={styles.overviewGrid}>
+          <div className={styles.stack}>
+            <Panel
+              className={`${styles.summaryPanel} ${shoot.pendingRequests > 0 ? styles.attentionPanel : ''}`}
+            >
+              <Heading
+                icon="solar/document-text-bold"
+                title="고객 요청"
+                extra={
+                  <Badge tone={shoot.pendingRequests > 0 ? 'amber' : 'neutral'}>
+                    {shoot.pendingRequests}건
+                  </Badge>
+                }
+              />
+              <InfoRow
+                label="안내 확인"
+                value={
+                  guides.length
+                    ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
+                    : '등록된 안내 없음'
+                }
+              />
+              {shoot.pendingRequests > 0 && (
+                <ShootRequests shoot={shoot} busy={busy} perform={perform} compact />
+              )}
+            </Panel>
+            {(can('add_task') || can('enter_campaign')) && (
+              <BookingOperations shoot={shoot} busy={busy} perform={perform} />
             )}
-          </Panel>
-          {(can('add_task') || can('enter_campaign')) && (
-            <BookingOperations shoot={shoot} busy={busy} perform={perform} />
-          )}
-        </div>
-        <div className={styles.stack}>
-          <ShootMessages shootId={shoot.id} />
-          <ShootTimeline shoot={shoot} />
+          </div>
+          <div className={styles.stack}>
+            <ShootMessages shootId={shoot.id} />
+            <ShootTimeline shoot={shoot} />
+          </div>
         </div>
       </div>
       <Dialog open={planOpen} onOpenChange={setPlanOpen} title="고객 촬영 설계">

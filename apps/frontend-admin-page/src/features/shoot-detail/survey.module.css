@@ -1,0 +1,43 @@
+/* 설문 소제목과 전체 응답을 구분하고 긴 서술형 답변과 사진을 카드 너비에 맞춥니다. */
+.survey {
+  display: grid;
+  min-width: 0;
+  gap: var(--mp-space-16);
+  padding-top: var(--mp-space-16);
+  border-top: 1px solid var(--mp-color-border-subtle);
+}
+.group h3 {
+  margin: 0 0 var(--mp-space-4);
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+}
+.group .answer {
+  display: grid;
+  grid-template-columns: minmax(5.5em, 32%) minmax(0, 1fr);
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-8) 0;
+  border: 0;
+}
+.answer dt,
+.answer dd {
+  overflow-wrap: anywhere;
+}
+.answer dd {
+  text-align: start;
+  white-space: pre-wrap;
+}
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 5rem), 1fr));
+  gap: var(--mp-space-8);
+  margin-top: var(--mp-space-8);
+}
+.photos a {
+  border-radius: var(--mp-radius-12);
+}
+.empty {
+  margin: 0;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+}

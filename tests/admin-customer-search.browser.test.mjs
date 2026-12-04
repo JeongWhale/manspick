@@ -89,6 +89,12 @@ test(
         createdAt: '2026-12-01T03:00:00Z',
       });
       let bookingDetail;
+      await page.route('**/api/files/outfit-photo', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+        }),
+      );
       await page.route(/\/api\/shoots\/(?:booking-\d+|past-shoot)(?:\?.*)?$/, (route) => {
         detailRequests++;
         const past = new URL(route.request().url()).pathname === '/api/shoots/past-shoot';
@@ -102,6 +108,21 @@ test(
           package: { outfits: 1 },
           addons: [],
           payments: [],
+          uploads: past
+            ? []
+            : [{ id: 'outfit-photo', kind: 'outfit', url: '/api/files/outfit-photo' }],
+          survey: past
+            ? null
+            : {
+                submittedAt: '2026-12-01T03:00:00Z',
+                answers: {
+                  occupation: '산업 디자이너',
+                  motivation: '이직용 프로필 사진이 필요합니다.',
+                  bodyConcerns: '안경에 조명이 반사되지 않으면 좋겠습니다.',
+                  marketingConsent: false,
+                  legacyNote: '이전 설문에 남긴 답변',
+                },
+              },
           timeline: past ? [] : [6, 5, 4, 3, 2].map(timelineEntry),
           timelineNextCursor: past ? undefined : 'previous-event',
           notes: past
@@ -360,6 +381,14 @@ test(
       await order.getByRole('heading', { name: '최근 주문 · 촬영' }).waitFor();
       assert.equal(await order.getByText('100,000원', { exact: true }).count(), 1);
       assert.ok(await info.getByRole('heading', { name: '유저 설문 조사' }).isVisible());
+      assert.equal(await info.getByRole('button', { name: '전체 보기' }).count(), 0);
+      assert.ok(await info.getByText('안경에 조명이 반사되지 않으면 좋겠습니다.').isVisible());
+      assert.equal(await info.getByText('산업 디자이너', { exact: true }).count(), 1);
+      assert.ok(await info.getByText('이전 설문에 남긴 답변', { exact: true }).isVisible());
+      assert.equal(
+        await info.getByRole('link', { name: /의상 사진/ }).getAttribute('href'),
+        '/api/files/outfit-photo',
+      );
       assert.ok(await order.getByRole('button', { name: '담당자 변경' }).isVisible());
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
@@ -412,6 +441,10 @@ test(
       await page.getByRole('button', { name: '과거 촬영 더보기' }).click();
       const pastBooking = page.getByRole('link', { name: /이전 프로필/ });
       await pastBooking.waitFor();
+      await order.getByRole('button', { name: '과거 촬영 접기' }).click();
+      assert.equal(await pastBooking.isVisible(), false);
+      await order.getByRole('button', { name: '과거 촬영 더보기' }).press('Enter');
+      await pastBooking.waitFor();
       assert.equal(await pastBooking.getAttribute('href'), '/shoots/past-shoot');
       assert.equal(new URL(page.url()).pathname, `/shoots/${selected.shoot.id}`);
       assert.ok(detailRequests > 0);
@@ -422,7 +455,7 @@ test(
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
       assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
       assert.equal(await order.getByRole('link', { name: /최근 예약/ }).count(), 0);
-      await order.getByRole('button', { name: '과거 촬영 더보기' }).click();
+      await order.getByRole('button', { name: '다른 촬영 더보기' }).click();
       await order.getByRole('link', { name: /최근 예약/ }).waitFor();
       assert.equal(
         await page.getByRole('link', { name: /고객 화면 미리보기/ }).getAttribute('href'),

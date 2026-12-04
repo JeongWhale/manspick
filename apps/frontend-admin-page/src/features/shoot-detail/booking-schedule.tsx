@@ -4,11 +4,17 @@ import type { ShootDetail } from '@manspick/contracts';
 import { Button, Panel } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { SelectField, TextField } from '@manspick/design-system/patterns';
-import { dateTime } from '@manspick/web/format';
 import { koreaDate } from '@manspick/domain';
 import type { PerformAction } from './use-shoot-detail';
 import { StaffSchedulePicker } from './staff-schedule-picker';
 import styles from './shoot-detail.module.css';
+
+const weekdayAndTime = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  weekday: 'long',
+  hour: 'numeric',
+  minute: '2-digit',
+});
 
 export function BookingSchedule({
   shoot,
@@ -39,27 +45,35 @@ export function BookingSchedule({
     ? `${selected.date}T${selected.time}:00+09:00`
     : (confirmed || !options.length) && shoot.startsAt;
   const meetingPlace = confirmed?.location || shoot.preparation?.location.meetingPlace;
+  const date = scheduledAt ? new Date(scheduledAt) : null;
+  const day = date ? koreaDate(date) : '';
   const Container = embedded ? 'div' : Panel;
   const Heading = embedded ? 'h3' : 'h2';
   return (
     <Container className={styles.scheduleCard}>
       <div className={styles.scheduleSummary}>
-        <Heading>
-          <Icon name="calendar" size={16} />
-          예약 일정
-        </Heading>
-        {scheduledAt ? (
-          <time dateTime={scheduledAt}>
-            {koreaDate(new Date(scheduledAt)).slice(0, 4)}.
-            {dateTime(scheduledAt, 'compact').replace('/', '.')}
+        {date && scheduledAt ? (
+          <time className={styles.dateTile} dateTime={day} aria-label={day}>
+            <span>{day.slice(0, 7).replace('-', '.')}</span>
+            <b>{Number(day.slice(8))}</b>
           </time>
         ) : (
-          <strong>일정 확정 전</strong>
+          <span className={styles.dateTile} aria-hidden="true">
+            <Icon name="calendar" size={24} />
+          </span>
         )}
-        <p>
-          <Icon name="customer/location" size={16} />
-          {meetingPlace || '촬영 장소 미정'}
-        </p>
+        <div className={styles.scheduleText}>
+          <Heading>예약 일정</Heading>
+          {date && scheduledAt ? (
+            <time dateTime={scheduledAt}>{weekdayAndTime.format(date)}</time>
+          ) : (
+            <strong>일정 확정 전</strong>
+          )}
+          <p>
+            <Icon name="solar/map-point-bold" size={14} />
+            {meetingPlace || '촬영 장소 미정'}
+          </p>
+        </div>
       </div>
       {staffSchedule && (
         <StaffSchedulePicker

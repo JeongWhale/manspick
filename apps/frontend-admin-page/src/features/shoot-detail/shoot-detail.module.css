@@ -29,14 +29,6 @@
   overflow-wrap: anywhere;
   font-size: var(--mp-type-label-s-size);
 }
-.answer {
-  gap: var(--mp-space-24);
-}
-.answer dd {
-  max-width: 72%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .paymentRow {
   display: flex;
   align-items: center;
@@ -77,18 +69,6 @@
   font-size: var(--mp-type-body-m-size);
   margin-bottom: var(--mp-space-8);
 }
-.photoGrid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--mp-space-12);
-}
-.photoGrid > a {
-  min-width: 0;
-  display: block;
-}
-.photoGrid > a:focus-visible {
-  border-radius: var(--mp-radius-12);
-}
 .uploadRow {
   display: flex;
   align-items: center;
@@ -112,11 +92,6 @@
 .uploadRow > button {
   flex-shrink: 0;
 }
-@media (max-width: 1200px) {
-  .photoGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 @media (max-width: 600px) {
   .stack {
     gap: var(--mp-space-16);
@@ -125,15 +100,8 @@
   .stackSmall > section {
     padding: var(--mp-space-16);
   }
-  .photoGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--mp-space-8);
-  }
   .detailHeading {
     gap: var(--mp-space-16);
-  }
-  .answer dd {
-    max-width: 65%;
   }
 }
 
@@ -144,8 +112,7 @@
 .orderHeading,
 .assignmentRow,
 .bookingTools,
-.detailNav,
-.historyList a {
+.detailNav {
   display: flex;
   align-items: center;
   gap: var(--mp-space-8);
@@ -183,8 +150,7 @@
   font-size: var(--mp-type-label-s-size);
   font-weight: var(--mp-type-label-s-weight);
 }
-.previewLink:hover,
-.historyList a:hover strong {
+.previewLink:hover {
   text-decoration: underline;
 }
 .profileGrid,
@@ -195,7 +161,16 @@
   align-items: start;
 }
 .profileGrid {
-  grid-template-areas: 'profile booking';
+  grid-template-areas: 'profile booking' 'profile operations';
+  grid-template-rows: auto 1fr;
+}
+.overviewGrid {
+  grid-area: operations;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--mp-space-16);
+}
+.overviewGrid > div {
+  gap: var(--mp-space-16);
 }
 .profilePanel {
   grid-area: profile;
@@ -214,8 +189,7 @@
 }
 .sectionHeading,
 .orderHeading,
-.assignmentRow,
-.historyList a {
+.assignmentRow {
   justify-content: space-between;
 }
 .panelTitle {
@@ -227,10 +201,6 @@
 .panelTitle svg {
   flex: none;
   color: var(--mp-color-text-secondary);
-}
-.profileSection + .profileSection {
-  border-top: 1px solid var(--mp-color-border-subtle);
-  padding-top: var(--mp-space-16);
 }
 .profileSection .sectionHeading {
   margin-bottom: var(--mp-space-8);
@@ -252,8 +222,11 @@
 .summaryPanel > dl dd {
   text-align: start;
 }
+.profileSection dl {
+  grid-template-columns: minmax(5.5em, 32%) minmax(0, 1fr);
+}
 .orderHeading {
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
 }
 .orderHeading h3,
@@ -268,14 +241,23 @@
   overflow-wrap: anywhere;
 }
 .orderHeading p,
-.scheduleSummary p,
-.historyList span {
+.scheduleText p {
   margin: 0;
   color: var(--mp-color-text-secondary);
   font-size: var(--mp-type-label-s-size);
 }
-.orderHeading p {
+.packageDetails {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mp-space-4) var(--mp-space-12);
+}
+.orderHeading .packageDetails {
   margin-top: var(--mp-space-4);
+}
+.packageDetails span + span {
+  padding-inline-start: var(--mp-space-12);
+  border-inline-start: 1px solid var(--mp-color-border-strong);
 }
 .orderPrice {
   display: grid;
@@ -290,35 +272,60 @@
   padding: var(--mp-space-16);
   border: 1px solid var(--mp-color-border-subtle);
   border-radius: var(--mp-radius-12);
-  background: var(--mp-color-bg-accent-tint);
+  background: var(--mp-color-bg-glass);
 }
 .scheduleSummary {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mp-space-16);
+}
+.dateTile {
+  width: 4rem;
+  min-height: 4rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--mp-space-4);
+  border-radius: var(--mp-radius-8);
+  color: var(--mp-color-text-accent);
+  background: var(--mp-color-bg-accent-tint);
+  font-variant-numeric: tabular-nums;
+}
+.dateTile span {
+  font-size: var(--mp-type-caption-size);
+  line-height: 1;
+}
+.dateTile b {
+  font-size: var(--mp-type-h1-size);
+  line-height: 1;
+}
+.scheduleText {
+  min-width: 0;
   display: grid;
   gap: var(--mp-space-4);
-  min-width: 0;
 }
-.scheduleSummary :is(h2, h3),
-.scheduleSummary p {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  overflow-wrap: anywhere;
-}
-.scheduleSummary svg {
-  flex: none;
-}
-.scheduleSummary :is(h2, h3) {
+.scheduleText :is(h2, h3) {
   margin: 0;
-  color: var(--mp-color-text-accent);
   font-size: var(--mp-type-label-s-size);
   font-weight: var(--mp-type-label-s-weight);
+  color: var(--mp-color-text-secondary);
 }
-.scheduleSummary time,
-.scheduleSummary > strong {
-  font-size: var(--mp-type-h2-size);
-  font-weight: var(--mp-type-h2-weight);
-  line-height: var(--mp-type-h2-line-height);
-  font-variant-numeric: tabular-nums;
+.scheduleText > strong,
+.scheduleText > time {
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h3-weight);
+  line-height: var(--mp-type-h3-line-height);
+}
+.scheduleText p {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-4);
+  overflow-wrap: anywhere;
+}
+.scheduleText svg {
+  flex: none;
 }
 .scheduleCard > form,
 .proposedDates {
@@ -346,49 +353,25 @@
 .detailNav {
   flex-wrap: wrap;
 }
-.historyFooter {
-  padding-top: var(--mp-space-8);
+.bookingTools {
+  padding-top: var(--mp-space-12);
   border-top: 1px solid var(--mp-color-border-subtle);
 }
-.historyFooter > button {
-  width: 100%;
-}
-.historyFooter > button[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-.historyList {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.historyList a {
-  flex-wrap: wrap;
-  gap: var(--mp-space-8);
-  padding-block: var(--mp-space-12);
-  border-bottom: 1px solid var(--mp-color-border-subtle);
-  overflow-wrap: anywhere;
-}
-.historyList strong {
-  color: var(--mp-color-text-accent);
+.bookingTools > button svg {
+  color: var(--mp-color-text-secondary);
 }
 .detailNav button[aria-current='page'] {
   color: var(--mp-color-text-accent);
   background: var(--mp-color-bg-accent-tint);
 }
-.photoGrid img {
-  max-width: 100%;
-  height: auto;
-  border-radius: var(--mp-radius-8);
-}
-
 @media (max-width: 980px) {
-  .profileGrid,
-  .overviewGrid {
+  .profileGrid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--mp-space-16);
   }
   .profileGrid {
-    grid-template-areas: 'booking' 'profile';
+    grid-template-areas: 'booking' 'profile' 'operations';
+    grid-template-rows: auto;
   }
 }
 @media (max-width: 600px) {
@@ -406,12 +389,29 @@
     padding-block: 0 var(--mp-space-16);
   }
   .scheduleCard {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--mp-space-12);
+  }
+  .scheduleSummary {
+    gap: var(--mp-space-8);
+  }
+  .dateTile {
+    width: 3.25rem;
+    min-height: 3.5rem;
   }
   .scheduleCard > button {
-    justify-self: start;
+    padding-inline: var(--mp-space-8);
   }
   .assignmentRow dl {
     flex-basis: 9rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .scheduleCard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scheduleCard > button {
+    justify-self: end;
   }
 }

@@ -11,7 +11,6 @@ import { InternalMemoButton } from './internal-memo';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
 import { ShootRequests } from './requests';
-import { ShootSurvey } from './survey';
 import { ShootTimeline } from './timeline';
 import { useShootDetail } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
@@ -89,7 +88,6 @@ export function ShootDetailScreen({
                   고객 상세
                 </Button>
                 {Object.entries({
-                  survey: '설문',
                   photos: '예약 내부 사진',
                   requests: '고객 요청',
                   timeline: '변경 기록',
@@ -108,9 +106,7 @@ export function ShootDetailScreen({
                   새로고침
                 </Button>
               </nav>
-              {tab === 'survey' ? (
-                <ShootSurvey shoot={shoot} />
-              ) : tab === 'photos' ? (
+              {tab === 'photos' ? (
                 <InternalPhotos
                   shoot={shoot}
                   busy={busy}
