@@ -217,6 +217,13 @@ export interface AssignmentOptionsDTO {
 }
 
 export interface ScheduleDTO {
+  attentionAssignments: {
+    id: string;
+    customerName: string;
+    packageName: string;
+    reason: 'options_expired' | 'awaiting_confirmation';
+    waitingSince: string;
+  }[];
   operators?: { id: string; name: string }[];
   directors: { id: string; name: string }[];
   slots: {

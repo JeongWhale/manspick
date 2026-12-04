@@ -15,7 +15,7 @@ test('shared navigation keeps customer workflows and groups settings and persona
   for (const role of ['admin', 'staff', 'director'] as const) {
     assert.deepEqual(
       visibleMenu(role).map(({ id }) => id),
-      ['board', 'search', 'my-schedule', 'calendar', 'settings'],
+      ['board', 'search', 'calendar', 'my-schedule', 'settings'],
     );
     assert.equal(resolveView(null, role), 'board');
     assert.equal(resolveView('detail', role), 'search');

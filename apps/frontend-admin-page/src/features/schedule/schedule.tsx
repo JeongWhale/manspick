@@ -1,4 +1,4 @@
-// 실제 디렉터 배정 결과와 주간 시간표를 원본의 좌우 패널에 표시합니다.
+// 일정 확인이 필요한 예약과 선택한 배정의 후보, 주간 시간표를 보여줍니다.
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { datePlusDays, koreaDate } from '@manspick/domain';
@@ -12,16 +12,16 @@ import {
   Panel,
   Switch,
 } from '@manspick/design-system/components';
-import { Dialog, SelectField, SettingRow, TextField } from '@manspick/design-system/patterns';
+import { Dialog, SelectField, SettingRow, Tabs, TextField } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import type { ScheduleDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
 import { PageHeading } from '../workspace/page-heading';
-import { BoardStageBadge } from '../board/board-stage-badge';
 import { useShootDetail } from '../shoot-detail/use-shoot-detail';
 import { AssignmentDialog } from '../shoot-detail/assignment-dialog';
 import { shootHref } from '../workspace/model';
+import { AssignmentList } from './assignment-list';
 import styles from './schedule.module.css';
 
 const weekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'short', timeZone: 'Asia/Seoul' });
@@ -65,6 +65,7 @@ export function Schedule() {
   const [week, setWeek] = useState(today);
   const [data, setData] = useState<ScheduleDTO>();
   const [error, setError] = useState('');
+  const [list, setList] = useState('attention');
   const [selected, setSelected] = useState<string>();
   const [holiday, setHoliday] = useState(false);
   const [holidayError, setHolidayError] = useState('');
@@ -90,8 +91,11 @@ export function Schedule() {
       active = false;
     };
   }, [week, revision]);
-  const current =
-    data?.recentAssignments.find((s) => s.id === selected) ?? data?.recentAssignments[0];
+  const attention = data?.attentionAssignments ?? [];
+  const recent = data?.recentAssignments ?? [];
+  const current = (list === 'attention' ? attention : recent).find(
+    (shoot) => shoot.id === selected,
+  );
   const { days, times, directors } = useMemo(() => indexWeek(data?.slots ?? []), [data]);
   const activeDay = days.includes(selectedDay) ? selectedDay : days[0];
 
@@ -115,18 +119,8 @@ export function Schedule() {
   return (
     <div className={styles.screen}>
       <PageHeading
-        title="전체 스케줄"
-        description="디렉터별 배정 결과와 주간 촬영 가능 시간을 확인하세요."
-        actions={
-          <Button
-            onClick={() => {
-              setHolidayError('');
-              setHoliday(true);
-            }}
-          >
-            휴무 · 불가 등록
-          </Button>
-        }
+        title="디렉터 배정"
+        description="일정 확인이 필요한 예약을 오래 기다린 순서로 확인하세요."
       />
       {error && (
         <Notice tone="error">
@@ -140,68 +134,91 @@ export function Schedule() {
         !error && <Loading />
       ) : (
         <div className={styles.layout}>
-          <aside className={styles.sidebar} aria-label="최근 자동 배정">
-            <h2 className={styles.listTitle}>
-              최근 자동 배정 <Badge>{data.recentAssignments.length}</Badge>
-            </h2>
-            <div className={styles.assignments}>
-              {data.recentAssignments.map((shoot) => (
-                <article key={shoot.id} data-active={current?.id === shoot.id}>
-                  <div>
-                    <Link href={shootHref(shoot.id)} className={styles.customerLink}>
-                      {shoot.customerName}
-                      <Icon name="chevron" size={12} />
-                    </Link>
-                    <BoardStageBadge stage={shoot.boardStage ?? null} />
-                  </div>
-                  <button
-                    className={styles.pickAssignment}
-                    type="button"
-                    aria-label={`${shoot.customerName} 배정 결과 보기`}
-                    aria-pressed={current?.id === shoot.id}
-                    onClick={() => setSelected(shoot.id)}
-                  >
-                    <strong>{shoot.packageName}</strong>
-                    <span>
-                      {dateTime(shoot.startsAt, 'compact')} · {shoot.statusLabel}
-                    </span>
-                  </button>
-                </article>
-              ))}
-            </div>
+          <aside className={styles.sidebar} aria-label="배정 목록">
+            <Tabs
+              label="배정 목록"
+              variant="flush"
+              value={list}
+              onValueChange={(next) => {
+                if (next !== list) setSelected(undefined);
+                setList(next);
+              }}
+              items={[
+                {
+                  value: 'attention',
+                  label: `확인 필요 ${attention.length}건`,
+                  shoots: attention,
+                  empty: '확인이 필요한 예약이 없습니다',
+                },
+                {
+                  value: 'recent',
+                  label: '최근 배정',
+                  shoots: recent,
+                  empty: '최근 배정된 촬영이 없습니다',
+                },
+              ].map(({ value, label, shoots, empty }) => ({
+                value,
+                label,
+                content: list === value && (
+                  <AssignmentList
+                    shoots={shoots}
+                    empty={empty}
+                    selected={current?.id}
+                    onSelect={(id) => setSelected(id === selected ? undefined : id)}
+                  />
+                ),
+              }))}
+            />
           </aside>
           <div className={styles.content}>
-            {current ? (
-              <AssignmentResult key={current.id} id={current.id} operators={data.operators} />
-            ) : (
-              <EmptyState title="최근 배정된 촬영이 없습니다" />
+            {current && (
+              <div id="selected-assignment">
+                <AssignmentResult
+                  key={`${current.id}-${revision}`}
+                  id={current.id}
+                  operators={data.operators}
+                  onSaved={() => setRevision((value) => value + 1)}
+                />
+              </div>
             )}
-            <Panel className={styles.week}>
+            <Panel className={styles.week} aria-labelledby="weekly-schedule-title">
               <div className={styles.weekHeading}>
-                <h2>
+                <h2 id="weekly-schedule-title">
                   <Icon name="calendar" size={18} />
                   주간 스케줄
                 </h2>
-                <div className={styles.weekNav}>
+                <div className={styles.weekActions}>
                   <Button
                     size="sm"
-                    variant="ghost"
-                    aria-label="이전 주"
-                    onClick={() => setWeek(datePlusDays(week, -7))}
+                    variant="secondary"
+                    onClick={() => {
+                      setHolidayError('');
+                      setHoliday(true);
+                    }}
                   >
-                    <Icon name="back" size={16} />
+                    휴무 · 불가 등록
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setWeek(koreaDate())}>
-                    이번 주
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label="다음 주"
-                    onClick={() => setWeek(datePlusDays(week, 7))}
-                  >
-                    <Icon name="arrow" size={16} />
-                  </Button>
+                  <div className={styles.weekNav}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="이전 주"
+                      onClick={() => setWeek(datePlusDays(week, -7))}
+                    >
+                      <Icon name="back" size={16} />
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setWeek(koreaDate())}>
+                      이번 주
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="다음 주"
+                      onClick={() => setWeek(datePlusDays(week, 7))}
+                    >
+                      <Icon name="arrow" size={16} />
+                    </Button>
+                  </div>
                 </div>
               </div>
               <div className={styles.weekInfo}>
@@ -347,7 +364,15 @@ export function Schedule() {
   );
 }
 
-function AssignmentResult({ id, operators }: { id: string; operators: ScheduleDTO['operators'] }) {
+function AssignmentResult({
+  id,
+  operators,
+  onSaved,
+}: {
+  id: string;
+  operators: ScheduleDTO['operators'];
+  onSaved: () => void;
+}) {
   const { shoot, busy, error, perform, reload, loading } = useShootDetail(id, true);
   if (error)
     return (
@@ -414,7 +439,16 @@ function AssignmentResult({ id, operators }: { id: string; operators: ScheduleDT
       <div className={styles.resultActions}>
         <p>현재 자격과 근무 일정 기준입니다. 담당자를 변경하면 사유가 기록됩니다.</p>
         <div className={styles.actionButtons}>
-          <AssignmentDialog shoot={shoot} busy={busy} perform={perform} operators={operators} />
+          <AssignmentDialog
+            shoot={shoot}
+            busy={busy}
+            perform={async (action) => {
+              const saved = await perform(action);
+              if (saved) onSaved();
+              return saved;
+            }}
+            operators={operators}
+          />
           <Link href={shootHref(shoot.id)} className="button button-primary">
             고객 상세 열기
           </Link>

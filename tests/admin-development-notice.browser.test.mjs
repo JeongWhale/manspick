@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 const appUrl = process.env.ADMIN_APP_URL;
 const noticeText = '개발도중 임시 화면입니다.';
 const views = [
+  ['calendar', '디렉터 배정'],
   ['my-schedule', '내 스케줄'],
-  ['calendar', '전체 스케줄'],
   ['settings', '운영 설정'],
 ];
 
@@ -67,18 +67,18 @@ test(
     const notice = main.getByText(noticeText, { exact: true });
     const marked = menu.getByRole('link', { name: /\(개발중\)$/ });
     const current = menu.locator('a[aria-current="page"]');
-    const expected = [...views.map(([id]) => '/?view=' + id), '/metrics'].sort();
+    const expected = [...views.map(([id]) => '/?view=' + id), '/metrics'];
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(new URL('/?view=board', appUrl).href);
       await main.getByRole('heading', { name: '진행 보드', exact: true }).waitFor();
       assert.equal(await notice.count(), 0);
       assert.deepEqual(
-        await marked.evaluateAll((links) => links.map((link) => link.getAttribute('href')).sort()),
+        await marked.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
         expected,
       );
-      for (const [id, heading] of views) {
-        await menu.locator(`a[href="/?view=${id}"]`).click();
+      for (const [, heading] of views) {
+        await menu.getByRole('link', { name: `${heading} (개발중)`, exact: true }).click();
         await main.getByRole('heading', { name: heading, exact: true }).waitFor();
         assert.ok(await notice.isVisible(), heading);
       }

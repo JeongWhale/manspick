@@ -41,8 +41,8 @@ const personalSchedule: MenuItem = {
 const menu: MenuItem[] = [
   board,
   { id: 'search', label: '고객 검색', icon: 'search' },
+  { id: 'calendar', label: '디렉터 배정', icon: 'calendar', inDevelopment: true },
   personalSchedule,
-  { id: 'calendar', label: '전체 스케줄', icon: 'calendar', inDevelopment: true },
   { id: 'settings', label: '운영 설정', icon: 'settings', inDevelopment: true },
 ];
 

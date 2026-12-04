@@ -1,14 +1,46 @@
-// 운영자에게 주간 디렉터 일정과 최근 배정 내역을 보여줍니다.
-import { datePlusDays, DomainError, SLOT_TIMES } from '@manspick/domain';
+// 운영자에게 확인이 필요한 배정과 최근 배정, 주간 디렉터 일정을 보여줍니다.
+import { datePlusDays, DomainError, SLOT_TIMES, STATUSES } from '@manspick/domain';
 import type { Actor, ScheduleDTO } from '@manspick/contracts';
 import { reclaimableHold } from '../booking/holds.ts';
 import { reservedIntervals } from '../booking/reservations.ts';
 import { rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
+import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
 import { listShoots } from './queries.ts';
 import { activeOperators } from './assignment.ts';
+import { bookingCustomerName, scheduledStart, scope } from './access.ts';
+import { isBeforeShoot } from './before-shoot.ts';
+
+async function attentionAssignments(env: Env, actor: Actor, now: string) {
+  if (staffFixtureActor in actor) return [];
+  const access = scope(actor);
+  const beforeShoot = STATUSES.filter(({ id }) => isBeforeShoot(id, null)).map(({ id }) => id);
+  return rows<ScheduleDTO['attentionAssignments'][number]>(
+    env,
+    `WITH pending AS MATERIALIZED (
+       SELECT s.id,${bookingCustomerName} AS customerName,COALESCE(o.package_name,s.package_id) AS packageName,
+         julianday(v.submitted_at) AS submitted,
+         (SELECT MAX(julianday(t.starts_at)) FROM booking_time_options t
+          WHERE t.booking_id=s.id AND t.id NOT GLOB 'staff-schedule-*'
+          HAVING MAX(julianday(t.starts_at))<=julianday(?)) AS expired
+       FROM shoots s JOIN customers c ON c.id=s.customer_id JOIN bookings b ON b.id=s.id
+       JOIN orders o ON o.id=b.order_id LEFT JOIN surveys v ON v.shoot_id=s.id
+       WHERE ${access.sql} AND s.director_id IS NOT NULL
+         AND s.status IN (${beforeShoot.map(() => '?').join(',')})
+         AND EXISTS(SELECT 1 FROM payments p WHERE p.shoot_id=s.id AND p.kind='base' AND p.state='confirmed')
+         AND ${scheduledStart} IS NULL
+     )
+     SELECT id,customerName,packageName,
+       CASE WHEN expired IS NOT NULL THEN 'options_expired' ELSE 'awaiting_confirmation' END AS reason,
+       strftime('%Y-%m-%dT%H:%M:%fZ',COALESCE(expired,submitted)) AS waitingSince
+     FROM pending WHERE expired IS NOT NULL OR submitted IS NOT NULL ORDER BY waitingSince,id`,
+    now,
+    ...access.values,
+    ...beforeShoot,
+  );
+}
 
 export async function schedule(env: Env, actor: Actor, week: string): Promise<ScheduleDTO> {
   operator(actor);
@@ -20,7 +52,7 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
     throw new DomainError('INVALID_DATE', '주간 시작 날짜를 확인해주세요.');
   const end = datePlusDays(week, 6);
   const now = new Date().toISOString();
-  const [directors, locks, off, list, occupied, windows, policy] = await Promise.all([
+  const [directors, locks, off, list, attention, occupied, windows, policy] = await Promise.all([
     rows<{ id: string; name: string }>(
       env,
       "SELECT id,name FROM staff WHERE role='director' AND active=1 ORDER BY id",
@@ -41,6 +73,7 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
       end,
     ),
     listShoots(env, actor, false, { assignedOnly: true, pageSize: 20 }),
+    attentionAssignments(env, actor, now),
     reservedIntervals(
       env,
       {
@@ -97,6 +130,7 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
     directors,
     operators: await activeOperators(env),
     slots,
+    attentionAssignments: attention,
     recentAssignments: list.shoots,
   };
 }

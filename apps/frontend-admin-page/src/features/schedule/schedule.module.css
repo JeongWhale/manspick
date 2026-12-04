@@ -22,9 +22,9 @@
 .customerLink {
   min-width: 0;
 }
-.listTitle,
 .weekHeading,
 .weekHeading h2,
+.weekActions,
 .weekNav,
 .weekInfo,
 .legend,
@@ -34,11 +34,9 @@
   display: flex;
   align-items: center;
 }
-.listTitle {
+.weekActions {
+  flex-wrap: wrap;
   gap: var(--mp-space-8);
-  margin-bottom: var(--mp-space-12);
-  font-size: var(--mp-type-label-m-size);
-  color: var(--mp-color-text-secondary);
 }
 .assignments {
   display: grid;
@@ -86,15 +84,20 @@
 .customerLink:hover {
   text-decoration: underline;
 }
-.pickAssignment {
-  display: grid;
-  gap: var(--mp-space-4);
-  padding: 0;
+.assignments article > time,
+.assignments article > span {
+  font-size: var(--mp-type-caption-size);
   color: var(--mp-color-text-secondary);
+}
+.pickAssignment {
+  justify-self: end;
+  padding: 0;
+  color: var(--mp-color-text-accent);
   background: none;
   border: 0;
   text-align: start;
   font-size: var(--mp-type-caption-size);
+  font-weight: var(--mp-type-label-s-weight);
   overflow-wrap: anywhere;
 }
 .pickAssignment::after {
@@ -110,7 +113,8 @@
   outline: 2px solid var(--mp-color-text-accent);
   outline-offset: 2px;
 }
-.pickAssignment strong {
+.assignments article > strong {
+  overflow-wrap: anywhere;
   color: var(--mp-color-text-primary);
   font-size: var(--mp-type-label-s-size);
   font-weight: var(--mp-type-label-s-weight);
@@ -349,14 +353,7 @@ a.slot:hover {
     grid-template-columns: minmax(0, 1fr);
   }
   .assignments {
-    display: flex;
-    overflow-x: auto;
-    padding: var(--mp-space-4);
-    scroll-snap-type: x proximity;
-  }
-  .assignments article {
-    flex: 0 0 min(240px, 86%);
-    scroll-snap-align: start;
+    max-height: 48dvh;
   }
 }
 @container assignment-result (max-width: 34rem) {
