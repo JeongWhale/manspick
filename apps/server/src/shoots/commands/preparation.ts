@@ -24,7 +24,7 @@ export async function preparePreparation(
       if (
         !canEditSurvey({
           paymentState: customerJourneyPaymentState(actor, shoot),
-          stage: statusInfo(shoot.status).stage,
+          status: shoot.status,
         })
       )
         throw new DomainError(

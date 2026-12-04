@@ -66,12 +66,12 @@ test('editing respects payment, shooting stage and submitted deadline together',
   const now = Date.parse('2026-11-16T03:00:00Z');
   const shoot = {
     paymentState: 'confirmed',
-    stage: 4,
+    status: 'preparing' as const,
     survey: { submittedAt: null, dueAt: '2026-11-15T03:00:00Z' },
   };
   assert.equal(canEditSurvey(shoot, now), true, 'a late first submission is still accepted');
   assert.equal(canEditSurvey({ ...shoot, paymentState: 'pending' }, now), false);
-  assert.equal(canEditSurvey({ ...shoot, stage: 5 }, now), false);
+  assert.equal(canEditSurvey({ ...shoot, status: 'arrived' }, now), false);
   assert.equal(
     canEditSurvey(
       { ...shoot, survey: { ...shoot.survey, submittedAt: '2026-11-14T03:00:00Z' } },

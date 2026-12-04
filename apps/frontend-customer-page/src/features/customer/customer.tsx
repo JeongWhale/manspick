@@ -6,7 +6,6 @@ import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { api, action, ApiError } from '@manspick/web/client';
-import { statusInfo } from '@manspick/domain';
 import type {
   BookingOverviewDTO,
   BookingSurveyDTO,
@@ -369,7 +368,7 @@ export function CustomerApp({ token }: { token?: string }) {
   const surveyView = overview &&
     surveyData && {
       ...overview,
-      stage: statusInfo(surveyData.status).stage,
+      status: surveyData.status,
       survey: surveyData.survey,
       uploads: surveyData.uploads,
     };

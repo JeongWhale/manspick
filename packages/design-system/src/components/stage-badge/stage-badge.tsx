@@ -3,18 +3,16 @@ import type { HTMLAttributes } from 'react';
 import styles from './stage-badge.module.css';
 
 export const stageBadgePresets = [
-  { stage: 1, label: '옵션 선택', tone: 'neutral' },
-  { stage: 2, label: '설문', tone: 'purple' },
-  { stage: 3, label: '일정', tone: 'blue' },
-  { stage: 4, label: '촬영 준비', tone: 'cyan' },
-  { stage: 5, label: '촬영', tone: 'amber' },
-  { stage: 6, label: '결과물', tone: 'green' },
-  { stage: 7, label: '후속관리', tone: 'pink' },
+  { stage: 1, label: '예약 및 결제 완료', tone: 'neutral' },
+  { stage: 2, label: '촬영 준비중', tone: 'blue' },
+  { stage: 3, label: '촬영 당일', tone: 'amber' },
+  { stage: 4, label: '촬영 완료', tone: 'purple' },
+  { stage: 5, label: '보정 및 전달 완료', tone: 'pink' },
+  { stage: 6, label: '후기 및 설문 완료', tone: 'green' },
 ] as const;
-export type StageBadgeTone = (typeof stageBadgePresets)[number]['tone'];
+export type StageBadgeTone = (typeof stageBadgePresets)[number]['tone'] | 'cyan';
 export type StageBadgeProps = HTMLAttributes<HTMLSpanElement> & {
-  stage: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  /** Required: Figma's source stage order differs from the current business workflow. */
+  stage: (typeof stageBadgePresets)[number]['stage'];
   label: string;
   tone?: StageBadgeTone;
 };

@@ -1,5 +1,5 @@
 // 배정된 디렉터가 제출된 후보 하나의 시간·장소를 확정합니다.
-import { deadline, DomainError, statusInfo } from '@manspick/domain';
+import { deadline, DomainError, statusInRange } from '@manspick/domain';
 import { releaseExpiredHolds } from '../../booking/holds.ts';
 import {
   bookingItemIds,
@@ -22,7 +22,7 @@ export async function prepareScheduleConfirmation(
   const location = requiredText(body, 'location', 500);
   const previous =
     body.previousOptionId === undefined ? null : requiredText(body, 'previousOptionId', 100);
-  if (statusInfo(shoot.status).stage >= 5)
+  if (!statusInRange(shoot.status, 'new_inquiry', 'shoot_day'))
     throw new DomainError('SCHEDULE_CLOSED', '촬영 시작 전까지 일정을 변경할 수 있습니다.', 409);
   const option = await first<{ date: string; time: string; duration: number }>(
     env,

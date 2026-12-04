@@ -44,6 +44,61 @@ test('list search and director groups filter all scoped bookings before paging',
   assert.ok(page.groupCounts!.week >= page.groupCounts!.today);
 });
 
+test('담당 촬영은 모든 페이지에서 오늘, 확정 대기, 예정, 후속 업무, 완료 순서를 유지한다', async (t) => {
+  const { env, database } = setup();
+  t.after(() => database.close());
+  database.exec(`
+    INSERT INTO staff(id,name,email,role) VALUES('priority-director','정렬 테스트','priority@example.test','director');
+    CREATE TEMP TABLE cases(id TEXT,status TEXT,day TEXT,registered TEXT);
+    INSERT INTO cases VALUES
+      ('today-am','shoot_day','now','2020-01-01'),('today-pm','shoot_day','now','2020-01-01'),
+      ('confirm-old','booking_confirmed',NULL,'2020-02-01'),('confirm-new','booking_confirmed',NULL,'2020-03-01'),
+      ('soon','preparing','+1 day','2020-04-01'),('later','preparing','+2 days','2020-05-01'),
+      ('post-old','shoot_complete','-8 days','2020-07-01'),('post-new','delivered','-4 days','2020-07-01'),
+      ('done-old','review_confirmed','-10 days','2020-09-01'),('done-new','follow_up','-7 days','2020-08-01'),
+      ('done-undated','follow_up',NULL,'2019-01-01'),('unpaid','payment_pending',NULL,'2019-03-01');
+    INSERT INTO customers(id,name,phone)
+      SELECT id,id,printf('0105555%04d',rowid) FROM cases;
+    INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,director_id,starts_at,created_at)
+    SELECT cases.id,cases.id,cases.id,cases.status,package_id,package_snapshot,total_amount,'priority-director',
+           CASE WHEN cases.day='now' THEN date('now','+9 hours') || CASE cases.id WHEN 'today-am' THEN 'T09:00:00+09:00' ELSE 'T14:00:00+09:00' END
+           ELSE date('now','+9 hours',cases.day) || 'T12:00:00+09:00' END,registered
+      FROM cases CROSS JOIN shoots WHERE shoots.id='demo-preparation';
+    INSERT INTO payments(id,shoot_id,kind,channel,state,amount)
+      SELECT 'pay-'||id,id,'base','bank','confirmed',total_amount FROM shoots
+      WHERE director_id='priority-director' AND id!='unpaid';
+  `);
+  const actor = {
+    kind: 'staff',
+    role: 'director',
+    id: 'priority-director',
+    name: '정렬 테스트',
+  } as const;
+  const filters = { mine: true, group: 'all', pageSize: 3 };
+  const entries: string[][] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listShoots(env, actor, false, { ...filters, cursor });
+    for (const row of page.shoots) entries.push([row.id, row.schedulePriority ?? '']);
+    cursor = page.nextCursor;
+    assert.ok(entries.length <= 12, '커서가 같은 예약을 반복하지 않아야 합니다');
+  } while (cursor);
+  assert.deepEqual(entries, [
+    ['today-am', 'today'],
+    ['today-pm', 'today'],
+    ['confirm-old', 'confirm'],
+    ['confirm-new', 'confirm'],
+    ['soon', 'scheduled'],
+    ['later', 'scheduled'],
+    ['post-old', 'followUp'],
+    ['post-new', 'followUp'],
+    ['done-new', 'complete'],
+    ['done-old', 'complete'],
+    ['done-undated', 'complete'],
+    ['unpaid', 'other'],
+  ]);
+});
+
 test('customer search pages distinct customers by their newest matching reservation', async (t) => {
   const { env, database } = setup();
   t.after(() => database.close());

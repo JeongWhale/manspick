@@ -1,5 +1,5 @@
 // 서버 상태를 고객이 볼 화면과 다섯 단계 여정으로 연결합니다.
-import { koreaDate, statusInfo } from '@manspick/domain';
+import { koreaDate, statusInRange } from '@manspick/domain';
 import type { ShootStatus } from '@manspick/domain';
 
 export type CustomerScene =
@@ -49,18 +49,20 @@ export function isShootToday(startsAt: string | null, now = new Date()) {
 }
 
 export function resolveJourney(shoot: JourneyInput, now = new Date()): Journey {
-  const status = statusInfo(shoot.status);
+  const { status } = shoot;
   if (shoot.status === 'cancelled') return { state: 'cancelled', stage: 0, scene: null };
-  if (status.stage === 1) return { state: 'options', stage: 1, scene: 'home' };
-  if (status.stage <= 4 && shoot.paymentState !== 'confirmed')
+  if (statusInRange(status, 'new_inquiry', 'options_complete'))
+    return { state: 'options', stage: 1, scene: 'home' };
+  const beforeFieldWork = statusInRange(status, 'calendar_pending', 'shoot_day');
+  if (beforeFieldWork && shoot.paymentState !== 'confirmed')
     return { state: 'payment', stage: 1, scene: 'payment' };
-  if (status.stage <= 4 && !shoot.survey?.submittedAt)
+  if (beforeFieldWork && !shoot.survey?.submittedAt)
     return { state: 'survey', stage: 2, scene: 'survey' };
   if (shoot.status === 'delivered' || shoot.status === 'originals_delivered')
     return { state: 'complete', stage: 5, scene: null };
-  if (status.stage >= 6 || shoot.status === 'shoot_complete')
+  if (statusInRange(status, 'shoot_complete', 'follow_up'))
     return { state: 'results', stage: 5, scene: null };
-  if (status.stage === 5 || shoot.status === 'shoot_day' || isShootToday(shoot.startsAt, now))
+  if (statusInRange(status, 'shoot_day', 'mid_check') || isShootToday(shoot.startsAt, now))
     return { state: 'shoot-day', stage: 4, scene: 'shoot-day' };
   if (shoot.survey?.submittedAt) return { state: 'preparation', stage: 3, scene: 'preparation' };
   return { state: 'survey', stage: 2, scene: 'survey' };

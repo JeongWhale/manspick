@@ -15,7 +15,7 @@ const meta = {
       url: 'https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/Manspick-OS?node-id=1-3',
     },
   },
-  args: { stage: 1, label: '옵션 선택' },
+  args: stageBadgePresets[0],
 } satisfies Meta<typeof StageBadge>;
 export default meta;
 type Story = StoryObj<typeof meta>;

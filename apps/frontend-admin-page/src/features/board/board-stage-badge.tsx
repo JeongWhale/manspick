@@ -3,8 +3,6 @@ import type { ShootBoardRowDTO } from '@manspick/contracts';
 import { StageBadge } from '@manspick/design-system/components';
 import { BOARD_STAGE_LABELS } from '@manspick/domain';
 
-const stageTones = ['neutral', 'blue', 'amber', 'purple', 'pink', 'green'] as const;
-
 export function BoardStageBadge({
   stage,
   className,
@@ -16,7 +14,6 @@ export function BoardStageBadge({
   return (
     <StageBadge
       stage={stage}
-      tone={stageTones[stage - 1]}
       label={BOARD_STAGE_LABELS[stage - 1]!.split(' (')[0]!}
       className={className}
     />

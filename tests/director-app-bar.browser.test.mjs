@@ -17,7 +17,8 @@ test('디렉터 앱바는 뒤로가기 다음에 맨즈픽 로고를 표시한�
       id: 'header-sample',
       customerName: '긴이름테스트고객입니다',
       startsAt: '2026-11-01T01:00:00Z',
-      stage: 5,
+      stage: 3,
+      boardStage: 3,
       packageName: '원',
       package: { duration: 60, outfits: 1 },
       addons: [],
@@ -60,7 +61,7 @@ test('디렉터 앱바는 뒤로가기 다음에 맨즈픽 로고를 표시한�
         assert.ok(arrow.y < brand.y + brand.height && brand.y < arrow.y + arrow.height);
         assert.ok(brand.x + brand.width <= width && name.x + name.width <= width);
         if (screen === 'field') {
-          const badge = await header.getByText('5 · 촬영', { exact: true }).boundingBox();
+          const badge = await header.getByText('3 · 촬영 당일', { exact: true }).boundingBox();
           assert.ok(name.x + name.width <= badge.x && brand.x + brand.width <= badge.x);
           assert.ok(badge.x + badge.width <= width);
         }

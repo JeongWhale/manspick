@@ -4,6 +4,7 @@ import {
   datePlusDays,
   koreaDate,
   statusInfo,
+  statusInRange,
   STATUSES,
 } from '@manspick/domain';
 import type {
@@ -38,6 +39,12 @@ import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { bookingCreatedAt, shootTimelinePage } from './history.ts';
+import {
+  directorSchedulePage,
+  scheduleCursor,
+  schedulePriorities,
+  type ScheduleOrderRow,
+} from './director-schedule-order.ts';
 
 // 체험 목록은 마이그레이션에 정의된 두 가상 예약의 공개 필드만 선택합니다.
 function listSource(actor: Actor, mine = false) {
@@ -54,6 +61,7 @@ function listSource(actor: Actor, mine = false) {
 export function summary(
   shoot: ShootRow & { fixture_confirmed_at?: string | null; fixture_assignment_version?: number },
   actor: Actor,
+  boardStage: ShootBoardRowDTO['boardStage'],
   startsAt = shoot.starts_at,
 ): ShootSummary {
   const pack = parseJSON<PackageDTO>(shoot.package_snapshot, {} as PackageDTO);
@@ -71,7 +79,8 @@ export function summary(
     phoneMasked: maskPhone(shoot.phone),
     status: shoot.status,
     statusLabel: statusInfo(shoot.status).label,
-    stage: statusInfo(shoot.status).stage,
+    stage: boardStage ?? 0,
+    boardStage,
     packageId: shoot.package_id,
     packageName: pack.name,
     addons: parseJSON<ShootSummary['addons']>(shoot.addons_json, []),
@@ -90,14 +99,10 @@ export function summary(
 }
 
 const listGroups = {
-  today: "date(s.starts_at,'+09:00')=date('now','+09:00')",
-  week: "date(s.starts_at,'+09:00') BETWEEN date('now','+09:00') AND date('now','+09:00','+6 days')",
-  preparation: `s.status IN (${STATUSES.filter((s) => s.stage === 3 || s.stage === 4)
-    .map((s) => `'${s.id}'`)
-    .join(',')})`,
-  complete: `s.status IN (${STATUSES.filter((s) => s.stage >= 6 || s.id === 'shoot_complete')
-    .map((s) => `'${s.id}'`)
-    .join(',')})`,
+  today: "date(s.scheduled_at,'+09:00')=date('now','+09:00')",
+  week: "date(s.scheduled_at,'+09:00') BETWEEN date('now','+09:00') AND date('now','+09:00','+6 days')",
+  preparation: 's.board_stage IN (1,2)',
+  complete: 's.board_stage IN (4,5,6)',
 };
 
 const packageName =
@@ -144,10 +149,10 @@ export async function listShoots(
   const constraints = [access.sql];
   if (!includeCancelled) constraints.push("s.status!='cancelled'");
   if (assignedOnly) constraints.push('s.director_id IS NOT NULL');
-  const listSelect =
-    distinctCustomers || shootDate
-      ? `SELECT s.*,${scheduledStart} AS scheduled_at FROM (${select}) s`
-      : select;
+  const listSelect = `SELECT s.* FROM (
+    SELECT scheduled.*, ${boardStageSql("date('now','+09:00')")} AS board_stage
+    FROM (SELECT s.*,${scheduledStart} AS scheduled_at FROM (${select}) s) scheduled
+  ) s`;
   const scoped = `(${listSelect} WHERE ${constraints.join(' AND ')}) s`;
   const terms: string[] = [];
   const values: SqlValue[] = [...access.values];
@@ -185,6 +190,10 @@ export async function listShoots(
   if (group && Object.hasOwn(listGroups, group))
     terms.push(listGroups[group as keyof typeof listGroups]);
   const matches = `FROM ${scoped} WHERE ${terms.join(' AND ') || '1=1'}`;
+  const schedule =
+    mine && group && actor.kind === 'staff' && !distinctCustomers
+      ? directorSchedulePage(matches, decoded)
+      : undefined;
   const order = 'ORDER BY s.created_at DESC,s.id DESC';
   const page = `${after ? 'AND (s.created_at,s.id)<(?,?)' : ''} ${order} LIMIT ?`;
   let pageQuery = `SELECT s.* ${matches} ${page}`;
@@ -195,26 +204,32 @@ export async function listShoots(
     const customerPage = `SELECT s.id FROM (${ranked}) s WHERE s.customer_rank=1 ${page}`;
     pageQuery = `${listSelect} WHERE s.id IN (${customerPage}) ${order}`;
   }
-  const shoots = await rows<ShootRow & { scheduled_at?: string | null }>(
-    env,
-    pageQuery,
-    ...values,
-    ...(after ?? []),
-    pageSize + 1,
-  );
-  const list = shoots.slice(0, pageSize).map((shoot) => summary(shoot, actor, shoot.scheduled_at));
+  const shoots = await rows<
+    ShootRow &
+      ScheduleOrderRow & {
+        scheduled_at: string | null;
+        board_stage: ShootBoardRowDTO['boardStage'];
+      }
+  >(env, schedule?.sql ?? pageQuery, ...values, ...(schedule?.after ?? after ?? []), pageSize + 1);
+  const list = shoots.slice(0, pageSize).map((shoot) => ({
+    ...summary(shoot, actor, shoot.board_stage, shoot.scheduled_at),
+    ...(schedule && {
+      schedulePriority: schedulePriorities[shoot.priority_rank],
+      createdAt: shoot.received_at,
+    }),
+  }));
   const last = shoots[pageSize - 1];
   return {
     shoots: list,
     ...(packages && { packages }),
     ...(groupCounts && { groupCounts }),
     ...(shoots.length > pageSize && last
-      ? { nextCursor: JSON.stringify([last.created_at, last.id]) }
+      ? { nextCursor: JSON.stringify(schedule ? scheduleCursor(last) : [last.created_at, last.id]) }
       : {}),
     counts: {
       total: list.length,
       paymentPending: list.filter((s) => s.paymentState === 'pending').length,
-      preparation: list.filter((s) => s.stage === 3 || s.stage === 4).length,
+      preparation: list.filter((s) => s.stage === 1 || s.stage === 2).length,
       requests: list.reduce((sum, s) => sum + s.pendingRequests, 0),
       pendingTemplates: list.reduce((sum, s) => sum + s.pendingNotifications, 0),
       depositRequests:
@@ -229,16 +244,17 @@ export async function listShoots(
   };
 }
 
-const boardStageSql = `CASE
-  WHEN status='cancelled' THEN NULL
-  WHEN status IN ('review_confirmed','originals_pending','originals_delivered','follow_up') THEN 6
-  WHEN status IN ('delivered','review_requested','review_pending') THEN 5
-  WHEN status='shoot_complete' THEN 4
-  WHEN status IN ('shoot_day','arrived','addons_in_progress','outfit_checked','shooting','mid_check') THEN 3
+function boardStageSql(todaySql = '?') {
+  const milestones = STATUSES.filter(({ stage }) => stage !== null)
+    .map(({ id, stage }) => `WHEN status='${id}' THEN ${stage}`)
+    .join(' ');
+  return `CASE WHEN status='cancelled' THEN NULL
+  ${milestones}
   WHEN payment_state!='confirmed' THEN NULL
   WHEN scheduled_at IS NULL THEN 1
-  WHEN date(scheduled_at,'+09:00')=? THEN 3
+  WHEN date(scheduled_at,'+09:00')=${todaySql} THEN 3
   ELSE 2 END`;
+}
 
 export async function listBoardShoots(
   env: Env,
@@ -254,7 +270,7 @@ export async function listBoardShoots(
   const accessible = `WITH scoped AS (${scopedShoots}), scheduled AS (
     SELECT s.*,${scheduledStart} AS scheduled_at FROM scoped s
   ), accessible AS (
-    SELECT scheduled.*, ${boardStageSql} AS board_stage FROM scheduled
+    SELECT scheduled.*, ${boardStageSql()} AS board_stage FROM scheduled
   )`;
   const terms: string[] = [];
   const values: SqlValue[] = [];
@@ -400,7 +416,7 @@ export async function listBoardShoots(
   }
   return {
     shoots: shoots.map((shoot) => ({
-      ...summary(shoot, actor, kanban ? shoot.scheduled_at : shoot.starts_at),
+      ...summary(shoot, actor, shoot.board_stage, kanban ? shoot.scheduled_at : shoot.starts_at),
       boardStage: shoot.board_stage,
       profileSubmitted: Boolean(shoot.profile_submitted),
     })),
@@ -489,7 +505,7 @@ export async function shootDetail(
       createdAt: string;
     }>(
       env,
-      `SELECT ${boardStageSql} AS boardStage, scheduled_at AS startsAt, createdAt FROM (
+      `SELECT ${boardStageSql()} AS boardStage, scheduled_at AS startsAt, createdAt FROM (
          SELECT s.status,? AS payment_state,${scheduledStart} AS scheduled_at,${bookingCreatedAt} AS createdAt
          FROM shoots s LEFT JOIN bookings b ON b.id=s.id WHERE s.id=?
        )`,
@@ -552,9 +568,13 @@ export async function shootDetail(
         'enter_campaign',
       ];
   return {
-    ...summary(shoot, actor, !customer && booking ? booking.startsAt : shoot.starts_at),
+    ...summary(
+      shoot,
+      actor,
+      booking?.boardStage ?? null,
+      !customer && booking ? booking.startsAt : shoot.starts_at,
+    ),
     createdAt: booking?.createdAt ?? shoot.created_at,
-    ...(!customer && booking && { boardStage: booking.boardStage }),
     tasks,
     revision: shoot.version,
     notices,
@@ -605,7 +625,7 @@ export async function shootDetail(
             actor.id === shoot.director_id &&
             schedule.timeOptions.length &&
             survey?.submitted_at &&
-            statusInfo(shoot.status).stage < 5
+            statusInRange(shoot.status, 'new_inquiry', 'shoot_day')
               ? ['confirm_schedule']
               : []),
           ],

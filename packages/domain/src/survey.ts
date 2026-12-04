@@ -1,4 +1,6 @@
 // 고객 설문의 페이지별 필수 응답과 제출 후 편집 기한을 함께 검사합니다.
+import { statusInRange, type ShootStatus } from './status.ts';
+
 export type SurveyIssue = { page: number; field: string; message: string };
 
 export function surveyIssues(
@@ -63,15 +65,14 @@ export function surveyIssues(
 export function canEditSurvey(
   shoot: {
     paymentState: string;
-    stage: number;
+    status: ShootStatus;
     survey?: { submittedAt: string | null; dueAt: string | null } | null;
   },
   now = Date.now(),
 ) {
   return (
     shoot.paymentState === 'confirmed' &&
-    shoot.stage >= 2 &&
-    shoot.stage <= 4 &&
+    statusInRange(shoot.status, 'calendar_pending', 'shoot_day') &&
     !(shoot.survey?.submittedAt && shoot.survey.dueAt && Date.parse(shoot.survey.dueAt) < now)
   );
 }

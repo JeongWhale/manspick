@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button, CheckItem, Notice } from '@manspick/design-system/components';
 import { Dialog, InfoRow } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
-import { statusInfo } from '@manspick/domain';
+import { statusInRange } from '@manspick/domain';
 import type { PreparationDTO } from '@manspick/contracts';
 import { SceneFooter, KakaoButton } from '../shell';
 import type { CustomerViewProps } from './view-types';
@@ -189,7 +189,7 @@ const daySteps = [
 
 export function ShootDayView({ shoot, onHelp }: CustomerViewProps) {
   const [parkingOpen, setParkingOpen] = useState(false);
-  const finished = shoot.status === 'shoot_complete' || statusInfo(shoot.status).stage > 5;
+  const finished = statusInRange(shoot.status, 'shoot_complete', 'follow_up');
   const cancelled = shoot.status === 'cancelled';
   const current = finished ? -1 : daySteps.findIndex((step) => step.status === shoot.status);
   const today = isShootToday(shoot.startsAt);

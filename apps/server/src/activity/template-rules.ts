@@ -1,5 +1,5 @@
 // 안내 조건과 실제 고객 정보의 치환을 검사하며 알 수 없는 개인 링크는 만들지 않습니다.
-import { DomainError } from '@manspick/domain';
+import { BOARD_STAGE_LABELS, DomainError } from '@manspick/domain';
 import type { StaffRole } from '@manspick/domain';
 import type { Actor, ShootDetail, TemplateRules } from '@manspick/contracts';
 import { objectValue } from '../settings/values.ts';
@@ -12,7 +12,9 @@ export function templateRules(value: unknown): TemplateRules {
   const roles = data.roles;
   if (
     !Array.isArray(stages) ||
-    stages.some((stage) => !Number.isInteger(stage) || stage < 1 || stage > 7) ||
+    stages.some(
+      (stage) => !Number.isInteger(stage) || stage < 1 || stage > BOARD_STAGE_LABELS.length,
+    ) ||
     !Array.isArray(packageIds) ||
     !Array.isArray(addonIds) ||
     [...packageIds, ...addonIds].some(

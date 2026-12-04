@@ -6,6 +6,7 @@ export {
   STATUSES,
   STAGE_LABELS,
   statusInfo,
+  statusInRange,
 } from './status.ts';
 export type { ShootStatus } from './status.ts';
 export { isStaffRole } from './staff.ts';

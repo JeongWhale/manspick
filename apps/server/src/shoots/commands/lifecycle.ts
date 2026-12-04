@@ -1,5 +1,5 @@
 // 촬영 상태 변경과 내부 메모, 예약 취소 및 만료 처리를 준비합니다.
-import { assertTransition, DomainError, statusInfo } from '@manspick/domain';
+import { assertTransition, DomainError, statusInRange } from '@manspick/domain';
 import type { ShootStatus, StaffRole } from '@manspick/domain';
 import { expiredHold, HOLD_RELEASE_REASON, releaseHoldStatements } from '../../booking/holds.ts';
 import { first, statement } from '../../database/statements.ts';
@@ -42,7 +42,7 @@ export async function prepareLifecycle(
         throw new DomainError('FORBIDDEN', '직원 권한이 필요합니다.', 403);
       to = requiredText(body, 'status', 40) as ShootStatus;
       if (
-        statusInfo(to).stage >= 4 &&
+        statusInRange(to, 'preparing', 'follow_up') &&
         !shoot.starts_at &&
         (await first(env, 'SELECT 1 FROM booking_time_options WHERE booking_id=?', shootId))
       )

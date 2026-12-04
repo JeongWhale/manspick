@@ -235,7 +235,7 @@ test('legacy staff fixtures expose only marked bookings and synthetic staff befo
     assert.deepEqual(list.shoots.map((s) => s.id).sort(), ['demo-page-prep', 'demo-page-survey']);
     assert.equal(
       list.groupCounts?.preparation,
-      list.shoots.filter((s) => s.stage === 3 || s.stage === 4).length,
+      list.shoots.filter((s) => s.boardStage === 1 || s.boardStage === 2).length,
     );
     const prep = list.shoots.find((shoot) => shoot.id === 'demo-page-prep')!;
     const directory = await data<CustomerListPageDTO>(

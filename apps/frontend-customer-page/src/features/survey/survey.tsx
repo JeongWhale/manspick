@@ -63,7 +63,7 @@ function pillLabel(label: string, checked: boolean) {
 }
 
 type SurveyViewProps = Omit<CustomerViewProps, 'shoot' | 'onAction'> & {
-  shoot: Pick<ShootDetail, 'stage' | 'survey' | 'uploads'> &
+  shoot: Pick<ShootDetail, 'status' | 'survey' | 'uploads'> &
     Pick<BookingOverviewDTO, 'addons' | 'paymentState' | 'packageId' | 'customerName'>;
 };
 

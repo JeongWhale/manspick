@@ -1,5 +1,5 @@
 // 희망 일시별 촬영·점유 구간과 디렉터의 확정 가능 조건을 계산합니다.
-import { DomainError, requiredSlots, statusInfo, validateBookingDate } from '@manspick/domain';
+import { DomainError, requiredSlots, statusInRange, validateBookingDate } from '@manspick/domain';
 import type { ShootRow } from '../shoots/access.ts';
 import type { OperationsPolicy } from '@manspick/domain';
 import { first, rows } from '../database/statements.ts';
@@ -192,7 +192,7 @@ export async function availableSlots(
 export function customerScheduleDirector(
   shoot: Pick<ShootRow, 'status' | 'starts_at' | 'director_id'>,
 ) {
-  return !shoot.starts_at && shoot.status !== 'cancelled' && statusInfo(shoot.status).stage < 4
+  return !shoot.starts_at && statusInRange(shoot.status, 'new_inquiry', 'survey_submitted')
     ? (shoot.director_id ?? undefined)
     : undefined;
 }

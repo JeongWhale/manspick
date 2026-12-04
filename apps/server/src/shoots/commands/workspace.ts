@@ -1,5 +1,5 @@
 // 준비 안내 확인과 현장 체크를 권한 검사 후 저장합니다.
-import { DomainError, statusInfo } from '@manspick/domain';
+import { DomainError, statusInRange } from '@manspick/domain';
 import type { PreparationDTO } from '@manspick/contracts';
 import { first, rows, statement } from '../../database/statements.ts';
 import { requiredText } from '../../http/input.ts';
@@ -135,10 +135,7 @@ export async function prepareWorkspace(
     }
     case 'save_field_checklist': {
       director(actor);
-      if (
-        statusInfo(shoot.status).stage < 4 ||
-        statusInfo(shoot.status).order > statusInfo('shoot_complete').order
-      )
+      if (!statusInRange(shoot.status, 'preparing', 'shoot_complete'))
         throw new DomainError(
           'FIELD_CLOSED',
           '촬영 준비·당일 단계에서 현장 내용을 저장해주세요.',
@@ -170,7 +167,7 @@ export async function prepareWorkspace(
     }
     case 'complete_field': {
       director(actor);
-      if (statusInfo(shoot.status).stage !== 5)
+      if (!statusInRange(shoot.status, 'arrived', 'shoot_complete'))
         throw new DomainError('FIELD_CLOSED', '촬영 당일 단계에서 완료해주세요.', 409);
       const session = await first<{ steps_json: string }>(
         env,

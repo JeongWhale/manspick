@@ -67,6 +67,8 @@ export interface StaffFixtureAssignmentDTO {
 }
 
 export interface ShootSummary {
+  schedulePriority?: 'today' | 'confirm' | 'scheduled' | 'followUp' | 'complete' | 'other';
+  createdAt?: string;
   fixtureAssignment?: StaffFixtureAssignmentDTO;
   id: string;
   customerName: string;
@@ -74,6 +76,7 @@ export interface ShootSummary {
   status: ShootStatus;
   statusLabel: string;
   stage: number;
+  boardStage?: 1 | 2 | 3 | 4 | 5 | 6 | null;
   packageId: string;
   packageName: string;
   addons: { id: string; name: string }[];
@@ -342,7 +345,6 @@ export type SettingsAction =
 
 export interface ShootDetail extends ShootSummary {
   createdAt: string;
-  boardStage?: ShootBoardRowDTO['boardStage'];
   revision?: number;
   tasks?: { id: string; title: string; assignee: string | null; completedAt: string | null }[];
   notices?: { id: string; body: string; createdAt: string }[];

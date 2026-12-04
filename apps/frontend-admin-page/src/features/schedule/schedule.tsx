@@ -10,7 +10,6 @@ import {
   Loading,
   Notice,
   Panel,
-  StageBadge,
   Switch,
 } from '@manspick/design-system/components';
 import { Dialog, SelectField, SettingRow, TextField } from '@manspick/design-system/patterns';
@@ -19,6 +18,7 @@ import type { ScheduleDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
 import { PageHeading } from '../workspace/page-heading';
+import { BoardStageBadge } from '../board/board-stage-badge';
 import { useShootDetail } from '../shoot-detail/use-shoot-detail';
 import { AssignmentDialog } from '../shoot-detail/assignment-dialog';
 import { shootHref } from '../workspace/model';
@@ -152,10 +152,7 @@ export function Schedule() {
                       {shoot.customerName}
                       <Icon name="chevron" size={12} />
                     </Link>
-                    <StageBadge
-                      stage={Math.max(1, shoot.stage) as 1 | 2 | 3 | 4 | 5 | 6 | 7}
-                      label={shoot.stage === 2 ? '일정·결제' : shoot.statusLabel}
-                    />
+                    <BoardStageBadge stage={shoot.boardStage ?? null} />
                   </div>
                   <button
                     className={styles.pickAssignment}

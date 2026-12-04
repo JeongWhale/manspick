@@ -1,6 +1,7 @@
 // 현장 촬영 체크리스트와 메모를 저장하고 촬영 완료를 기록합니다.
 import { useState } from 'react';
-import { Button, CheckItem, Panel, StageBadge } from '@manspick/design-system/components';
+import { Button, CheckItem, Panel } from '@manspick/design-system/components';
+import { BoardStageBadge } from '../board/board-stage-badge';
 import { Icon } from '@manspick/design-system/icons';
 import { TextField } from '@manspick/design-system/patterns';
 import type { ShootDetail } from '@manspick/contracts';
@@ -54,7 +55,7 @@ export function FieldChecklist({
       <MobileHeader
         title="촬영 당일"
         back={shootHref(shoot.id, 'manage')}
-        actions={<StageBadge stage={5} label="촬영" />}
+        actions={<BoardStageBadge stage={shoot.boardStage ?? null} />}
       />
       <Panel className={styles.summary}>
         <div className={styles.cardTop}>

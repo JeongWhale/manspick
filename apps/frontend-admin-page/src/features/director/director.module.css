@@ -64,7 +64,13 @@
   min-width: 0;
   container-type: inline-size;
 }
-.filterPanel {
+.filterPanel .filterToggle {
+  display: none;
+}
+.customerList .filterPanel {
+  padding: 0;
+}
+.filterFields {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
@@ -84,9 +90,10 @@
   min-height: var(--mp-space-40);
   padding: var(--mp-space-8) var(--mp-space-12);
 }
-.searchControls nav {
+.customerList > nav {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--mp-space-8);
   color: var(--mp-color-text-secondary);
   font-size: var(--mp-type-label-s-size);
@@ -101,22 +108,168 @@
   min-height: var(--mp-space-40);
   padding-inline: var(--mp-space-12);
 }
-.todo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-4) var(--mp-space-8);
-}
-.todo span {
-  color: var(--mp-color-text-secondary);
-}
-.cards {
+.agenda {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  align-items: start;
   gap: var(--mp-space-16);
+  min-width: 0;
 }
-.customerCard,
+.agendaTitle,
+.groupTitle h3 {
+  margin: 0;
+}
+.agendaTitle {
+  font-size: var(--mp-type-h2-size);
+  line-height: var(--mp-type-h2-line-height);
+}
+.agenda .agendaGroup {
+  min-width: 0;
+  padding: 0;
+}
+.groupTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mp-space-4) var(--mp-space-12);
+  padding: var(--mp-space-12) var(--mp-space-20);
+  background: var(--mp-color-bg-elevated);
+  border-radius: var(--mp-panel-radius) var(--mp-panel-radius) 0 0;
+  border-bottom: 1px solid var(--mp-color-border-subtle);
+}
+.groupTitle h3 {
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h3-weight);
+  line-height: var(--mp-type-h3-line-height);
+}
+.groupTitle > span,
+.dateCell > span,
+.personCell > span,
+.progressCell > span:not([data-tone]) {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+}
+.agendaGroup[data-priority='today'] .groupTitle {
+  background: var(--mp-color-bg-accent-tint);
+}
+.agendaGroup[data-priority='today'] .dateCell time {
+  color: var(--mp-color-text-accent);
+}
+.bookings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bookings li + li {
+  border-top: 1px solid var(--mp-color-border-subtle);
+}
+.bookingRow {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.85fr) minmax(6rem, 1fr) minmax(11rem, 1.3fr) auto;
+  grid-template-areas: 'date person progress detail';
+  align-items: center;
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-16) var(--mp-space-20);
+  overflow-wrap: anywhere;
+}
+.bookings li:last-child > a {
+  border-radius: 0 0 var(--mp-panel-radius) var(--mp-panel-radius);
+}
+a.bookingRow:hover,
+a.bookingRow:focus-visible {
+  background: var(--mp-color-bg-elevated);
+}
+a.bookingRow:focus-visible {
+  outline: 2px solid var(--mp-color-border-accent);
+  outline-offset: -2px;
+}
+.dateCell,
+.personCell,
+.progressCell {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: var(--mp-space-4);
+}
+.dateCell {
+  grid-area: date;
+}
+.dateCell time,
+.dateCell strong {
+  font-size: var(--mp-type-body-m-strong-size);
+  font-weight: var(--mp-type-body-m-strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+.personCell {
+  grid-area: person;
+}
+.personCell strong {
+  font-size: var(--mp-type-label-m-size);
+  font-weight: var(--mp-type-label-m-weight);
+}
+.progressCell {
+  grid-area: progress;
+}
+.progressCell strong {
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-label-s-size);
+}
+.detailIcon {
+  grid-area: detail;
+  color: var(--mp-color-text-tertiary);
+}
+.bookings li > [role='group'] {
+  margin: 0 var(--mp-space-20) var(--mp-space-16);
+}
+@container (max-width: 36rem) {
+  .filterPanel .filterToggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    padding-inline: var(--mp-space-16);
+    text-align: start;
+  }
+  .filterToggle svg {
+    flex: none;
+    transform: rotate(90deg);
+  }
+  .filterPanel[data-open='true'] .filterToggle svg {
+    transform: rotate(-90deg);
+  }
+  .activeFilter {
+    min-width: 0;
+    overflow: hidden;
+    margin-left: auto;
+    color: var(--mp-color-text-accent);
+    font-size: var(--mp-type-label-s-size);
+    font-weight: var(--mp-type-label-s-weight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .filterPanel[data-open='false'] .filterFields {
+    display: none;
+  }
+  .filterFields {
+    gap: var(--mp-space-12);
+    padding: 0 var(--mp-space-16) var(--mp-space-16);
+  }
+  .bookingRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'person detail' 'date detail' 'progress detail';
+    gap: var(--mp-space-8);
+    padding: var(--mp-space-16);
+  }
+  .dateCell,
+  .personCell,
+  .progressCell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--mp-space-4) var(--mp-space-8);
+  }
+  .groupTitle {
+    padding-inline: var(--mp-space-16);
+  }
+}
 .summary {
   display: grid;
   gap: 12px;
@@ -125,29 +278,6 @@
   border: 1px solid var(--mp-color-border-subtle);
   background: var(--mp-color-bg-surface);
   min-width: 0;
-}
-.customerCard[data-attention] {
-  border-color: color-mix(in srgb, var(--mp-color-border-accent) 65%, transparent);
-}
-.customerCard {
-  padding: var(--mp-space-20);
-  gap: var(--mp-space-12);
-  overflow-wrap: anywhere;
-}
-a.customerCard:hover,
-a.customerCard:focus-visible {
-  background: var(--mp-color-bg-elevated);
-  border-color: var(--mp-color-border-accent);
-}
-.shootDate {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-space-8);
-  font-variant-numeric: tabular-nums;
-}
-.shootDate svg,
-.customerName svg {
-  flex-shrink: 0;
 }
 .cardTop {
   display: flex;
@@ -163,44 +293,11 @@ a.customerCard:focus-visible {
   font-size: var(--mp-type-h2-size);
   line-height: 28px;
 }
-.customerName {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px;
-}
-.customerName strong {
-  font-size: var(--mp-type-body-l-size);
-}
-.customerName span {
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-label-s-size);
-}
-.customerName svg {
-  margin-left: auto;
-  color: var(--mp-color-text-tertiary);
-}
-.customerCard p {
-  margin: 0;
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-primary);
-}
-.customerCard p span,
 .summary p {
   font-size: var(--mp-type-caption-size);
   color: var(--mp-color-text-secondary);
   line-height: 1.7;
   margin: 0;
-}
-@container (max-width: 36rem) {
-  .filterPanel,
-  .customerCard {
-    padding: var(--mp-space-16);
-  }
-  .filterPanel,
-  .cards {
-    gap: var(--mp-space-12);
-  }
 }
 .status {
   font-size: var(--mp-type-caption-size);

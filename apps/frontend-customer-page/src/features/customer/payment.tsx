@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Button, Notice } from '@manspick/design-system/components';
 import { InfoRow, SummaryCard, TextField } from '@manspick/design-system/patterns';
 import { dateTime, money } from '@manspick/web/format';
+import { statusInRange } from '@manspick/domain';
 import type { ShootDetail } from '@manspick/contracts';
 import { SceneFooter } from '../shell';
 import { packageSummary, prepaidPlatform, shootDate } from './presentation';
@@ -93,7 +94,8 @@ export function PaymentView({
   }
 
   if (shoot.paymentState === 'confirmed') {
-    const needsSurvey = !shoot.survey?.submittedAt && shoot.stage <= 4;
+    const needsSurvey =
+      !shoot.survey?.submittedAt && statusInRange(shoot.status, 'new_inquiry', 'shoot_day');
     return (
       <>
         <header className={layout.stack}>

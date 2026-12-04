@@ -43,24 +43,6 @@ const variables = [
   'OS링크',
 ];
 const emptyRules: TemplateRules = { stages: [], packageIds: [], addonIds: [], roles: [] };
-const sourceGroups = [
-  { label: '1 · 옵션 선택', keys: ['01-os-link'] },
-  { label: '2 · 설문', keys: ['02-survey', '03-survey-reminder'] },
-  { label: '3 · 일정', keys: ['04-schedule'] },
-  {
-    label: '4 · 촬영 준비',
-    keys: [
-      '05-confirmation',
-      '06-preparation',
-      '07-hair',
-      '08-location',
-      '09-cancellation',
-      '10-day-before',
-    ],
-  },
-  { label: '6 · 결과물', keys: ['11-selection', '12-delivery'] },
-  { label: '7 · 후속관리', keys: ['13-review', '14-originals', '15-referral'] },
-];
 const roleOptions = [
   { value: 'admin', label: '관리자' },
   { value: 'staff', label: '직원' },
@@ -146,8 +128,19 @@ export function Templates({ role }: { role: StaffRole }) {
   );
   const preview =
     applicable && draft && previewCustomer ? renderPreview(draft.body, previewCustomer) : '';
-  const otherItems =
-    items?.filter((item) => !sourceGroups.some((group) => group.keys.includes(item.key))) ?? [];
+  const templateGroups = [
+    ...STAGE_LABELS.map((label, index) => ({
+      label: `${index + 1} · ${label.split(' (')[0]}`,
+      items: items?.filter(
+        (item) => item.rules?.stages.length === 1 && item.rules.stages[0] === index + 1,
+      ),
+    })),
+    {
+      label: '여러 단계에 적용',
+      items: items?.filter((item) => (item.rules?.stages.length ?? 0) > 1),
+    },
+    { label: '모든 단계에 적용', items: items?.filter((item) => !item.rules?.stages.length) },
+  ];
 
   function edit(next: MessageTemplateDTO) {
     setDraft(next);
@@ -239,22 +232,13 @@ export function Templates({ role }: { role: StaffRole }) {
             </div>
           )}
           <nav className={styles.templateNav} aria-label="안내 템플릿">
-            {sourceGroups.map((group) => {
-              const groupItems = group.keys.flatMap((itemKey) =>
-                items.filter((item) => item.key === itemKey),
-              );
-              return groupItems.length ? (
-                <section key={group.label}>
-                  <h2>{group.label}</h2>
+            {templateGroups.map(({ label, items: groupItems }) =>
+              groupItems?.length ? (
+                <section key={label}>
+                  <h2>{label}</h2>
                   {groupItems.map(navigationItem)}
                 </section>
-              ) : null;
-            })}
-            {otherItems.length > 0 && (
-              <section>
-                <h2>추가 안내</h2>
-                {otherItems.map(navigationItem)}
-              </section>
+              ) : null,
             )}
             {!items.length && <EmptyState title="등록된 템플릿이 없습니다" />}
           </nav>

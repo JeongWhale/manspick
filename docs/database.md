@@ -26,6 +26,8 @@ erDiagram
 
 ## 배정과 일정 확정
 
+고객보드와 내 스케줄은 수납, 확정 일정의 서울 날짜, 촬영 상태로 같은 여섯 단계를 계산한다. 일정 대기 → 촬영 준비 → 촬영 당일 → 촬영 완료 → 전달 완료 → 후기 및 설문 완료 순서다. 취소와 결제 대기는 단계 밖에 표시한다. 안내 템플릿의 단계 조건도 이 번호를 사용한다. [단계 조건 마이그레이션](../infra/migrations/0031_six_shoot_stages.sql)
+
 미확정 예약의 후보를 교체할 때는 기존 후보 ID와 담당자의 가용성을 같은 트랜잭션에서 확인한다. 설문에는 별도의 `booking_surveys.revision`을 둔다. 답변·완료 페이지·제출 상태가 변경될 때 버전이 올라가며 최초 제출 시각은 유지한다. [후보 교체](../apps/server/src/booking/replace-time-options.ts) · [설문 버전](../infra/migrations/0021_survey_revision.sql)
 
 ```mermaid

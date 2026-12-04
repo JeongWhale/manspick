@@ -44,17 +44,48 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       if (pathname === '/api/shoots') {
         listRequests.push([searchParams.get('mine'), searchParams.get('group')]);
         const today = searchParams.get('group') === 'today';
+        const morningShoot = {
+          id: 'morning',
+          boardStage: 3,
+          packageName: '프로필',
+          customerName: '오전 고객',
+          startsAt: '2026-12-02T00:00:00Z',
+          schedulePriority: 'today',
+          statusLabel: '촬영 당일 대기',
+        };
+        const afternoonShoot = {
+          ...morningShoot,
+          id: 'afternoon',
+          customerName: '오후 고객',
+          startsAt: '2026-12-02T04:00:00Z',
+        };
         return respond({
-          shoots: [
-            {
-              id: 'sample',
-              stage: 4,
-              packageName: '프로필',
-              customerName: today ? '오늘 고객' : '미확정 고객',
-              startsAt: today ? '2026-11-30T01:00:00Z' : null,
-            },
-          ],
-          groupCounts: { today: 1, week: 1, preparation: 1, complete: 0 },
+          shoots: today
+            ? [morningShoot, afternoonShoot]
+            : [
+                morningShoot,
+                afternoonShoot,
+                {
+                  id: 'sample',
+                  boardStage: 1,
+                  schedulePriority: 'confirm',
+                  packageName: '프로필',
+                  customerName: '미확정 고객',
+                  startsAt: null,
+                  createdAt: '2026-11-30T01:00:00Z',
+                  statusLabel: '설문 제출 완료',
+                },
+                {
+                  id: 'complete',
+                  boardStage: 6,
+                  schedulePriority: 'complete',
+                  packageName: '프로필',
+                  customerName: '완료 고객',
+                  startsAt: '2026-11-28T04:00:00Z',
+                  statusLabel: '후기 확인 완료',
+                },
+              ],
+          groupCounts: { today: 2, week: 2, preparation: 1, complete: 1 },
         });
       }
       if (pathname === '/api/me/days-off') {
@@ -93,13 +124,62 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       unexpected.push(pathname);
       return route.fulfill({ status: 404 });
     });
-    await page.goto(new URL('/?view=my-schedule', appUrl).href);
+    await page.goto(new URL('/?view=my-schedule', appUrl).href, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: '내 스케줄', exact: true }).waitFor();
     if (role === 'director') {
-      await page.getByRole('link', { name: /촬영 일정 확정 전.*미확정 고객/ }).waitFor();
-      await page.getByText('오늘 촬영 1', { exact: true }).click();
-      await page.getByRole('link', { name: /오늘 고객/ }).waitFor();
+      const agenda = page.getByRole('region', { name: '업무 우선순위' });
+      await agenda.getByRole('link', { name: /미확정 고객/ }).waitFor();
+      const filters = page.getByRole('button', { name: /검색·필터/ });
+      const search = page.getByRole('searchbox', { name: '고객 이름 검색' });
+      assert.equal(await filters.getAttribute('aria-expanded'), 'false');
+      assert.ok(!(await search.isVisible()));
+      await filters.focus();
+      await page.keyboard.press('Enter');
+      await search.fill('오전');
+      await filters.click();
+      await page.getByRole('button', { name: /검색·필터.*전체.*오전/ }).waitFor();
+      await filters.click();
+      await search.fill('');
+      await filters.click();
+      await agenda.getByRole('link', { name: /미확정 고객/ }).waitFor();
+      assert.deepEqual(await agenda.getByRole('heading', { level: 3 }).allTextContents(), [
+        '오늘 촬영',
+        '일정 확정 대기',
+        '완료된 예약',
+      ]);
+      const current = agenda.getByRole('region', { name: '오늘 촬영' });
+      await current.getByText('이른 시간순', { exact: true }).waitFor();
+      const morning = current.getByRole('link', { name: /오전 고객/ });
+      const afternoon = current.getByRole('link', { name: /오후 고객/ });
+      await morning.getByText('3 · 촬영 당일', { exact: true }).waitFor();
+      await agenda
+        .getByRole('link', { name: /미확정 고객/ })
+        .getByText('1 · 예약 및 결제 완료', { exact: true })
+        .waitFor();
+      await agenda
+        .getByRole('link', { name: /완료 고객/ })
+        .getByText('6 · 후기 및 설문 완료', { exact: true })
+        .waitFor();
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 840 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const first = await morning.boundingBox();
+        const second = await afternoon.boundingBox();
+        assert.ok(
+          first && second && second.y >= first.y + first.height,
+          '같은 우선순위의 촬영은 한 열로 이어진다',
+        );
+      }
+      await page.getByText('오늘 촬영 2', { exact: true }).click();
+      await page.waitForURL((url) => url.searchParams.get('group') === 'today');
+      await page.waitForFunction(
+        () =>
+          !document.body.innerText.includes('미확정 고객') &&
+          document.body.innerText.includes('오후 고객'),
+      );
       assert.equal(new URL(page.url()).searchParams.get('group'), 'today');
+      await page.setViewportSize({ width: 390, height: 840 });
+      await page.getByRole('button', { name: /검색·필터.*오늘 촬영/ }).waitFor();
       await page.goBack();
       await page.getByRole('link', { name: /미확정 고객/ }).waitFor();
       assert.ok(listRequests.some(([, group]) => group === 'today'));
