@@ -1216,6 +1216,7 @@ __metadata:
   dependencies:
     "@manspick/contracts": "workspace:*"
     "@manspick/domain": "workspace:*"
+    "@manspick/web": "workspace:*"
     "@nestjs/common": "npm:12.4.2"
     "@nestjs/core": "npm:12.4.2"
     "@nestjs/platform-express": "npm:12.4.2"

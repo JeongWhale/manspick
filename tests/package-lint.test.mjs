@@ -49,6 +49,10 @@ tester.run('package-boundaries', plugin.rules['package-boundaries'], {
       code: "import { DomainError } from '@manspick/domain';",
     },
     {
+      filename: file('apps/server/src/notifications/templates.ts'),
+      code: "import { dateTime } from '@manspick/web/format';",
+    },
+    {
       filename: file('packages/web/src/proxy/proxy-request.ts'),
       code: "const worker = import('cloudflare:workers');",
     },
@@ -69,6 +73,11 @@ tester.run('package-boundaries', plugin.rules['package-boundaries'], {
     {
       filename: file('packages/domain/src/rules.ts'),
       code: "import { api } from '@manspick/web/client';",
+      errors: [{ messageId: 'boundary' }],
+    },
+    {
+      filename: file('apps/server/src/http/app.ts'),
+      code: "import { proxyRequest } from '@manspick/web/proxy';",
       errors: [{ messageId: 'boundary' }],
     },
     {

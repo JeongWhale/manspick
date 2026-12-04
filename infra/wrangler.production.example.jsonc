@@ -24,8 +24,13 @@
     "STAFF_FIXTURE_LOGIN": "false",
     "STAFF_EMAIL_DOMAIN": "example.com",
     "STAFF_EMAIL_FROM": "login@example.com",
-    // 직원 알림 운영 시작 시각을 UTC로 지정합니다. 이 시각 이후의 새 알림만 발송합니다.
+    // 솔라피 채널 및 승인 템플릿 ID를 입력하고, 직원 알림을 시작할 UTC 시각을 지정합니다.
+    // "SOLAPI_PF_ID": "KA01PF...",
+    // "SOLAPI_TEMPLATE_ASSIGNMENT": "KA01TP...",
+    // "SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED": "KA01TP...",
     // "STAFF_KAKAO_START_AT": "YYYY-MM-DDTHH:MM:SSZ",
+    // 이전 주문에서 아직 발송을 시도하지 않은 고객 링크에 사용할 승인 템플릿입니다.
+    // "SOLAPI_TEMPLATE_BOOKING_RECEIVED": "KA01TP...",
   },
   "d1_databases": [
     {
@@ -37,7 +42,8 @@
   ],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "manspick-media-example" }],
   "send_email": [{ "name": "EMAIL" }],
-  // 계약한 발송사 어댑터를 KAKAO_ALIMTALK 서비스 바인딩으로 연결합니다.
+  // SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_STAFF_RECIPIENTS는 Worker secret으로 등록합니다.
+  // 기존 어댑터로 시작한 건을 처리하는 환경에서만 사용합니다. 바인딩이 있으면 신규 건에도 우선합니다.
   // "services": [
   //   { "binding": "KAKAO_ALIMTALK", "service": "company-alimtalk-adapter" },
   //   { "binding": "STAFF_KAKAO", "service": "company-staff-kakao-adapter" },

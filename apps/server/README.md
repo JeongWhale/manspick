@@ -34,13 +34,54 @@ yarn dev:server
 
 운영 결제창을 발급할 때 익명 랜딩 세션과 주문을 연결합니다. 해당 주문의 최초 승인 통보가 맞춤설계 전환 지표에 반영됩니다. 직원용 `GET /api/analytics/metrics?days=7&device=all`은 최근 7일과 직전 7일을 한국 날짜로 비교합니다. 기간은 7·30일, 기기는 `all`·`mobile`·`desktop` 중 선택합니다.
 
-직원 개인 카카오 알림은 직원별 수신자를 등록한 발송사 어댑터를 `STAFF_KAKAO`에 바인딩하고 `STAFF_KAKAO_START_AT`에 운영 시작 시각을 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정하면 활성화됩니다. 0022 마이그레이션 후 생성되고 운영 시작 시각 이후에 기록된 배정·일정 확정 건만 5분 주기 작업이 전송합니다. 로컬·공개 테스트는 실제 발송을 하지 않습니다.
-
-어댑터는 `POST /notifications`의 `staffId`를 해당 직원의 등록 수신자에 매핑합니다. 본문에 `template`(`assignment` 또는 `schedule_confirmed`)과 `bookingId`가 있으며, 확정 알림에는 `startsAt`과 `location`이 포함됩니다. 동일한 `Idempotency-Key`는 한 번만 처리하고 발송 요청을 수락했을 때만 2xx를 반환해야 합니다. Worker는 매번 현재 담당자·예약·직원 계정 상태를 확인합니다. 일시 장애는 최대 8회까지 시도하고, 영구 거절·시도 소진은 직원 수신함에 실패로 표시합니다.
-
 - Worker가 isolate에서 Nest 앱을 한 번 부팅하고 `cloudflare:node`의 `handleAsNodeRequest()`로 Express에 요청을 전달합니다. 원본 Fetch 요청과 바인딩은 `AsyncLocalStorage`로 요청마다 분리합니다. Origin과 접근 권한을 먼저 확인한 뒤 본문을 한 번만 읽습니다. [Worker 진입점](src/runtime/worker-handler.ts) · [HTTP 설정](src/http/app.ts)
 - Wrangler 빌드는 생성자 타입의 decorator metadata를 생성하지 않습니다. 의존성은 명시적 `@Inject()` 또는 factory provider로 주입합니다. 기능 모듈과 전역 가드·예외 필터는 앱 모듈에서 조립합니다. [앱 모듈](src/app.module.ts)
 - 서버는 Workers의 Node HTTP 호환 계층에서 실행합니다. 번들 검사 후 실제 환경에서 상태 확인, 로그인, 보호된 파일 다운로드를 점검합니다. [로컬 Wrangler 설정](../../infra/wrangler.jsonc) · [Node HTTP 어댑터 테스트](../../tests/nest-http.test.ts)
+
+## 솔라피 카카오 알림톡
+
+API Worker가 솔라피로 정보성 카카오 알림톡(`ATA`)을 보냅니다. 현재 자동 발송 대상은 직원의 촬영 배정과 일정 확정입니다. 이전 버전에서 대기 중인 고객 예약 링크도 처리합니다. 신규 주문의 개인 링크 발급과 어드민의 수동 안내는 자동 발송 대상에서 제외합니다. SMS 대체발송은 꺼 두었습니다. [솔라피 알림톡 규격](https://solapi.com/developers/api/messages-ata)
+
+### 운영 설정
+
+1. 솔라피에 카카오 비즈니스 채널을 연동해 `pfId`를 발급받고 사용할 템플릿의 검수를 마칩니다. 아래 변수명은 대소문자와 `#{…}` 표기까지 승인본과 일치해야 합니다. [솔라피 채널·템플릿 등록 안내](https://guide.solapi.com/f32847ef-390e-4d1f-a724-e2d019d7901e)
+2. 운영 D1에 [0030 마이그레이션](../../infra/migrations/0030_solapi_deliveries.sql)까지 적용하고, API Worker에 `SOLAPI_API_KEY`와 `SOLAPI_API_SECRET`을 각각 secret으로 등록합니다. 예를 들어 `yarn wrangler secret put SOLAPI_API_SECRET --config infra/wrangler.production.jsonc`를 실행하면 값을 입력할 수 있습니다. Worker가 요청마다 시각과 난수로 HMAC-SHA256 서명을 생성합니다. [솔라피 인증](https://solapi.com/developers/api/authentication-api-key)
+3. Worker 변수 `SOLAPI_PF_ID`에는 채널 ID를, 아래 각 변수에는 승인된 템플릿 ID를 지정합니다. 직원용은 두 템플릿을 함께 설정합니다. [설정 예시](../../infra/wrangler.production.example.jsonc)
+
+| 발송 대상             | 템플릿 ID 설정                       | 승인본에서 사용할 변수                                  |
+| --------------------- | ------------------------------------ | ------------------------------------------------------- |
+| 직원 배정             | `SOLAPI_TEMPLATE_ASSIGNMENT`         | `#{bookingId}`                                          |
+| 직원 일정 확정        | `SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED` | `#{bookingId}`, `#{startsAt}`(서울 시간), `#{location}` |
+| 이전 주문의 예약 링크 | `SOLAPI_TEMPLATE_BOOKING_RECEIVED`   | `#{url}`(전체 URL)                                      |
+
+직원용은 `SOLAPI_STAFF_RECIPIENTS` secret에 직원 ID와 휴대전화의 JSON 객체(예시 `{"staff-123":"01000000001"}`)를 넣고 `STAFF_KAKAO_START_AT`을 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정합니다. 5분 주기 작업은 이 시각 이후의 알림에서 현재 배정을 확인한 뒤 등록된 직원 번호로 보냅니다. 과거 주문의 링크를 처리하려면 기존 암호문을 열 수 있는 `BOOKING_LINK_ENCRYPTION_KEY`도 필요합니다.
+
+기존 서비스 바인딩(`STAFF_KAKAO`, `KAKAO_ALIMTALK`)을 사용하는 환경에서는 해당 바인딩이 신규 건에 우선합니다. 전환 시 기존 어댑터의 대기 건을 먼저 마친 후 바인딩을 제거합니다. 이미 한 번 시도한 건은 최초 발송사에 고정됩니다.
+
+### 다른 서버 기능에서 호출하기
+
+서버에서 발송할 업무 이벤트와 수신자를 결정한 뒤 공용 함수를 호출합니다. 수신번호는 국내 `010` 휴대전화 번호를 사용하며 하이픈 표기와 `+82 10` 표기도 지원합니다. 같은 일정 변경을 재처리할 때는 저장해 둔 이벤트 ID와 수신자 ID로 같은 `deliveryKey`를 구성합니다. 실제로 일정이 다시 바뀌면 새 이벤트 ID를 씁니다. 키는 100자 이하의 내부 식별자로 정하고, 전화번호나 개인 링크는 넣지 않습니다. [공용 발송 함수](src/notifications/send-alimtalk.ts)
+
+```ts
+import { sendAlimtalk } from '../notifications/send-alimtalk.ts';
+
+const result = await sendAlimtalk(env, {
+  deliveryKey: `schedule:${event.id}:${recipient.id}`,
+  to: recipient.phone,
+  templateId: approvedTemplateId,
+  variables: { '#{bookingId}': booking.id, '#{startsAt}': startsAtLabel, '#{location}': location },
+});
+```
+
+| `result.status` | 호출자가 할 일                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `accepted`      | `groupId`와 `messageId`로 솔라피 접수를 추적합니다. 최종 발송 결과는 솔라피 내역에서 확인합니다.                       |
+| `retryable`     | 대기열에서 같은 키·수신자·변수로 나중에 재시도합니다. 요청 한도 초과 또는 다른 실행이 접수 중인 경우입니다.            |
+| `rejected`      | 오류 코드를 확인합니다. 수신번호·템플릿 거절, 동일 키에 다른 내용 사용 등이 해당합니다.                                |
+| `unknown`       | 자동 발송을 멈춥니다. 솔라피 내역을 해당 시각과 수신번호로 조회한 뒤 메시지의 `customFields.deliveryKey`를 대조합니다. |
+| `disabled`      | 발송 환경과 자격 증명을 확인합니다. 로컬·체험·테스트 환경은 요청을 보내지 않습니다.                                    |
+
+접수 응답을 잃거나 Worker가 전송 중 종료되더라도 같은 키로 두 번째 요청을 보내지 않습니다. D1의 `solapi_deliveries`에서 `unknown` 또는 오래된 `submitting` 건을 찾을 수 있습니다. 솔라피 상태 코드 `2000`은 정상 접수, `4000`은 정상 발송 완료를 뜻합니다. [메시지 발송 응답](https://solapi.com/developers/api/messages) · [솔라피 발송 내역 조회](https://solapi.com/developers/api/msg-getList) · [상태 코드](https://solapi.com/developers/api/msg-groups-getGroupMessageList)
 
 ## 인증과 업무 변경
 

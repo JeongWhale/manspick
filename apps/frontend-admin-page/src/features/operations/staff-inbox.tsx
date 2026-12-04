@@ -52,8 +52,8 @@ export function StaffInbox() {
                     ? '수신함에 기록됨'
                     : '카카오 발송 대기'
                   : m.status === 'sent'
-                    ? '발송 완료'
-                    : '발송 실패'}
+                    ? '카카오 발송 접수'
+                    : '카카오 발송 확인 필요'}
               </Badge>
             </li>
           ))}

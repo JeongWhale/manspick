@@ -27,6 +27,13 @@ export interface Env {
   KAKAO_ALIMTALK?: { fetch(request: Request): Promise<Response> };
   STAFF_KAKAO?: { fetch(request: Request): Promise<Response> };
   STAFF_KAKAO_START_AT?: string;
+  SOLAPI_API_KEY?: string;
+  SOLAPI_API_SECRET?: string;
+  SOLAPI_PF_ID?: string;
+  SOLAPI_STAFF_RECIPIENTS?: string;
+  SOLAPI_TEMPLATE_ASSIGNMENT?: string;
+  SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED?: string;
+  SOLAPI_TEMPLATE_BOOKING_RECEIVED?: string;
   BOOKING_LINK_ENCRYPTION_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

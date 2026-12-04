@@ -1,6 +1,7 @@
 // 가상 발송기를 사용해 직원 알림의 담당 범위와 재시도·과거 기록 보호를 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { dateTime } from '@manspick/web/format';
 import { retryStaffNotifications } from '../apps/server/src/notifications/staff-kakao.ts';
 import { health } from '../apps/server/src/runtime/health.ts';
 import { start } from '../apps/server/src/booking/start.ts';
@@ -169,4 +170,111 @@ test('retries stop at the limit and a cancelled booking is never dispatched', as
   assert.equal(get('cancelled').status, 'cancelled');
   assert.equal(sent.length, 8);
   assert.deepEqual([...new Set(sent.map((message) => message.key))], ['exhausted']);
+});
+
+test('Solapi sends each approved staff template with the registered mobile and Seoul schedule', async (t) => {
+  const { db, env, insert, get } = fixture();
+  t.after(() => db.close());
+  delete env.STAFF_KAKAO;
+  Object.assign(env, {
+    SOLAPI_API_KEY: 'test-key',
+    SOLAPI_API_SECRET: 'test-secret',
+    SOLAPI_PF_ID: 'KA01PF-test',
+    SOLAPI_TEMPLATE_ASSIGNMENT: 'KA01TP-assignment',
+    SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED: 'KA01TP-schedule',
+    SOLAPI_STAFF_RECIPIENTS: JSON.stringify({ 'demo-director': '010-1234-5678' }),
+  });
+  const sent: {
+    to: string;
+    kakaoOptions: { templateId: string; variables: Record<string, string> };
+  }[] = [];
+  const transport = t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { messages } = await new Request(input, init).json<{ messages: typeof sent }>();
+      sent.push(...messages);
+      return Response.json({
+        failedMessageList: [],
+        groupInfo: { groupId: 'G4V-test', count: { registeredSuccess: 1, registeredFailed: 0 } },
+        messageList: [{ messageId: 'M4V-test', statusCode: '2000' }],
+      });
+    },
+  );
+  db.exec(`INSERT INTO booking_time_options VALUES('confirmed-test','demo-preparation','2027-01-02T04:00:00Z');
+    INSERT INTO booking_confirmations VALUES('demo-preparation','confirmed-test','demo-director','성수역','2026-01-01T01:00:00Z','2027-01-02T04:00:00Z','2027-01-02T06:00:00Z')`);
+  insert('solapi-assign');
+  insert('solapi-confirm', 'schedule_confirmed');
+  env.STAFF_WORKSPACE = 'demo';
+  await retryStaffNotifications(env);
+  assert.equal(
+    (await health(new Request('https://example.test/api/health'), env)).externalMessages,
+    false,
+  );
+  assert.equal(transport.mock.callCount(), 0);
+  delete env.STAFF_WORKSPACE;
+  await Promise.all([retryStaffNotifications(env), retryStaffNotifications(env)]);
+  await retryStaffNotifications(env);
+  assert.equal(transport.mock.callCount(), 2);
+  assert.ok(sent.every((message) => message.to === '01012345678'));
+  assert.deepEqual(
+    sent.find((message) => message.kakaoOptions.templateId === 'KA01TP-assignment')?.kakaoOptions
+      .variables,
+    { '#{bookingId}': 'demo-preparation' },
+  );
+  assert.deepEqual(
+    sent.find((message) => message.kakaoOptions.templateId === 'KA01TP-schedule')?.kakaoOptions
+      .variables,
+    {
+      '#{bookingId}': 'demo-preparation',
+      '#{startsAt}': dateTime('2027-01-02T04:00:00Z'),
+      '#{location}': '성수역',
+    },
+  );
+  assert.equal(get('solapi-assign').status, 'sent');
+  assert.equal(get('solapi-confirm').status, 'sent');
+
+  env.SOLAPI_STAFF_RECIPIENTS = JSON.stringify({ 'other-employee': '01012345678' });
+  insert('no-phone');
+  await retryStaffNotifications(env);
+  assert.equal(get('no-phone').status, 'failed');
+  assert.equal(transport.mock.callCount(), 2);
+
+  env.SOLAPI_STAFF_RECIPIENTS = JSON.stringify({ 'demo-director': '01012345678' });
+  db.exec(
+    "UPDATE shoots SET package_snapshot=json_set(package_snapshot,'$.customerPageFixture',id) WHERE id='demo-preparation'",
+  );
+  insert('fixture-assignment');
+  await retryStaffNotifications(env);
+  assert.equal(get('fixture-assignment').status, 'cancelled');
+  assert.equal(transport.mock.callCount(), 2);
+});
+
+test('unavailable pinned gateways cannot consume Solapi worker slots or reroute prior attempts', async (t) => {
+  const { db, env, insert, get } = fixture();
+  t.after(() => db.close());
+  delete env.STAFF_KAKAO;
+  Object.assign(env, {
+    SOLAPI_API_KEY: 'test-key',
+    SOLAPI_API_SECRET: 'test-secret',
+    SOLAPI_PF_ID: 'KA01PF-test',
+    SOLAPI_TEMPLATE_ASSIGNMENT: 'KA01TP-assignment',
+    SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED: 'KA01TP-schedule',
+    SOLAPI_STAFF_RECIPIENTS: JSON.stringify({ 'demo-director': '01012345678' }),
+  });
+  for (let i = 0; i < 20; i++) insert('old-' + i);
+  db.exec(
+    "UPDATE staff_notifications SET delivery_provider='gateway',delivery_attempts=1 WHERE id LIKE 'old-%'",
+  );
+  db.exec("UPDATE staff_notifications SET delivery_provider=NULL WHERE id='old-0'");
+  insert('solapi');
+  const transport = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('response lost');
+  });
+  await retryStaffNotifications(env);
+  await retryStaffNotifications(env);
+  assert.equal(transport.mock.callCount(), 1);
+  assert.equal(get('solapi').status, 'failed');
+  assert.equal(get('old-0').status, 'pending');
+  assert.equal(get('old-0').delivery_attempts, 1);
 });

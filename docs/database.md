@@ -62,3 +62,5 @@ erDiagram
 | `landing_checkout_attributions`                    | 운영 결제창 발급 시 주문 번호·구성·금액과 랜딩 세션을 연결한다. 서명을 검증한 최초 승인 통보에 거래 번호와 승인 시점을 기록한다.                                                          |
 
 기존 SQL에서 사용하는 `addons`, `surveys`, `shoot_plans`, `notes`, `timeline`, `director_skills`는 현재 테이블을 가리키는 호환 뷰다. 뷰와 트리거를 변경할 때는 기존 촬영과 업로드가 새 경로에서도 조회·저장되는지 확인한다. [예약 DB 테스트](../tests/booking-operations.test.ts)
+
+외부 알림을 처음 시도할 때 대기열의 `delivery_provider`를 고정한다. 솔라피에 보내는 건은 `solapi_deliveries.delivery_key`로 한 번만 선점하고, 요청 내용의 해시와 접수 결과·메시지 ID를 기록한다. 전화번호와 템플릿 변수의 원문은 이 테이블에 저장하지 않는다. [솔라피 마이그레이션](../infra/migrations/0030_solapi_deliveries.sql)

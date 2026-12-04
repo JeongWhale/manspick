@@ -56,8 +56,7 @@ test('new and repeated orders never issue or enqueue a personal link even with a
   assert.equal(messages.length, 0);
 });
 
-test('an encrypted notification queued by a previous release can finish its retry', async () => {
-  const { db, env, submit, messages, phone } = booking([503, 202]);
+async function enqueueLegacyLink({ db, env, submit, phone }: ReturnType<typeof booking>) {
   await submit();
   const shootId = bookedShootId(db, phone);
   const message = {
@@ -83,6 +82,14 @@ test('an encrypted notification queued by a previous release can finish its retr
   db.prepare(
     "INSERT INTO booking_link_notifications(shoot_id,state,payload) VALUES(?,'pending',?)",
   ).run(shootId, payload);
+  return { shootId, message };
+}
+
+test('an encrypted notification queued by a previous release can finish its retry', async (t) => {
+  const fixture = booking([503, 202]);
+  const { db, env, messages } = fixture;
+  t.after(() => db.close());
+  const { shootId, message } = await enqueueLegacyLink(fixture);
   await retryBookingLinkNotifications(env);
   assert.deepEqual(messages, [{ id: shootId, body: message }]);
   assert.equal(db.prepare('SELECT state FROM booking_link_notifications').get()?.state, 'pending');
@@ -95,5 +102,60 @@ test('an encrypted notification queued by a previous release can finish its retr
   assert.equal(messages.length, 2);
   const row = db.prepare('SELECT state,payload FROM booking_link_notifications').get();
   assert.equal(row?.state, 'accepted');
+  assert.equal(row?.payload, null);
+});
+
+test('Solapi processes an existing encrypted booking link and retains the provider across retries', async (t) => {
+  const fixture = booking([]);
+  const { db, env, messages } = fixture;
+  t.after(() => db.close());
+  const { shootId, message } = await enqueueLegacyLink(fixture);
+  const gateway = env.KAKAO_ALIMTALK;
+  delete env.KAKAO_ALIMTALK;
+  Object.assign(env, {
+    SOLAPI_API_KEY: 'test-key',
+    SOLAPI_API_SECRET: 'test-secret',
+    SOLAPI_PF_ID: 'KA01PF-test',
+    SOLAPI_TEMPLATE_BOOKING_RECEIVED: 'KA01TP-booking',
+  });
+  const sent: {
+    to: string;
+    kakaoOptions: { templateId: string; variables: Record<string, string> };
+  }[] = [];
+  const transport = t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const payload = await new Request(input, init).json<{ messages: typeof sent }>();
+      sent.push(...payload.messages);
+      if (sent.length === 1)
+        return Response.json({ errorCode: 'TooManyRequests' }, { status: 429 });
+      return Response.json({
+        failedMessageList: [],
+        groupInfo: { groupId: 'G4V-test', count: { registeredSuccess: 1, registeredFailed: 0 } },
+        messageList: [{ messageId: 'M4V-test', statusCode: '2000' }],
+      });
+    },
+  );
+  env.CUSTOMER_TEST = true;
+  await retryBookingLinkNotifications(env);
+  assert.equal(transport.mock.callCount(), 0);
+  delete env.CUSTOMER_TEST;
+  assert.equal(await sendBookingLinkNotification(env, shootId), 'pending');
+  db.exec('UPDATE booking_link_notifications SET next_attempt_at=0');
+  env.KAKAO_ALIMTALK = gateway;
+  await retryBookingLinkNotifications(env);
+  await retryBookingLinkNotifications(env);
+  assert.equal(messages.length, 0);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].to, message.to);
+  assert.equal(sent[0].kakaoOptions.templateId, 'KA01TP-booking');
+  assert.deepEqual(sent[0].kakaoOptions.variables, { '#{url}': message.variables.url });
+  assert.deepEqual(sent[1], sent[0]);
+  const row = db
+    .prepare('SELECT state,payload,delivery_provider FROM booking_link_notifications')
+    .get();
+  assert.equal(row?.state, 'accepted');
+  assert.equal(row?.delivery_provider, 'solapi');
   assert.equal(row?.payload, null);
 });

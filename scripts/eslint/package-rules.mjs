@@ -151,8 +151,13 @@ const packageBoundaries = {
         reason = 'domain은 다른 맨즈픽 패키지에 의존하지 않습니다.';
       else if (owner === 'design-system' && target && target !== 'design-system')
         reason = '공용 UI는 업무·API 패키지에 의존하지 않습니다.';
-      else if (app === 'server' && target && !['domain', 'contracts', 'server'].includes(target))
-        reason = 'server의 공용 의존성은 domain과 contracts입니다.';
+      else if (
+        app === 'server' &&
+        target &&
+        !['domain', 'contracts', 'server'].includes(target) &&
+        source !== '@manspick/web/format'
+      )
+        reason = 'server는 domain, contracts 타입, web/format 표시 함수만 공유합니다.';
       else if (
         owner === 'contracts' &&
         (!typeOnly(node) || !['domain', 'contracts'].includes(target))

@@ -50,6 +50,8 @@ yarn dev
 
 ## Cloudflare 배포
 
+카카오톡 업무 알림은 API Worker의 공용 함수 `sendAlimtalk`로 발송합니다. 직원 배정·일정 확정에 사용하는 승인 템플릿과 새 업무에서의 호출 예시는 [솔라피 알림톡 설정과 사용법](apps/server/README.md#솔라피-카카오-알림톡)에 있습니다.
+
 [운영 API 설정](infra/wrangler.production.jsonc)은 맨즈픽 계정의 D1 `manspick-db`와 비공개 R2 `manspick-media`를 사용합니다. 세 화면 앱의 `MANSPICK_API` 바인딩은 운영 빌드에서 비공개 Worker `manspick-api`에 연결됩니다. 회사 이메일과 알림톡을 연결할 때는 [운영 설정 예시](infra/wrangler.production.example.jsonc)를 참고합니다.
 
 세 화면을 맨즈픽 계정의 Workers 기본 주소로 배포할 때는 빌드와 배포를 실행하는 PowerShell에서 다음 값을 설정합니다.
