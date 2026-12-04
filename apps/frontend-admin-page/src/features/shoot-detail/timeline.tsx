@@ -1,12 +1,13 @@
 // 누가 언제 어떤 이유로 촬영 진행을 바꿨는지 시간순 기록을 보여줍니다.
 import { statusInfo } from '@manspick/domain';
 import { useState } from 'react';
-import { Badge, Button, EmptyState, Notice, Panel } from '@manspick/design-system/components';
-import { SectionHeader } from '@manspick/design-system/patterns';
+import { Badge, Button, Notice, Panel } from '@manspick/design-system/components';
+import { Icon } from '@manspick/design-system/icons';
 import type { ShootDetail, ShootTimelinePageDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
 import styles from './shoot-detail.module.css';
+import operations from './operations.module.css';
 
 export function ShootTimeline({ shoot }: { shoot: ShootDetail }) {
   // 새 기록이 들어오면 최신 다섯 건부터 다시 시작합니다.
@@ -49,22 +50,25 @@ function TimelineEntries({ shoot }: { shoot: ShootDetail }) {
     setLimit(limit + 5);
   }
   return (
-    <Panel className={styles.stack}>
-      <SectionHeader heading="h3" title="변경 기록" />
+    <Panel className={styles.summaryPanel}>
+      <h3 className={styles.panelTitle}>
+        <Icon name="clock" size={18} />
+        변경 기록
+      </h3>
       {!shoot.timeline.length ? (
-        <EmptyState title="아직 변경 기록이 없습니다" />
+        <p className={operations.hint}>아직 변경 기록이 없습니다.</p>
       ) : (
-        <ol className={styles.timeline}>
+        <ol className={operations.timeline}>
           {entries.slice(0, limit).map((entry) => (
             <li key={entry.id}>
-              <span className={styles.timelineMarker} aria-hidden="true" />
-              <div>
+              <div className={operations.eventTitle}>
                 <strong>{entry.reason}</strong>
-                <p>
-                  {entry.actorName} · {dateTime(entry.createdAt)}
-                </p>
                 {entry.to && <Badge>{statusInfo(entry.to).label}</Badge>}
               </div>
+              <p>
+                {entry.actorName} ·{' '}
+                <time dateTime={entry.createdAt}>{dateTime(entry.createdAt)}</time>
+              </p>
             </li>
           ))}
         </ol>

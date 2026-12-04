@@ -3,6 +3,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { BOARD_STAGE_LABELS, type StaffRole } from '@manspick/domain';
 import { Badge, Button, Loading, Notice } from '@manspick/design-system/components';
+import { Icon } from '@manspick/design-system/icons';
 import { BoardStageBadge } from '../board/board-stage-badge';
 import { CustomerManage, FieldChecklist } from '../director';
 import { detailScreen } from '../workspace/model';
@@ -78,26 +79,35 @@ export function ShootDetailScreen({
             <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />
           ) : (
             <>
-              <div className={styles.row}>
-                <Button size="sm" variant="secondary" onClick={() => setTab('overview')}>
-                  ← 고객 상세
+              <nav aria-label="고객 상세 메뉴" className={styles.detailNav}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leadingIcon={<Icon name="back" size={16} />}
+                  onClick={() => setTab('overview')}
+                >
+                  고객 상세
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setTab('survey')}>
-                  설문
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setTab('photos')}>
-                  예약 내부 사진
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setTab('requests')}>
-                  요청
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setTab('timeline')}>
-                  타임라인
-                </Button>
+                {Object.entries({
+                  survey: '설문',
+                  photos: '예약 내부 사진',
+                  requests: '고객 요청',
+                  timeline: '변경 기록',
+                }).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    size="sm"
+                    variant="ghost"
+                    aria-current={tab === value ? 'page' : undefined}
+                    onClick={() => setTab(value)}
+                  >
+                    {label}
+                  </Button>
+                ))}
                 <Button size="sm" variant="ghost" loading={loading} onClick={reload}>
                   새로고침
                 </Button>
-              </div>
+              </nav>
               {tab === 'survey' ? (
                 <ShootSurvey shoot={shoot} />
               ) : tab === 'photos' ? (

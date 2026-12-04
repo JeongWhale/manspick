@@ -66,6 +66,7 @@ export function AssignmentDialog({
   return (
     <>
       <Button
+        size="sm"
         variant="secondary"
         disabled={busy || !shoot.capabilities.includes('assign_staff')}
         onClick={() => {

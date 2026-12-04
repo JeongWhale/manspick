@@ -50,16 +50,17 @@ export function BookingHistory({ shootId, children }: { shootId: string; childre
 
   const otherBookings = history?.bookings.filter((booking) => booking.id !== shootId) ?? [];
   return (
-    <Panel className={styles.summaryPanel} aria-label="주문 · 촬영">
+    <Panel className={styles.bookingPanel} aria-label="주문 · 촬영">
       <h2 className={styles.panelTitle}>
-        <Icon name="calendar" size={18} />
+        <Icon name="solar/tag-price-bold" size={18} />
         {history?.bookings[0]?.id === shootId ? '최근 주문 · 촬영' : '주문 · 촬영'}
       </h2>
       {children}
-      <div className={styles.scheduleSection}>
+      <div className={styles.historyFooter}>
         <Button
           size="sm"
-          variant="secondary"
+          variant="ghost"
+          trailingIcon={<Icon name="solar/alt-arrow-down-linear" size={16} />}
           disabled={!history && !error}
           aria-expanded={expanded}
           aria-controls={listId}

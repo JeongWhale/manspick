@@ -17,7 +17,7 @@ export function StaffSchedulePicker({ shoot, busy, perform }: Props) {
 
   if (!open)
     return (
-      <Button variant="secondary" disabled={busy} onClick={() => setOpen(true)}>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen(true)}>
         {hasSchedule ? '일정 변경' : '일정 확정'}
       </Button>
     );

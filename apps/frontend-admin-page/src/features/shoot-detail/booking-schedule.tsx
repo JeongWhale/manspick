@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import type { ShootDetail } from '@manspick/contracts';
 import { Button, Panel } from '@manspick/design-system/components';
-import { SelectField, TextField, InfoRow } from '@manspick/design-system/patterns';
+import { Icon } from '@manspick/design-system/icons';
+import { SelectField, TextField } from '@manspick/design-system/patterns';
 import { dateTime } from '@manspick/web/format';
+import { koreaDate } from '@manspick/domain';
 import type { PerformAction } from './use-shoot-detail';
 import { StaffSchedulePicker } from './staff-schedule-picker';
 import styles from './shoot-detail.module.css';
@@ -32,45 +34,33 @@ export function BookingSchedule({
     shoot.capabilities.includes('confirm_schedule') &&
     options.length > 0;
   const selected = options.find((option) => option.id === confirmed?.optionId);
+  const otherOptions = options.filter((option) => option.id !== confirmed?.optionId);
+  const scheduledAt = selected
+    ? `${selected.date}T${selected.time}:00+09:00`
+    : (confirmed || !options.length) && shoot.startsAt;
+  const meetingPlace = confirmed?.location || shoot.preparation?.location.meetingPlace;
   const Container = embedded ? 'div' : Panel;
   const Heading = embedded ? 'h3' : 'h2';
   return (
-    <Container className={embedded ? styles.scheduleSection : styles.stackSmall}>
-      <Heading className={styles.panelTitle}>예약 일정</Heading>
-      <InfoRow
-        label="확정 일정"
-        value={
-          selected
-            ? `${selected.date} ${selected.time}`
-            : (confirmed || !options.length) && shoot.startsAt
-              ? dateTime(shoot.startsAt)
-              : '일정 확정 전'
-        }
-      />
-      <InfoRow
-        label="촬영 장소"
-        value={confirmed?.location || shoot.preparation?.location.meetingPlace || '미정'}
-      />
-      {options.length > 0 && (
-        <>
-          <h3>고객 희망 일정</h3>
-          {!confirmed && !shoot.survey?.submittedAt && !editable && !staffSchedule && (
-            <p>고객이 설문을 제출하면 담당 디렉터가 일정을 확정할 수 있습니다.</p>
-          )}
-          <ul>
-            {options.map((option) => (
-              <li key={option.id}>
-                {option.date} {option.time}
-                {option.id === confirmed?.optionId
-                  ? ' · 확정'
-                  : option.available === false
-                    ? ' · 현재 선택 불가'
-                    : ''}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+    <Container className={styles.scheduleCard}>
+      <div className={styles.scheduleSummary}>
+        <Heading>
+          <Icon name="calendar" size={16} />
+          예약 일정
+        </Heading>
+        {scheduledAt ? (
+          <time dateTime={scheduledAt}>
+            {koreaDate(new Date(scheduledAt)).slice(0, 4)}.
+            {dateTime(scheduledAt, 'compact').replace('/', '.')}
+          </time>
+        ) : (
+          <strong>일정 확정 전</strong>
+        )}
+        <p>
+          <Icon name="customer/location" size={16} />
+          {meetingPlace || '촬영 장소 미정'}
+        </p>
+      </div>
       {staffSchedule && (
         <StaffSchedulePicker
           key={`${shoot.id}:${shoot.directorId}`}
@@ -81,6 +71,7 @@ export function BookingSchedule({
       )}
       {editable && confirmed && !editingOptionId && (
         <Button
+          size="sm"
           variant="secondary"
           disabled={busy}
           onClick={() => {
@@ -154,6 +145,22 @@ export function BookingSchedule({
             </Button>
           )}
         </form>
+      )}
+      {otherOptions.length > 0 && (
+        <div className={styles.proposedDates}>
+          <strong>{confirmed ? '다른 희망 일정' : '고객 희망 일정'}</strong>
+          <ul>
+            {otherOptions.map((option) => (
+              <li key={option.id}>
+                {option.date} {option.time}
+                {option.available === false ? ' · 현재 선택 불가' : ''}
+              </li>
+            ))}
+          </ul>
+          {!confirmed && !shoot.survey?.submittedAt && !editable && !staffSchedule && (
+            <p>고객이 설문을 제출하면 담당 디렉터가 일정을 확정할 수 있습니다.</p>
+          )}
+        </div>
       )}
     </Container>
   );

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { ShootDetail } from '@manspick/contracts';
 import { Badge, Button, Notice } from '@manspick/design-system/components';
+import { Icon } from '@manspick/design-system/icons';
 import { Dialog, TextArea } from '@manspick/design-system/patterns';
 import { dateTime } from '@manspick/web/format';
 import type { PerformAction } from './use-shoot-detail';
@@ -31,7 +32,9 @@ export function InternalMemoButton({
     <>
       <span className={styles.trigger}>
         <Button
+          size="sm"
           variant="secondary"
+          leadingIcon={<Icon name="solar/document-text-bold" size={16} />}
           aria-label={`내부 메모 ${count}개`}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}

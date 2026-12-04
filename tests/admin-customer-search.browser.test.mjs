@@ -358,6 +358,7 @@ test(
       const info = page.getByRole('region', { name: '기본 정보와 유저 설문 조사' });
       const order = page.getByRole('region', { name: '주문 · 촬영', exact: true });
       await order.getByRole('heading', { name: '최근 주문 · 촬영' }).waitFor();
+      assert.equal(await order.getByText('100,000원', { exact: true }).count(), 1);
       assert.ok(await info.getByRole('heading', { name: '유저 설문 조사' }).isVisible());
       assert.ok(await order.getByRole('button', { name: '담당자 변경' }).isVisible());
       for (const width of [390, 1440]) {
@@ -369,7 +370,7 @@ test(
         const orderBox = await order.boundingBox();
         assert.ok(
           width === 390
-            ? profileBox.y + profileBox.height <= orderBox.y
+            ? orderBox.y + orderBox.height <= profileBox.y
             : profileBox.x + profileBox.width <= orderBox.x,
         );
         assert.equal(
