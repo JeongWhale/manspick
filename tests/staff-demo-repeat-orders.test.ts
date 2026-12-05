@@ -18,14 +18,22 @@ test('반복 주문 고객을 검색하면 각 주문의 실제 촬영 단계와
   const { env, db } = setup();
   t.after(() => db.close());
   db.exec(fixture);
+  db.exec(
+    "UPDATE staff_demo_customers SET name='3번주문유저' WHERE id IN ('demo-repeat-customer-3','demo-repeat-contact-3-2')",
+  );
   db.exec(fixture);
+  assert.equal(
+    db.prepare("SELECT name FROM staff_demo_customers WHERE id='demo-repeat-contact-3-2'").get()
+      ?.name,
+    '3번째 주문유저',
+  );
   const demo = staffDemoEnvironment(env);
   for (const [total, stages] of [
     [2, [2, 6]],
     [3, [1, 2, 6]],
     [4, [2, 4, 5, 6]],
   ] as const) {
-    const name = total + '번주문유저';
+    const name = total + '번째 주문유저';
     const [entry] = (await listCustomers(demo, staff, new URLSearchParams({ q: name }))).customers;
     assert.equal(entry?.name, name);
     assert.equal(entry.id, 'demo-repeat-customer-' + total);

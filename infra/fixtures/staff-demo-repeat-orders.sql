@@ -1,10 +1,11 @@
 -- 직원 체험 고객 세 명의 재주문 기록을 만듭니다. 재실행해도 기존 예약과 메모는 보존합니다.
 INSERT INTO staff_demo_customers(id,name,phone) VALUES
-  ('demo-repeat-customer-2','2번주문유저','01000009202'),
-  ('demo-repeat-customer-3','3번주문유저','01000009203'),
-  ('demo-repeat-customer-4','4번주문유저','01000009204'),
-  ('demo-repeat-contact-3-2','3번주문유저','01000009302')
-ON CONFLICT(id) DO NOTHING;
+  ('demo-repeat-customer-2','2번째 주문유저','01000009202'),
+  ('demo-repeat-customer-3','3번째 주문유저','01000009203'),
+  ('demo-repeat-customer-4','4번째 주문유저','01000009204'),
+  ('demo-repeat-contact-3-2','3번째 주문유저','01000009302')
+ON CONFLICT(id) DO UPDATE SET name=excluded.name
+WHERE staff_demo_customers.name=replace(excluded.name,'번째 주문유저','번주문유저');
 
 INSERT INTO staff_demo_customer_social_accounts(id,customer_id,provider,provider_subject,created_at)
 SELECT id||'-account',id,'google','fixture-'||id,created_at FROM staff_demo_customers
