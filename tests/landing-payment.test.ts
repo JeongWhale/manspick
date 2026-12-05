@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
+import type { LandingCheckoutResultDTO, LandingPaymentProvidersDTO } from '@manspick/contracts';
 import { setup } from './helpers/booking-db.ts';
 import { handleRequest } from './helpers/server.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
@@ -201,4 +202,196 @@ test('a signed first approval credits its issued production checkout once', asyn
     matched.all().map((row) => ({ ...row })),
     [{ order_no: order, session_id: firstSession }],
   );
+});
+
+const kovan = {
+  KOVAN_MID: 'kovan-merchant',
+  KOVAN_API_KEY: '0123456789abcdef0123456789abcdef',
+  KOVAN_PAY_URL: 'https://kovan.example.test/',
+};
+
+test('provider buttons report readiness and explicit selection never falls back', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  context.mock.method(console, 'error', () => {});
+  const fetch = context.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('provider down');
+  });
+  const both = { ...env, ...configured, ...kovan };
+  const providers = async (settings: Env) => {
+    const response = await handleRequest(
+      new Request(site + '/api/pay/providers', { headers: { 'X-Manspick-Surface': 'landing' } }),
+      settings,
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return ((await response.json()) as { data: LandingPaymentProvidersDTO }).data;
+  };
+  assert.deepEqual(await providers(env), { buttons: ['lucy', 'kovan'], ready: [] });
+  assert.deepEqual(await providers({ ...both, KOVAN_PAY_URL: 'http://kovan.example.test' }), {
+    buttons: ['lucy', 'kovan'],
+    ready: ['lucy'],
+  });
+  assert.deepEqual(await providers({ ...both, PAY_PROVIDER: 'kovan' }), {
+    buttons: [],
+    ready: ['lucy', 'kovan'],
+  });
+  const missing = await post({ ...env, ...configured }, 'checkout', {
+    ...buyer,
+    provider: 'kovan',
+  });
+  assert.equal(missing.status, 503);
+  assert.equal(
+    ((await missing.json()) as { error: { code: string } }).error.code,
+    'PROVIDER_NOT_READY',
+  );
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal((await post(both, 'checkout', { ...buyer, provider: 'lucy' })).status, 502);
+  assert.equal(fetch.mock.callCount(), 1);
+  for (const settings of [{ ...both, PAY_PROVIDER: 'lucy' }, both]) {
+    const fallback = await post(settings, 'checkout', buyer);
+    assert.equal(
+      ((await fallback.json()) as { data: LandingCheckoutResultDTO }).data.provider,
+      'kovan',
+    );
+  }
+  assert.equal(fetch.mock.callCount(), 3);
+  const primary = await post({ ...both, PAY_PROVIDER: 'kovan' }, 'checkout', {
+    ...buyer,
+    provider: 'lucy',
+  });
+  assert.equal(
+    ((await primary.json()) as { data: LandingCheckoutResultDTO }).data.provider,
+    'kovan',
+  );
+  assert.equal(fetch.mock.callCount(), 3);
+});
+
+test('KOVAN issues a signed browser form and only counts a verified first notification', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  const logs = context.mock.method(console, 'info', () => {});
+  context.mock.method(console, 'error', () => {});
+  const live = { ...env, ...kovan };
+  const sessionId = crypto.randomUUID();
+  const checkout = async (mobile: boolean) => {
+    const res = await post(live, 'checkout', {
+      ...buyer,
+      mobile,
+      amount: 1,
+      provider: 'kovan',
+      sessionId,
+    });
+    assert.equal(res.status, 200);
+    const body: {
+      data: {
+        provider: string;
+        orderNo: string;
+        amount: number;
+        form: { method: string; action: string; fields: Record<string, string> };
+      };
+    } = await res.json();
+    return body.data;
+  };
+  const desktop = await checkout(false);
+  const mobile = await checkout(true);
+  assert.equal(mobile.form.action, 'https://kovan.example.test/mobilepage/common/mainFrame.pay');
+  assert.equal(desktop.form.action, 'https://kovan.example.test/paypage/common/mainFrame.pay');
+  const {
+    form: { fields: f },
+    orderNo,
+  } = desktop;
+  assert.equal(desktop.provider, 'kovan');
+  assert.equal(desktop.form.method, 'POST');
+  assert.equal(desktop.amount, 280000);
+  assert.equal(f.buyReqamt, '280000');
+  assert.match(orderNo, /^MP\d{8}[A-F0-9]{10}$/);
+  assert.equal(f.orderno, orderNo);
+  assert.equal(f.buyernm, buyer.name);
+  assert.equal(f.rUrl, site + '/api/pay/kovan-return');
+  assert.equal(f.notiUseYn, 'Y');
+  assert.match(f.ordertm!, /^\d{6}$/);
+  assert.equal(
+    f.checkHash,
+    createHmac('sha256', kovan.KOVAN_API_KEY)
+      .update(orderNo + f.orderdt + f.ordertm + f.buyReqamt)
+      .digest('base64'),
+  );
+  assert.equal(Buffer.from(f.reserved01!, 'hex').toString(), 'hybrid|2|0|hair');
+  assert.ok(!JSON.stringify(desktop).includes(kovan.KOVAN_API_KEY));
+  assert.ok(!JSON.stringify(desktop).includes('01000000000'));
+  const notification = {
+    RESULT_CODE: 'EC0000',
+    TID: 'sample-tid',
+    ORDERNO: orderNo,
+    MID: kovan.KOVAN_MID,
+    RESERVED01: f.reserved01!,
+    APPROAMT: f.buyReqamt!,
+    CHECK_HASH: createHmac('sha256', kovan.KOVAN_API_KEY)
+      .update('EC0000sample-tid' + orderNo)
+      .digest('base64'),
+  };
+  async function callback(path: string, fields: Record<string, string>, origin?: string) {
+    return handleRequest(
+      new Request(site + '/api/pay/' + path, {
+        method: 'POST',
+        body: new URLSearchParams(fields),
+        headers: { 'X-Manspick-Surface': 'landing', ...(origin ? { Origin: origin } : {}) },
+      }),
+      live,
+    );
+  }
+  const credited = () =>
+    db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM landing_checkout_attributions WHERE approved_at IS NOT NULL',
+      )
+      .get()?.n;
+  const returned = await callback('kovan-return', notification, 'https://kovan.example.test');
+  assert.equal(returned.status, 303);
+  assert.equal(returned.headers.get('location'), '/pay-result?result=success&orderNo=' + orderNo);
+  assert.equal(
+    (await callback('kovan-return', notification, 'https://attacker.example')).status,
+    403,
+  );
+  for (const hash of ['', 'null']) {
+    const result = await callback('kovan-return', { ...notification, CHECK_HASH: hash });
+    assert.equal(result.headers.get('location'), '/pay-result?result=pending&orderNo=' + orderNo);
+    assert.equal(
+      (await callback('kovan-notify', { ...notification, CHECK_HASH: hash })).status,
+      200,
+    );
+  }
+  for (const [change, status] of [
+    [{ CHECK_HASH: 'invalid' }, 401],
+    [{ MID: 'wrong' }, 403],
+    [{ APPROAMT: '100' }, 409],
+    [{ RESERVED01: 'wrong' }, 400],
+  ] as const) {
+    const body: Record<string, string> = { ...notification, ...change };
+    assert.equal(
+      (await callback('kovan-return', body)).headers.get('location'),
+      '/pay-result?result=fail',
+    );
+    assert.equal((await callback('kovan-notify', body)).status, status);
+  }
+  assert.equal(
+    (
+      await callback('kovan-notify', {
+        ...notification,
+        ORG_TID: 'original-transaction',
+        CANCEL_AMT: f.buyReqamt!,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(credited(), 0);
+  const lowercase = Object.fromEntries(
+    Object.entries(notification).map(([k, v]) => [k.toLowerCase(), v]),
+  );
+  for (const body of [lowercase, notification])
+    assert.equal((await callback('kovan-notify', body)).status, 200);
+  assert.equal(credited(), 1);
+  assert.ok(!JSON.stringify(logs.mock.calls).includes(buyer.name));
 });

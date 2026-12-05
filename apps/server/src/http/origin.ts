@@ -6,14 +6,21 @@ import type { Env } from '../runtime/env.ts';
 export function enforceOrigin(request: Request, env: Env) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
   const origin = request.headers.get('Origin');
-  // 결제사의 서버 간 통보에는 브라우저 Origin이 없습니다. 전용 컨트롤러에서 MID와 HMAC을 검증합니다.
-  if (
-    !origin &&
-    request.method === 'POST' &&
-    new URL(request.url).pathname === '/api/pay/notify' &&
-    request.headers.get('X-Manspick-Surface') === 'landing'
-  )
-    return;
+  // 결제사의 통보와 결제창 복귀만 허용하고 전용 컨트롤러에서 HMAC을 검증합니다.
+  if (request.method === 'POST' && request.headers.get('X-Manspick-Surface') === 'landing') {
+    const path = new URL(request.url).pathname;
+    if (
+      !origin &&
+      ['/api/pay/notify', '/api/pay/kovan-notify', '/api/pay/kovan-return'].includes(path)
+    )
+      return;
+    if (
+      path === '/api/pay/kovan-return' &&
+      origin &&
+      origin === URL.parse(env.KOVAN_PAY_URL ?? '')?.origin
+    )
+      return;
+  }
   if (!origin && localDemo(request, env)) return;
   const own = new URL(request.url).origin;
   if (origin === own) return;

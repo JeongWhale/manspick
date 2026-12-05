@@ -15,6 +15,12 @@ export interface Env {
   LUCY_MID?: string;
   LUCY_NOTI_SECRET?: string;
   LUCY_API_BASE?: string;
+  PAY_PROVIDER?: string;
+  KOVAN_MID?: string;
+  KOVAN_API_KEY?: string;
+  KOVAN_PAY_URL?: string;
+  KOVAN_PAY_GROUP?: string;
+  KOVAN_PAY_TYPE?: string;
   CUSTOMER_FIXTURE_LOGIN?: string;
   STAFF_FIXTURE_LOGIN?: string;
   EMAIL?: {

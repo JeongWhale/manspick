@@ -28,9 +28,14 @@ yarn dev:server
 
 ## 런타임과 배포 범위
 
-랜딩의 `POST /api/pay/checkout`은 추천 가격표로 금액을 다시 계산한 다음 루시페이먼츠 결제창을 발급합니다. API Worker의 `LUCY_API_KEY`, `LUCY_MID`, `LUCY_NOTI_SECRET`이 모두 설정되어야 하며, 미설정 시 랜딩은 카카오톡 예약을 안내합니다. `LUCY_API_BASE` 기본값은 샌드박스 `https://dev.lucypayments.com`이고 운영 주소는 `https://pay.lucypayments.com`입니다.
+랜딩의 `GET /api/pay/providers`는 화면에 표시할 결제사와 설정이 완료된 결제사를 반환합니다. 기본값 `PAY_PROVIDER=both`에서는 루시페이먼츠·코밴 버튼이 각각 표시됩니다. 각 버튼은 선택한 결제사로만 연결되며 준비 중인 결제사는 안내 창을 엽니다. `PAY_PROVIDER=lucy` 또는 `kovan`이면 결제 버튼 하나를 표시합니다. `POST /api/pay/checkout`은 추천 가격표로 금액을 다시 계산하고, 주 결제사의 설정이 없거나 결제창 발급에 실패하면 설정이 완료된 예비 결제사로 전환합니다.
 
-가맹점 통보 URL은 고객이 접속하는 랜딩 도메인의 `/api/pay/notify`입니다. 신규 Worker 주소는 `https://manspick-landing.manspick.workers.dev/api/pay/notify`입니다. 커스텀 도메인을 이 Worker에 연결한 후에는 `https://www.manspick.co.kr/api/pay/notify`를 사용할 수 있습니다. 서버는 MID·HMAC-SHA256 서명·주문 금액을 확인하고 승인·취소를 운영 로그로 남깁니다. 이 통보로 고객 예약이나 수납 원장을 갱신하지 않습니다. 운영 전환에는 루시페이먼츠의 IP 허용과 가맹점 통보 URL 등록이 필요합니다.
+| 결제사       | API Worker 설정                                                                                                                                                   | 가맹점 통보 경로        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 루시페이먼츠 | `LUCY_API_KEY`, `LUCY_MID`, `LUCY_NOTI_SECRET`. `LUCY_API_BASE` 기본값은 샌드박스 `https://dev.lucypayments.com`이며 운영은 `https://pay.lucypayments.com`입니다. | `/api/pay/notify`       |
+| 코밴(KOVAN)  | `KOVAN_API_KEY`, `KOVAN_MID`, 계약 시 전달받은 HTTPS 결제 서버 `KOVAN_PAY_URL`. `KOVAN_PAY_GROUP`은 `TOT`, `KOVAN_PAY_TYPE`은 `CC`가 기본입니다.                  | `/api/pay/kovan-notify` |
+
+가맹점 통보 URL은 고객이 접속하는 [랜딩 도메인](https://manspick-landing.manspick.workers.dev)에 위 경로를 붙여 결제사에 등록합니다. 루시페이먼츠 운영 전환에는 결제사의 IP 허용이 필요합니다. 코밴은 주문번호·시각·금액에 HMAC 서명을 붙인 폼으로 PC·모바일 결제창을 엽니다. 결과 복귀 주소 `/api/pay/kovan-return`은 요청마다 전달합니다. 코밴에서 서명을 생략하는 결제수단은 주문 금액이 맞으면 고객에게 확인 중으로 표시하며, 운영자는 결제사 관리자에서 승인 여부를 확인합니다.
 
 운영 결제창을 발급할 때 익명 랜딩 세션과 주문을 연결합니다. 해당 주문의 최초 승인 통보가 맞춤설계 전환 지표에 반영됩니다. 직원용 `GET /api/analytics/metrics?days=7&device=all`은 최근 7일과 직전 7일을 한국 날짜로 비교합니다. 기간은 7·30일, 기기는 `all`·`mobile`·`desktop` 중 선택합니다.
 

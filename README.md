@@ -48,7 +48,9 @@ yarn dev
 | [@manspick/web/format](packages/web/src/format/index.ts)       | 브라우저와 서버에서 `money`로 원화를, `dateTime`으로 서울 시간을 표시합니다. 좁은 카드에는 `dateTime(value, 'compact')`를 씁니다.                                                                                       |
 | [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | Next 서버의 Route Handler가 앱 종류를 고정해 요청을 전달합니다. 고객 앱은 `proxyRequest(request, 'user')`를 사용합니다.                                                                                                 |
 
-랜딩 프록시는 상품·상태 조회와 방문 지표 전송, 결제창 발급(`POST /api/pay/checkout`)과 결제 통보(`POST /api/pay/notify`)를 허용합니다. 로컬 Worker도 서비스 바인딩을 사용하며, Worker 밖의 Node 테스트는 `MANSPICK_LOCAL_API=true`로 `127.0.0.1:8787`에 연결할 수 있습니다.
+랜딩 프록시는 상품·상태 조회와 방문 지표 전송, 결제사 조회(`GET /api/pay/providers`)와 결제창 발급(`POST /api/pay/checkout`)을 허용합니다. 루시페이먼츠 결제 통보와 코밴 결과·통보는 각 결제사의 전용 POST 경로로 받습니다. [결제 서버 설정](apps/server/README.md)
+
+로컬 Worker도 서비스 바인딩을 사용하며, Worker 밖의 Node 테스트는 `MANSPICK_LOCAL_API=true`로 `127.0.0.1:8787`에 연결할 수 있습니다.
 
 ## Cloudflare 배포
 

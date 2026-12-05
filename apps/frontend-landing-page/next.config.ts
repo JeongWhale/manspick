@@ -16,7 +16,7 @@ const config: NextConfig = {
         headers: excluded,
       },
       ...['/recommend/:path*', '/api/:path*'].map((source) => ({ source, headers: excluded })),
-      ...['/checkout', '/pay-result'].map((source) => ({
+      ...['/checkout', '/pay-result', '/pay-preparing'].map((source) => ({
         source,
         headers: [...excluded, { key: 'Cache-Control', value: 'private, no-store' }],
       })),

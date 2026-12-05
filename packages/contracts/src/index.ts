@@ -27,4 +27,9 @@ export type {
   StaffInboxReadDTO,
   StaffInboxUnreadCountDTO,
 } from './staff-inbox.ts';
-export type { LandingCheckoutRequestDTO, LandingCheckoutResultDTO } from './landing-payment.ts';
+export type {
+  LandingCheckoutRequestDTO,
+  LandingCheckoutResultDTO,
+  LandingPaymentProvider,
+  LandingPaymentProvidersDTO,
+} from './landing-payment.ts';

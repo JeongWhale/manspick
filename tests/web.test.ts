@@ -180,7 +180,18 @@ test('Next proxy blocks landing business routes and preserves protected upstream
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.match(response.headers.get('Set-Cookie')!, /session=example/);
-    for (const route of ['/api/pay/checkout', '/api/pay/notify']) {
+    const providers = 'http://localhost:3000/api/pay/providers';
+    assert.equal((await proxyRequest(new Request(providers), 'landing')).status, 201);
+    assert.equal(
+      (await proxyRequest(new Request(providers, { method: 'POST' }), 'landing')).status,
+      403,
+    );
+    for (const route of [
+      '/api/pay/checkout',
+      '/api/pay/notify',
+      '/api/pay/kovan-notify',
+      '/api/pay/kovan-return',
+    ]) {
       const url = 'http://localhost:3000' + route;
       assert.equal((await proxyRequest(new Request(url), 'landing')).status, 403);
       assert.equal(
@@ -188,6 +199,7 @@ test('Next proxy blocks landing business routes and preserves protected upstream
         201,
       );
       assert.equal(String(forwarded!.input), 'http://127.0.0.1:8787' + route);
+      assert.equal(forwarded!.options?.redirect, 'manual');
       assert.equal(new Headers(forwarded!.options?.headers).get('X-Manspick-Surface'), 'landing');
     }
     for (const surface of ['user', 'admin', 'landing']) {

@@ -9,9 +9,16 @@ export async function proxyRequest(
   if (
     surface === 'landing' &&
     !['/api/catalog', '/api/health'].includes(url.pathname) &&
+    !(request.method === 'GET' && url.pathname === '/api/pay/providers') &&
     !(
       request.method === 'POST' &&
-      ['/api/analytics/events', '/api/pay/checkout', '/api/pay/notify'].includes(url.pathname)
+      [
+        '/api/analytics/events',
+        '/api/pay/checkout',
+        '/api/pay/notify',
+        '/api/pay/kovan-notify',
+        '/api/pay/kovan-return',
+      ].includes(url.pathname)
     )
   ) {
     return Response.json(
@@ -39,6 +46,7 @@ export async function proxyRequest(
   // Node's fetch requires duplex for an incoming request stream. The API applies its own limits.
   const forwarded: RequestInit & { duplex?: 'half' } = {
     method: request.method,
+    redirect: 'manual',
     headers,
     ...(body ? { body, duplex: 'half' } : {}),
   };
@@ -48,7 +56,6 @@ export async function proxyRequest(
       const backend = new URL(url.pathname + url.search, 'http://127.0.0.1:8787');
       response = await fetch(backend, {
         ...forwarded,
-        redirect: 'manual',
         cache: 'no-store',
       });
     } else {

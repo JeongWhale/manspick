@@ -5,7 +5,10 @@ function tooLarge() {
   return new DomainError('BODY_TOO_LARGE', '요청 내용이 너무 큽니다.', 413);
 }
 
-export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+export async function jsonBody(
+  request: Request,
+  { allowUrlEncoded = false } = {},
+): Promise<Record<string, unknown>> {
   const limit = 128 * 1024;
   const length = Number(request.headers.get('Content-Length') ?? 0);
   if (length > limit) throw tooLarge();
@@ -30,6 +33,12 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
     } finally {
       reader.releaseLock();
     }
+    if (
+      allowUrlEncoded &&
+      request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() ===
+        'application/x-www-form-urlencoded'
+    )
+      return Object.fromEntries(new URLSearchParams(text));
     const body: unknown = JSON.parse(text);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('shape');
     return body as Record<string, unknown>;

@@ -29,6 +29,10 @@
 .grid {
   align-items: start;
 }
+.payButtons {
+  display: grid;
+  gap: var(--mp-space-12);
+}
 .card {
   padding: var(--mp-space-24);
   border: 1px solid var(--mp-color-border-subtle);
@@ -121,6 +125,10 @@
 }
 .result h1 {
   font-size: var(--mp-type-h1-size);
+}
+.preparingIcon {
+  justify-self: center;
+  color: var(--mp-color-text-accent);
 }
 .result button {
   margin-top: var(--mp-space-16);

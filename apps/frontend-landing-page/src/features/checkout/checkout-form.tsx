@@ -2,7 +2,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { LandingCheckoutRequestDTO, LandingCheckoutResultDTO } from '@manspick/contracts';
+import type {
+  LandingCheckoutRequestDTO,
+  LandingCheckoutResultDTO,
+  LandingPaymentProvidersDTO,
+} from '@manspick/contracts';
 import { Button } from '@manspick/design-system/components/button';
 import { Notice } from '@manspick/design-system/components/notice';
 import { InfoRow } from '@manspick/design-system/patterns/info-row';
@@ -14,14 +18,52 @@ import { kakaoUrl } from '../site';
 import { useHydrated } from '../site/use-hydrated';
 import { trackConsult, useLandingJourney } from '../site/use-landing-journey';
 import styles from './checkout.module.css';
+import { preparingNote, providerNames } from './payment-providers';
+import { PaymentResultCard } from './payment-result-card';
 
-type CheckoutState = 'idle' | 'loading' | 'waiting' | 'received' | 'fallback';
+type CheckoutState = 'idle' | 'loading' | 'loading-kovan' | 'waiting' | 'received' | 'fallback';
 
 function formatPhone(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 11);
   if (digits.length <= 3) return digits;
   if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
   return `${digits.slice(0, 3)}-${digits.slice(3, -4)}-${digits.slice(-4)}`;
+}
+
+function openPayment(result: LandingCheckoutResultDTO, popup: Window | null) {
+  if ('paymentUrl' in result) {
+    if (popup) popup.location.replace(result.paymentUrl);
+    else window.location.assign(result.paymentUrl);
+    return;
+  }
+  const action = new URL(result.form.action);
+  if (action.protocol !== 'https:' || action.username || action.password)
+    throw new Error('결제창 주소를 확인할 수 없습니다.');
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = action.href;
+  form.acceptCharset = 'UTF-8';
+  form.hidden = true;
+  if (popup) {
+    window.name = 'mp-checkout';
+    popup.name = 'mp-pay-' + crypto.randomUUID();
+    form.target = popup.name;
+    try {
+      popup.resizeTo(830, 700);
+    } catch {
+      // 브라우저가 크기를 고정한 경우에도 열린 창으로 전송합니다.
+    }
+  }
+  for (const [name, value] of Object.entries(result.form.fields)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+  if (popup) form.remove();
 }
 
 export function CheckoutForm({ order }: { order: LandingOrder }) {
@@ -32,7 +74,19 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
   const [state, setState] = useState<CheckoutState>('idle');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [providers, setProviders] = useState<LandingPaymentProvidersDTO>();
+  const [pendingOrderNo, setPendingOrderNo] = useState('');
   const attempt = useRef<{ popup: Window | null; orderNo?: string } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<LandingPaymentProvidersDTO>('/pay/providers', { signal: controller.signal })
+      .then(setProviders)
+      .catch(() => {
+        // 목록을 조회할 수 없으면 기본 버튼으로 서버가 결제사를 선택합니다.
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -47,7 +101,10 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
         return;
       attempt.current = null;
       if (event.data.result === 'success') setState('received');
-      else {
+      else if (event.data.result === 'pending') {
+        setState('idle');
+        setPendingOrderNo(pending.orderNo);
+      } else {
         setState('idle');
         setError('결제가 완료되지 않았습니다. 다시 시도하거나 카카오톡으로 문의해 주세요.');
       }
@@ -70,17 +127,25 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (attempt.current || state === 'received') return;
+    if (attempt.current || state === 'received' || pendingOrderNo) return;
     if (!name.trim()) {
       setError('이름을 입력해 주세요.');
       event.currentTarget.querySelector('input')?.focus();
       return;
     }
     setError('');
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const selected = submitter instanceof HTMLButtonElement ? submitter.value : '';
+    const provider = selected === 'lucy' || selected === 'kovan' ? selected : undefined;
+    if (provider && providers?.ready.length && !providers.ready.includes(provider)) {
+      window.open(`/pay-preparing?provider=${provider}`, '_blank', 'width=520,height=760');
+      setError(preparingNote(provider));
+      return;
+    }
     const mobile = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     const popup = mobile ? null : window.open('about:blank', '_blank', 'width=520,height=760');
     attempt.current = { popup };
-    setState('loading');
+    setState(provider === 'kovan' ? 'loading-kovan' : 'loading');
     try {
       const attribution = await landingSession().then(
         ({ sessionId, device }) => ({ sessionId, device }),
@@ -91,6 +156,7 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
         name: name.trim(),
         tel: phone.replace(/\D/g, ''),
         mobile,
+        provider,
         ...attribution,
       };
       const result = await api<LandingCheckoutResultDTO>('/pay/checkout', {
@@ -98,14 +164,16 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
         body: JSON.stringify(request),
       });
       attempt.current.orderNo = result.orderNo;
-      if (popup && !popup.closed) {
-        popup.location.replace(result.paymentUrl);
-        setState('waiting');
-      } else window.location.assign(result.paymentUrl);
+      const openPopup = popup && !popup.closed ? popup : null;
+      if (openPopup) setState('waiting');
+      openPayment(result, openPopup);
     } catch (issue) {
       popup?.close();
       attempt.current = null;
-      if (issue instanceof ApiError && issue.code === 'NOT_CONFIGURED') {
+      if (provider && issue instanceof ApiError && issue.code === 'PROVIDER_NOT_READY') {
+        setState('idle');
+        setError(preparingNote(provider));
+      } else if (issue instanceof ApiError && issue.code === 'NOT_CONFIGURED') {
         setState('fallback');
         const summary = [
           '[맨즈픽 예약 문의]',
@@ -130,12 +198,15 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
     }
   }
 
+  if (pendingOrderNo)
+    return <PaymentResultCard result="pending" orderNo={pendingOrderNo} embedded />;
   if (state === 'received')
     return (
       <Notice tone="success">
         결제가 접수되었습니다. 결제 확인 후 입력하신 연락처로 촬영 일정을 안내해 드립니다.
       </Notice>
     );
+  const dual = providers?.buttons.includes('lucy') && providers.buttons.includes('kovan');
   return (
     <form className={styles.form} method="post" onSubmit={submit} inert={!ready} aria-busy={!ready}>
       <section className={styles.card}>
@@ -196,14 +267,30 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
       </section>
       {error && <Notice tone="error">{error}</Notice>}
       {state !== 'fallback' && (
-        <Button
-          fullWidth
-          type="submit"
-          loading={state === 'loading'}
-          disabled={state === 'waiting'}
-        >
-          {money(order.amount)} 결제하기
-        </Button>
+        <div className={styles.payButtons}>
+          <Button
+            fullWidth
+            type="submit"
+            value={dual ? 'lucy' : ''}
+            loading={state === 'loading'}
+            disabled={state === 'waiting' || state === 'loading-kovan'}
+          >
+            {dual && `${providerNames.lucy}로 `}
+            {money(order.amount)} 결제하기
+          </Button>
+          {dual && (
+            <Button
+              fullWidth
+              type="submit"
+              value="kovan"
+              variant="secondary"
+              loading={state === 'loading-kovan'}
+              disabled={state === 'waiting' || state === 'loading'}
+            >
+              {providerNames.kovan}으로 {money(order.amount)} 결제하기
+            </Button>
+          )}
+        </div>
       )}
       {state === 'waiting' && <Notice>새로 열린 결제창에서 결제를 진행해 주세요.</Notice>}
       {state === 'fallback' && (

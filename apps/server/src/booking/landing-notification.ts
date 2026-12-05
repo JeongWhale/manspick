@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, parseLandingOrderCode } from '@manspick/domain';
 import { jsonBody } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
-import { statement } from '../database/statements.ts';
+import { approveLandingCheckout } from './landing-attribution.ts';
 
 function field(value: unknown) {
   return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
@@ -20,7 +20,7 @@ export async function acceptLandingNotification(request: Request, env: Env) {
   const secret = env.LUCY_NOTI_SECRET?.trim();
   if (!mid || !secret)
     throw new DomainError('NOT_CONFIGURED', '결제 통보를 받을 수 없습니다.', 503);
-  const body = await jsonBody(request);
+  const body = await jsonBody(request, { allowUrlEncoded: true });
   if (field(body.mid) !== mid) throw new DomainError('INVALID_MID', '가맹점 정보가 다릅니다.', 403);
 
   const canceled = /CANCEL|PARTIAL/i.test(field(body.status));
@@ -58,15 +58,7 @@ export async function acceptLandingNotification(request: Request, env: Env) {
     throw new DomainError('AMOUNT_MISMATCH', '통보 금액이 주문 구성과 다릅니다.', 409);
   // 결제창을 발급한 주문과 일치하는 최초 승인을 기록합니다. 이후 취소 시에도 최초 승인 시점은 유지합니다.
   if (field(body.status).toUpperCase() === 'APPROVE') {
-    await statement(
-      env,
-      `UPDATE OR IGNORE landing_checkout_attributions SET transaction_id=?, approved_at=CURRENT_TIMESTAMP
-       WHERE order_no=? AND order_code=? AND amount=? AND approved_at IS NULL`,
-      tid,
-      orderNo,
-      order.code,
-      order.amount,
-    ).run();
+    await approveLandingCheckout(env, orderNo, tid, order);
   }
   console.info(
     JSON.stringify({
