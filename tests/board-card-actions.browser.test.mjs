@@ -98,6 +98,8 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
       const moving = shots.find((shot) => shot.id === '지난촬영');
       const requests = [];
       const writes = [];
+      const firstSave = Promise.withResolvers();
+      t.after(() => firstSave.resolve());
       await page.route('**/api/**', async (route) => {
         const request = route.request();
         const path = decodeURIComponent(new URL(request.url()).pathname);
@@ -128,11 +130,13 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         if (path === '/api/shoots/지난촬영/actions' && request.method() === 'POST') {
           const body = request.postDataJSON();
           writes.push(body);
-          if (writes.length === 1)
+          if (writes.length === 1) {
+            await firstSave.promise;
             return route.fulfill({
               status: 503,
               json: { error: { code: 'UNAVAILABLE', message: '저장 실패, 다시 시도해주세요.' } },
             });
+          }
           if (body.type !== 'advance_board_stage' || body.fromStage !== moving.boardStage)
             return route.fulfill({
               status: 409,
@@ -174,7 +178,9 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         assert.equal(await card(name).locator('a button').count(), 0);
       }
       assert.equal(await board.getByText('촬영 완료 확인 필요', { exact: true }).count(), 0);
-      assert.ok(await board.locator('[data-stage="4"]').getByText('지난촬영').isVisible());
+      assert.ok(
+        await board.locator('[data-stage="4"]').getByText('지난촬영', { exact: true }).isVisible(),
+      );
       assert.ok(await board.locator('[data-stage="3"]').getByText('촬영당일').isVisible());
       await checkSurface(card('복수'));
       await card('복수')
@@ -258,10 +264,54 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         board
           .locator(`[data-stage="${stage}"]`)
           .getByRole('article', { name: '지난촬영', exact: true });
-      await inside(4).getByRole('button', { name: deliver, exact: true }).click();
-      await page.getByText('저장 실패, 다시 시도해주세요.', { exact: true }).waitFor();
-      await inside(4).getByRole('button', { name: deliver, exact: true }).click();
-      await inside(5).getByRole('button', { name: review, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      const yes = dialog.getByRole('button', { name: '예', exact: true });
+      const no = dialog.getByRole('button', { name: '아니오', exact: true });
+      for (const [stage, label, question] of [
+        [4, deliver, '지난촬영님께 보정본을 전달하셨나요?'],
+        [5, review, '지난촬영님의 후기 작성과 설문 제출을 모두 확인하셨나요?'],
+      ]) {
+        const trigger = inside(stage).getByRole('button', { name: label, exact: true });
+        const beforeConfirm = [...requests];
+        for (const dismiss of ['아니오', 'Escape', '닫기']) {
+          await trigger.click();
+          await dialog.getByText(question, { exact: true }).waitFor();
+          assert.ok((await yes.isVisible()) && (await no.isVisible()));
+          assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
+          if (dismiss === 'Escape') await page.keyboard.press('Escape');
+          else await dialog.getByRole('button', { name: dismiss, exact: true }).click();
+          await dialog.waitFor({ state: 'hidden' });
+          assert.ok(await trigger.evaluate((button) => button === document.activeElement));
+          assert.deepEqual(requests, beforeConfirm, '닫거나 취소하면 요청 없이 같은 카드로 복귀');
+        }
+        if (stage === 4) {
+          await trigger.click();
+          const sent = page.waitForRequest(
+            (request) =>
+              request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/actions'),
+          );
+          await yes.dblclick();
+          await sent;
+          assert.ok(await yes.isDisabled(), '처리 중 중복 제출 방지');
+          assert.equal(await yes.getAttribute('aria-busy'), 'true');
+          assert.ok(await no.isDisabled());
+          assert.equal(page.url(), url, '두 번째 클릭이 모달 뒤 고객 링크에 전달되지 않음');
+          firstSave.resolve();
+          await dialog.waitFor({ state: 'hidden' });
+          await inside(stage)
+            .getByRole('alert')
+            .filter({ hasText: '저장 실패, 다시 시도해주세요.' })
+            .waitFor();
+          assert.ok(await inside(stage).getByRole('button', { name: '보드 새로고침' }).isVisible());
+        }
+        await trigger.click();
+        await dialog.getByText(question, { exact: true }).waitFor();
+        if (width === 390 && stage === 5) await yes.dblclick();
+        else await yes.click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(page.url(), url);
+        await inside(stage + 1).waitFor();
+      }
       await inside(6).waitFor();
       assert.equal(await inside(6).getByRole('button').count(), 0);
       assert.deepEqual(

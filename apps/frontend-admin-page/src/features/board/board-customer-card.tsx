@@ -29,6 +29,7 @@ export function BoardCustomerCard({
   children: ReactNode;
 }) {
   const [notice, setNotice] = useState<keyof typeof noticeDescriptions | null>(null);
+  const [confirmingStage, setConfirmingStage] = useState<4 | 5 | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const stage = shoot.boardStage;
@@ -38,7 +39,7 @@ export function BoardCustomerCard({
   const milestone = stage === 4 || stage === 5;
 
   async function advance() {
-    if (!milestone || !onRefresh || saving) return;
+    if (!milestone || confirmingStage !== stage || !onRefresh || saving) return;
     setSaving(true);
     setError('');
     try {
@@ -47,6 +48,7 @@ export function BoardCustomerCard({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '단계를 변경하지 못했습니다.');
     } finally {
+      setConfirmingStage(null);
       setSaving(false);
     }
   }
@@ -77,7 +79,12 @@ export function BoardCustomerCard({
             </Button>
           )}
           {milestone && onRefresh && (
-            <Button {...cardButton} loading={saving} onClick={advance}>
+            <Button
+              {...cardButton}
+              aria-haspopup="dialog"
+              loading={saving}
+              onClick={() => setConfirmingStage(stage)}
+            >
               {stage === 4 ? '보정 전달 완료' : '후기 및 설문 완료'}
             </Button>
           )}
@@ -92,6 +99,42 @@ export function BoardCustomerCard({
             </>
           )}
         </div>
+      )}
+      {milestone && onRefresh && (
+        <Dialog
+          open={confirmingStage === stage}
+          onOpenChange={(open) => {
+            if (!open) setConfirmingStage(null);
+          }}
+          title={
+            stage === 4
+              ? `${shoot.customerName}님께 보정본을 전달하셨나요?`
+              : `${shoot.customerName}님의 후기 작성과 설문 제출을 모두 확인하셨나요?`
+          }
+          description={
+            stage === 4
+              ? '‘예’를 선택하면 카드가 ‘보정 및 전달 완료’ 단계로 이동합니다.'
+              : '‘예’를 선택하면 카드가 ‘후기 및 설문 완료’ 단계로 이동합니다.'
+          }
+          className={styles.boardDialog}
+          actions={
+            <div className={styles.confirmActions}>
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={saving}
+                onClick={() => setConfirmingStage(null)}
+              >
+                아니오
+              </Button>
+              <Button size="md" loading={saving} onClick={advance}>
+                예
+              </Button>
+            </div>
+          }
+        >
+          {null}
+        </Dialog>
       )}
       {(needsSchedule || needsReminder) && (
         <Dialog
