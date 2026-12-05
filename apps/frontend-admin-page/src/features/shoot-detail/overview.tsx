@@ -21,7 +21,7 @@ import { BookingSchedule } from './booking-schedule';
 import { BookingOperations } from './booking-operations';
 import { PreparationEditor } from './preparation-editor';
 import { InternalPhotos } from './internal-photos';
-import { ShootHistoryButton } from './timeline';
+import { ShootHeaderActions } from './shoot-header-actions';
 import { koreaDate } from '@manspick/domain';
 import { useShootDetail, type PerformAction } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
@@ -101,9 +101,7 @@ function ArchivedBooking({ id, onRead }: { id: string; onRead: (shoot: ShootDeta
           wrapOrder={(order) => (
             <section className={historyStyles.modalOrder} aria-label="주문 · 촬영">
               {order}
-              <div>
-                <ShootHistoryButton shoot={shoot} />
-              </div>
+              <ShootHeaderActions shoot={shoot} />
             </section>
           )}
           compact

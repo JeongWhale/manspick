@@ -2,13 +2,13 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { StaffRole } from '@manspick/domain';
-import { Button, ButtonLink, Loading, Notice } from '@manspick/design-system/components';
+import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { CustomerManage, FieldChecklist } from '../director';
 import { customerHref, detailScreen } from '../workspace/model';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
-import { ShootHistoryButton } from './timeline';
+import { ShootHeaderActions } from './shoot-header-actions';
 import { useShootDetail } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
 
@@ -57,19 +57,7 @@ export function ShootDetailScreen({
         <>
           <header className={styles.detailHeading}>
             <Heading>{shoot.customerName}</Heading>
-            <div className={styles.headerActions}>
-              <ButtonLink
-                size="sm"
-                href={`/shoots/${encodeURIComponent(shoot.id)}/preview`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="고객 화면 미리보기 (새 탭)"
-              >
-                <Icon name="solar/smartphone-bold" size={16} />
-                고객 화면 미리보기
-              </ButtonLink>
-              <ShootHistoryButton shoot={shoot} />
-            </div>
+            <ShootHeaderActions shoot={shoot} />
           </header>
           {!photosOpen ? (
             <ShootOverview

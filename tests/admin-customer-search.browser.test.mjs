@@ -541,6 +541,10 @@ test(
       await pastBooking.press('Enter');
       const pastDialog = page.getByRole('dialog', { name: '촬영 상세' });
       await pastDialog.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
+      assert.equal(
+        await pastDialog.getByRole('link', { name: /고객 화면 미리보기/ }).getAttribute('href'),
+        '/shoots/past-shoot/preview',
+      );
       assert.equal(page.url(), originalUrl);
       await pastDialog.getByRole('button', { name: '메모 작성' }).click();
       await page
