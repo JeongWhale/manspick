@@ -70,13 +70,10 @@ export function KanbanBoard({
             </header>
             <div className={styles.cards}>
               {items.map((shoot) => {
-                const overdue =
-                  stage === 2 && !!shoot.startsAt && koreaDate(new Date(shoot.startsAt)) < today;
                 const card = (
                   <BoardCustomerCard
                     key={shoot.id}
                     shoot={shoot}
-                    overdue={overdue}
                     onRefresh={refreshFixture ? undefined : onRefresh}
                   >
                     <KanbanCard
@@ -86,9 +83,6 @@ export function KanbanBoard({
                       status={
                         <>
                           {stage === null && shoot.statusLabel}
-                          {overdue && (
-                            <span className={styles.pendingNotice}>촬영 완료 확인 필요</span>
-                          )}
                           {showPendingNotifications && shoot.pendingNotifications > 0 && (
                             <span className={styles.pendingNotice}>
                               고객 안내 발송 미확인 {shoot.pendingNotifications}건

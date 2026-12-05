@@ -5,25 +5,34 @@ import { first, statement } from '../../database/statements.ts';
 import { requiredText } from '../../http/input.ts';
 import { id } from '../../security/crypto.ts';
 import { operator, director } from '../../security/permissions.ts';
+import { basePaymentState, boardStageSql, scheduledStart } from '../access.ts';
 import type { CommandContext, PreparedCommand } from './types.ts';
 
-export function prepareBoardAdvance(context: CommandContext) {
+export function prepareBoardAdvance(context: CommandContext): PreparedCommand | null {
   operator(context.actor);
   const { fromStage } = context.body;
   if (fromStage !== 4 && fromStage !== 5)
     throw new DomainError('INVALID_INPUT', '완료할 촬영 단계를 확인해주세요.');
   const delivery = fromStage === 4;
   const status = delivery ? 'delivered' : 'review_confirmed';
-  const source = delivery
-    ? ['shoot_complete']
-    : ['delivered', 'review_requested', 'review_pending'];
   if (context.shoot.status === status) return null;
-  if (!source.includes(context.shoot.status))
-    throw new DomainError('CONFLICT', '촬영 단계가 변경되었습니다. 보드를 새로고침해주세요.', 409);
-  return prepareLifecycle('change_status', {
-    ...context,
-    body: { status, reason: delivery ? '보정 전달 완료' : '후기 및 설문 완료' },
-  });
+  const reason = delivery ? '보정 전달 완료' : '후기 및 설문 완료';
+  assertTransition(context.shoot.status, status, context.actor.role as StaffRole, reason);
+  return {
+    to: status,
+    reason,
+    statements: [],
+    condition: {
+      sql: `EXISTS(SELECT 1 FROM (
+        SELECT s.id,s.status,${basePaymentState} AS payment_state,${scheduledStart} AS scheduled_at
+        FROM shoots s WHERE s.id=?
+      ) booking WHERE ${boardStageSql("date('now','+09:00')")}=?
+        AND (scheduled_at IS NOT NULL OR NOT EXISTS(
+          SELECT 1 FROM booking_time_options t WHERE t.booking_id=booking.id
+        )))`,
+      values: [context.shootId, fromStage],
+    },
+  };
 }
 
 export async function prepareLifecycle(

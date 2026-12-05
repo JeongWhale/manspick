@@ -346,7 +346,7 @@ test('operator board paginates all shootings with independent counts and search 
     const kanban = await listBoardShoots(env, operator, new URLSearchParams('kanban=true'), now);
     assert.deepEqual(
       new Set(kanban.shoots.map((shoot) => shoot.boardStage)),
-      new Set([2, 3, 4, 5, 6]),
+      new Set([3, 4, 5, 6]),
     );
     const followups = (page: number) =>
       listBoardShoots(
@@ -396,7 +396,7 @@ test('operator board paginates all shootings with independent counts and search 
       Object.fromEntries(pending.shoots.map((shoot) => [shoot.id, shoot.pendingNotifications])),
       { 'demo-payment': 1, 'demo-preparation': 2 },
     );
-    assert.deepEqual(await find('kanban=true&pending=true'), ['demo-payment', 'demo-preparation']);
+    assert.deepEqual(await find('kanban=true&pending=true'), ['demo-preparation', 'demo-payment']);
     assert.deepEqual(await find('scope=week'), ['demo-preparation']);
     assert.deepEqual(await find('search=01000001002'), []);
     const first = await listShoots(env, operator);
@@ -595,8 +595,8 @@ test('shoot day, counts and both board views use the confirmed Seoul date', asyn
     list.shoots.map(({ id, startsAt, boardStage }) => [id, startsAt, boardStage]),
     [
       ['demo-selection', '2026-12-05T15:00:00Z', 3],
-      ['demo-preparation', '2026-11-28T06:00:00Z', 2],
-      ['demo-payment', '2026-11-28T02:00:00Z', 2],
+      ['demo-preparation', '2026-11-28T06:00:00Z', 4],
+      ['demo-payment', '2026-11-28T02:00:00Z', 4],
       ['demo-result', null, 1],
     ],
   );
@@ -615,7 +615,11 @@ test('shoot day, counts and both board views use the confirmed Seoul date', asyn
     assert.deepEqual(filtered.matchesByStage, [0, 0, 1, 0, 0, 0]);
   }
   const beforeMidnight = await read('kanban=true', '2026-12-05T14:59:59Z');
-  assert.deepEqual(beforeMidnight.matchesByStage, [1, 3, 0, 0, 0, 0]);
+  assert.deepEqual(beforeMidnight.matchesByStage, [1, 1, 0, 2, 0, 0]);
+  const endOfShootDay = await read('kanban=true', '2026-12-06T14:59:59Z');
+  assert.deepEqual(endOfShootDay.matchesByStage, [1, 0, 1, 2, 0, 0]);
+  const nextDay = await read('kanban=true', '2026-12-06T15:00:00Z');
+  assert.deepEqual(nextDay.matchesByStage, [1, 0, 0, 3, 0, 0]);
   database.exec(
     "UPDATE payments SET state='pending' WHERE shoot_id='demo-selection' AND kind='base'",
   );

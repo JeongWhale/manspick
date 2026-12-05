@@ -65,8 +65,9 @@ export function boardStageSql(todaySql = '?') {
   ${milestones}
   WHEN payment_state!='confirmed' THEN NULL
   WHEN scheduled_at IS NULL THEN 1
-  WHEN date(scheduled_at,'+09:00')=${todaySql} THEN 3
-  ELSE 2 END`;
+  ELSE (SELECT CASE WHEN shoot_day < today THEN 4 WHEN shoot_day = today THEN 3 ELSE 2 END
+        FROM (SELECT date(scheduled_at,'+09:00') AS shoot_day, ${todaySql} AS today))
+  END`;
 }
 
 export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerId} AS booking_customer_id,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,

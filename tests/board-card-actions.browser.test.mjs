@@ -80,8 +80,9 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         makeShoot('담당미정', 2, { directorName: null }),
         makeShoot('입력대기', 2, { profileSubmitted: false }),
         makeShoot('준비완료', 2),
-        makeShoot('지난촬영', 2, {
+        makeShoot('지난촬영', 4, {
           startsAt: '2026-11-28T04:00:00Z',
+          status: 'shooting',
           directorName: null,
           profileSubmitted: false,
         }),
@@ -94,7 +95,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         makeShoot('후기대기', 5),
         makeShoot('설문완료', 6),
       ];
-      const moving = shots.find((shot) => shot.id === '전달대상');
+      const moving = shots.find((shot) => shot.id === '지난촬영');
       const requests = [];
       const writes = [];
       await page.route('**/api/**', async (route) => {
@@ -124,7 +125,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
             pageSize: 20,
             page: 1,
           });
-        if (path === '/api/shoots/전달대상/actions' && request.method() === 'POST') {
+        if (path === '/api/shoots/지난촬영/actions' && request.method() === 'POST') {
           const body = request.postDataJSON();
           writes.push(body);
           if (writes.length === 1)
@@ -157,7 +158,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         ['담당미정', [schedule]],
         ['입력대기', [remind]],
         ['준비완료', []],
-        ['지난촬영', []],
+        ['지난촬영', [deliver]],
         ['촬영당일', []],
         ['전달대상', [deliver]],
         ['후기대기', [review]],
@@ -172,11 +173,8 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
           );
         assert.equal(await card(name).locator('a button').count(), 0);
       }
-      const overdue = '촬영 완료 확인 필요';
-      await board.locator('[data-stage="2"]').getByText(overdue, { exact: true }).waitFor();
-      assert.ok(await card('지난촬영').getByText(overdue, { exact: true }).isVisible());
-      assert.equal(await card('준비완료').getByText(overdue).count(), 0);
-      assert.equal(await card('촬영당일').getByText(overdue).count(), 0);
+      assert.equal(await board.getByText('촬영 완료 확인 필요', { exact: true }).count(), 0);
+      assert.ok(await board.locator('[data-stage="4"]').getByText('지난촬영').isVisible());
       assert.ok(await board.locator('[data-stage="3"]').getByText('촬영당일').isVisible());
       await checkSurface(card('복수'));
       await card('복수')
@@ -259,7 +257,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
       const inside = (stage) =>
         board
           .locator(`[data-stage="${stage}"]`)
-          .getByRole('article', { name: '전달대상', exact: true });
+          .getByRole('article', { name: '지난촬영', exact: true });
       await inside(4).getByRole('button', { name: deliver, exact: true }).click();
       await page.getByText('저장 실패, 다시 시도해주세요.', { exact: true }).waitFor();
       await inside(4).getByRole('button', { name: deliver, exact: true }).click();
@@ -274,9 +272,9 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         (entry) => entry.startsWith('POST') || entry === 'GET /api/shoots/board',
       );
       assert.deepEqual(operations.slice(-4), [
-        'POST /api/shoots/전달대상/actions',
+        'POST /api/shoots/지난촬영/actions',
         'GET /api/shoots/board',
-        'POST /api/shoots/전달대상/actions',
+        'POST /api/shoots/지난촬영/actions',
         'GET /api/shoots/board',
       ]);
       assert.equal(page.url(), url);
@@ -284,11 +282,15 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
       const time = board.locator('[data-stage="3"] header time');
       assert.equal(await time.getAttribute('datetime'), '2026-12-06');
       assert.equal(await time.innerText(), '12월 6일');
-      shots.find((shot) => shot.id === '촬영당일').boardStage = 2;
+      shots.find((shot) => shot.id === '촬영당일').boardStage = 4;
       await page.clock.fastForward(6 * 60 * 1000);
       await board.locator('[data-stage="3"] header time[datetime="2026-12-07"]').waitFor();
       assert.equal(await time.innerText(), '12월 7일');
-      await card('촬영당일').getByText(overdue, { exact: true }).waitFor();
+      await board
+        .locator('[data-stage="4"]')
+        .getByRole('article', { name: '촬영당일', exact: true })
+        .getByRole('button', { name: deliver, exact: true })
+        .waitFor();
       assert.equal(await board.locator('[data-stage="3"] article').count(), 0);
     });
   }

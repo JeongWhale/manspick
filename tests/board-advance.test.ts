@@ -72,3 +72,43 @@ test('board completion advances the current stage once and rejects stale or unau
   await assert.rejects(advance(5), { code: 'CANCELLED' });
   assert.ok(!(await board()).shoots.some((shoot) => shoot.id === shootId));
 });
+
+test('delivery follows the confirmed shoot date at the time of the write', async (t) => {
+  const db = new LocalD1();
+  t.after(() => db.database.close());
+  const env = { DB: db } as unknown as Env;
+  const actor: Actor = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' };
+  const shootId = 'demo-preparation';
+  const deliver = () =>
+    writeShootAction(env, actor, shootId, { type: 'advance_board_stage', fromStage: 4 });
+  db.database.exec(`
+    UPDATE shoots SET starts_at=NULL WHERE id='demo-preparation';
+    INSERT INTO booking_time_options(id,booking_id,starts_at) VALUES('past-option','demo-preparation','2000-01-01T00:00:00Z');
+  `);
+  await assert.rejects(deliver(), { code: 'CONFLICT' });
+  db.database.exec(`
+    INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
+    VALUES('demo-preparation','past-option','demo-director','스튜디오','1999-12-01T00:00:00Z','2000-01-01T00:00:00Z','2000-01-01T02:00:00Z');
+  `);
+  db.beforeBatch = async () => {
+    db.database.exec(
+      "UPDATE booking_time_options SET starts_at='2999-01-01T00:00:00Z' WHERE id='past-option'",
+    );
+  };
+  await assert.rejects(deliver(), { code: 'CONFLICT' });
+  db.beforeBatch = undefined;
+  db.database.exec(
+    "UPDATE booking_time_options SET starts_at='2000-01-01T00:00:00Z' WHERE id='past-option'",
+  );
+  await deliver();
+  await deliver();
+  const events = db.database
+    .prepare(
+      "SELECT from_status,to_status FROM timeline WHERE shoot_id=? AND reason='보정 전달 완료'",
+    )
+    .all(shootId);
+  assert.deepEqual(
+    events.map((row) => ({ ...row })),
+    [{ from_status: 'preparing', to_status: 'delivered' }],
+  );
+});
