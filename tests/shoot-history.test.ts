@@ -28,6 +28,7 @@ test('booking history follows the order customer, keeps cancellations and uses c
       {
         id: 'demo-preparation',
         status: 'preparing',
+        boardStage: 1,
         createdAt: '2026-12-02T10:00:00.000Z',
         startsAt: null,
         packageName: '하이브리드',
@@ -42,8 +43,13 @@ test('booking history follows the order customer, keeps cancellations and uses c
     new URLSearchParams({ cursor: first.nextCursor }),
   );
   assert.deepEqual(
-    older.bookings.map(({ id, startsAt, status }) => [id, startsAt, status]),
-    [['demo-payment', '2026-12-10T04:00:00Z', 'cancelled']],
+    older.bookings.map(({ id, startsAt, status, boardStage }) => [
+      id,
+      startsAt,
+      status,
+      boardStage,
+    ]),
+    [['demo-payment', '2026-12-10T04:00:00Z', 'cancelled', null]],
   );
   assert.equal(older.nextCursor, undefined);
   assert.equal(
@@ -57,8 +63,8 @@ test('booking history follows the order customer, keeps cancellations and uses c
     new URLSearchParams({ limit: '20' }),
   );
   assert.deepEqual(
-    fixture.bookings.map(({ id, status }) => [id, status]),
-    [['demo-payment', 'payment_pending']],
+    fixture.bookings.map(({ id, status, boardStage }) => [id, status, boardStage]),
+    [['demo-payment', 'payment_pending', null]],
   );
 });
 
@@ -77,6 +83,8 @@ test('staff detail shows the board stage and five events, including ties and his
   assert.equal('phone' in (await shootDetail(env, customer, 'demo-payment', false)), false);
   assert.ok(board.shoots.every((entry) => !('phone' in entry)));
   assert.equal(detail.boardStage, 3);
+  const history = await customerBookingHistory(env, staff, detail.id, new URLSearchParams());
+  assert.equal(history.bookings[0]?.boardStage, detail.boardStage);
   assert.equal(detail.boardStage, board.shoots.find(({ id }) => id === detail.id)?.boardStage);
   assert.equal((await shootDetail(env, staff, 'demo-payment', false)).boardStage, null);
   assert.equal(detail.timeline.length, 5);

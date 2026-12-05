@@ -1,16 +1,13 @@
-// 최근 변경 세 건을 보여주고 나머지 이력은 스크롤 가능한 대화상자에서 조회합니다.
+// 상단 변경 기록 버튼에서 선택한 촬영의 이력을 스크롤 가능한 대화상자로 엽니다.
 import { useState } from 'react';
 import type { ShootDetail, ShootTimelinePageDTO, TimelineDTO } from '@manspick/contracts';
-import { Badge, Button, Notice, Panel } from '@manspick/design-system/components';
+import { Badge, Button, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { Dialog } from '@manspick/design-system/patterns';
 import { statusInfo } from '@manspick/domain';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
-import styles from './shoot-detail.module.css';
 import operations from './operations.module.css';
-
-const previewCount = 3;
 
 function HistoryList({ entries }: { entries: TimelineDTO[] }) {
   return (
@@ -39,7 +36,7 @@ function HistoryList({ entries }: { entries: TimelineDTO[] }) {
   );
 }
 
-export function ShootTimeline({ shoot }: { shoot: ShootDetail }) {
+export function ShootHistoryButton({ shoot }: { shoot: ShootDetail }) {
   return (
     <TimelineEntries
       key={JSON.stringify([shoot.id, shoot.timeline[0]?.id, shoot.timelineNextCursor])}
@@ -80,21 +77,16 @@ function TimelineEntries({ shoot }: { shoot: ShootDetail }) {
   }
 
   return (
-    <Panel className={styles.summaryPanel} aria-label="변경 기록">
-      <h3 className={styles.panelTitle}>
-        <Icon name="clock" size={18} />
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        leadingIcon={<Icon name="clock" size={16} />}
+        aria-haspopup="dialog"
+        onClick={showHistory}
+      >
         변경 기록
-      </h3>
-      {shoot.timeline.length ? (
-        <HistoryList entries={shoot.timeline.slice(0, previewCount)} />
-      ) : (
-        <p className={operations.hint}>아직 변경 기록이 없습니다.</p>
-      )}
-      {(shoot.timeline.length > previewCount || shoot.timelineNextCursor) && (
-        <Button size="sm" variant="secondary" aria-haspopup="dialog" onClick={showHistory}>
-          변경 기록 더보기
-        </Button>
-      )}
+      </Button>
       <Dialog open={open} onOpenChange={setOpen} title="전체 변경 기록">
         {open && (
           <div
@@ -103,7 +95,11 @@ function TimelineEntries({ shoot }: { shoot: ShootDetail }) {
             aria-label="전체 변경 기록 목록"
             tabIndex={0}
           >
-            <HistoryList entries={[...shoot.timeline, ...older.items]} />
+            {shoot.timeline.length || older.items.length ? (
+              <HistoryList entries={[...shoot.timeline, ...older.items]} />
+            ) : (
+              !loading && !error && <p className={operations.hint}>아직 변경 기록이 없습니다.</p>
+            )}
             {error && <Notice tone="error">{error}</Notice>}
             {older.nextCursor && (
               <Button size="sm" variant="secondary" loading={loading} onClick={loadMore}>
@@ -113,6 +109,6 @@ function TimelineEntries({ shoot }: { shoot: ShootDetail }) {
           </div>
         )}
       </Dialog>
-    </Panel>
+    </>
   );
 }

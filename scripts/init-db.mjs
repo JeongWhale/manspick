@@ -1,7 +1,7 @@
 // 로컬 D1에 시드를 적용하고 가상 직원의 초기 비밀번호를 설정합니다.
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hashStaffPassword } from '../apps/server/src/security/crypto.ts';
 
@@ -29,11 +29,26 @@ function runLocal(args, json = false) {
   if (json) return JSON.parse(result.stdout)[0].results;
 }
 
+function seedRepeatOrders() {
+  const file = 'infra/fixtures/staff-demo-repeat-orders.sql';
+  const sql = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const args = ['d1', 'execute', 'manspick-local', '--local'];
+  runLocal([...args, '--file', file]);
+  // 로컬 기본 직원은 독립 체험 세션과 달리 기본 테이블을 사용합니다.
+  runLocal([...args, '--command', sql.replaceAll('staff_demo_', '')]);
+}
+
+if (process.argv.includes('--repeat-orders-only')) {
+  seedRepeatOrders();
+  process.exit(0);
+}
+
 runLocal(['d1', 'migrations', 'apply', 'manspick-local', '--local']);
 const resetDemoPasswords = process.argv.includes('--reset-demo-passwords');
 if (!resetDemoPasswords && !process.argv.includes('--staff-credentials')) {
   for (const file of ['infra/seed.sql', 'infra/seed-customer-pages.sql'])
     runLocal(['d1', 'execute', 'manspick-local', '--local', '--file', file]);
+  seedRepeatOrders();
 }
 
 const fixtureLogins = {

@@ -8,7 +8,7 @@
 }
 .notes li {
   display: grid;
-  gap: var(--mp-space-4);
+  gap: var(--mp-space-8);
 }
 .notes li + li {
   padding-block-start: var(--mp-space-12);
@@ -18,20 +18,29 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: var(--mp-type-label-s-size);
-  line-height: var(--mp-type-label-s-line-height);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
 }
-.notes small,
+.byline,
 .empty {
   margin: 0;
   color: var(--mp-color-text-secondary);
   font-size: var(--mp-type-caption-size);
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mp-space-8);
+}
+.byline time {
+  font-variant-numeric: tabular-nums;
 }
 .scroll {
   max-height: min(20rem, 50dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.more {
-  justify-self: start;
+.more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }

@@ -44,10 +44,7 @@ export function InternalMemo({
   return (
     <Panel className={detail.summaryPanel} aria-label="내부 메모">
       <div className={detail.sectionHeading}>
-        <h2 className={detail.panelTitle}>
-          <Icon name="solar/document-text-bold" size={18} />
-          내부 메모
-        </h2>
+        <h2 className={detail.panelTitle}>내부 메모</h2>
         {canWrite && (
           <Button
             size="sm"
@@ -64,12 +61,12 @@ export function InternalMemo({
       </div>
       <div id={notesId} className={expanded ? styles.scroll : undefined}>
         {latest ? (
-          <ul className={styles.notes} aria-label="작성한 내부 메모">
+          <ul className={styles.notes} role="list" aria-label="작성한 내부 메모">
             {visibleNotes.map((entry) => (
               <li key={entry.id}>
                 <p>{!expanded && shortened ? preview + '…' : entry.text}</p>
-                <small>
-                  {entry.authorName} ·{' '}
+                <small className={styles.byline}>
+                  <span>{entry.authorName}</span>
                   <time dateTime={entry.createdAt}>{dateTime(entry.createdAt)}</time>
                 </small>
               </li>
@@ -82,8 +79,10 @@ export function InternalMemo({
       {(shoot.notes.length > 1 || shortened) && (
         <Button
           size="sm"
-          variant="ghost"
+          variant="secondary"
+          fullWidth
           className={styles.more}
+          trailingIcon={<Icon name="solar/alt-arrow-down-linear" size={16} />}
           aria-controls={notesId}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}

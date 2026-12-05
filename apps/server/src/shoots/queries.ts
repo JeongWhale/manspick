@@ -33,6 +33,7 @@ import {
   accessibleShoot,
   customerJourneyPaymentState,
   scheduledStart,
+  boardStageSql,
   scope,
   SHOOT_SELECT,
 } from './access.ts';
@@ -246,18 +247,6 @@ export async function listShoots(
         )?.n ?? 0,
     },
   };
-}
-
-function boardStageSql(todaySql = '?') {
-  const milestones = STATUSES.filter(({ stage }) => stage !== null)
-    .map(({ id, stage }) => `WHEN status='${id}' THEN ${stage}`)
-    .join(' ');
-  return `CASE WHEN status='cancelled' THEN NULL
-  ${milestones}
-  WHEN payment_state!='confirmed' THEN NULL
-  WHEN scheduled_at IS NULL THEN 1
-  WHEN date(scheduled_at,'+09:00')=${todaySql} THEN 3
-  ELSE 2 END`;
 }
 
 export async function listBoardShoots(

@@ -16,9 +16,9 @@ import { ShootMessages } from './messages';
 import { ShootSurvey } from './survey';
 import { InternalMemo } from './internal-memo';
 import { ShootRequests } from './requests';
-import { ShootTimeline } from './timeline';
 import { AssignmentDialog } from './assignment-dialog';
 import { BookingHistory } from './booking-history';
+import { BookingProgress } from './booking-progress';
 import { BookingSchedule } from './booking-schedule';
 import { BookingOperations } from './booking-operations';
 import { PreparationEditor } from './preparation-editor';
@@ -79,6 +79,7 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
               <strong>{money(shoot.totalAmount)}</strong>
             </div>
           </div>
+          <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
           <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
           <div className={styles.orderFacts}>
             <div className={styles.assignmentRow}>
@@ -200,7 +201,6 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
           </div>
           <div className={styles.stack}>
             <ShootMessages shootId={shoot.id} />
-            <ShootTimeline shoot={shoot} />
           </div>
         </div>
       </div>

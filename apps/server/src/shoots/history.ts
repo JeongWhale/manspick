@@ -10,7 +10,14 @@ import { first, rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { bookingCustomerId, scheduledStart, scope, type ShootRow } from './access.ts';
+import {
+  basePaymentState,
+  boardStageSql,
+  bookingCustomerId,
+  scheduledStart,
+  scope,
+  type ShootRow,
+} from './access.ts';
 
 const bookingSource = `FROM shoots s LEFT JOIN bookings b ON b.id=s.id
   LEFT JOIN orders o ON o.id=b.order_id`;
@@ -54,11 +61,16 @@ export async function customerBookingHistory(
   const limit = Number.isInteger(requested) ? Math.max(1, Math.min(requested, 20)) : 1;
   const result = await rows<CustomerBookingHistoryPageDTO['bookings'][number]>(
     env,
-    `SELECT s.id,s.status,${bookingCreatedAt} AS createdAt,${scheduledStart} AS startsAt,
+    `WITH page AS (
+       SELECT s.id,s.status,${bookingCreatedAt} AS createdAt,${scheduledStart} AS scheduled_at,${basePaymentState} AS payment_state,
        COALESCE(o.package_name,CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS packageName
      ${bookingSource} WHERE ${bookingCustomerId}=? AND ${access.sql}
        ${after.length ? `AND (${bookingCreatedAt},s.id)<(?,?)` : ''}
-     ORDER BY createdAt DESC,s.id DESC LIMIT ?`,
+       ORDER BY createdAt DESC,s.id DESC LIMIT ?
+     )
+     SELECT id,status,createdAt,scheduled_at AS startsAt,packageName,
+       ${boardStageSql("date('now','+09:00')")} AS boardStage
+     FROM page ORDER BY createdAt DESC,id DESC`,
     anchor.customerId,
     ...access.values,
     ...after,

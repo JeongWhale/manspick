@@ -2,11 +2,12 @@
 import Link from 'next/link';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { CustomerBookingHistoryPageDTO } from '@manspick/contracts';
-import { Badge, Button, Notice, Panel } from '@manspick/design-system/components';
+import { Button, Notice, Panel } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
-import { koreaDate, statusInfo } from '@manspick/domain';
+import { koreaDate } from '@manspick/domain';
 import { api } from '@manspick/web/client';
 import { shootHref } from '../workspace/model';
+import { BookingProgress } from './booking-progress';
 import styles from './shoot-detail.module.css';
 import historyStyles from './booking-history.module.css';
 
@@ -125,11 +126,6 @@ export function BookingHistory({
                             <span className={historyStyles.latest}>최근 예약</span>
                           )}
                         </span>
-                        <span className={historyStyles.state}>
-                          <Badge tone={booking.status === 'cancelled' ? 'red' : 'neutral'}>
-                            {statusInfo(booking.status).label}
-                          </Badge>
-                        </span>
                         <span className={historyStyles.dates}>
                           <span>
                             촬영일{' '}
@@ -152,6 +148,7 @@ export function BookingHistory({
                         </span>
                         <Icon className={historyStyles.linkArrow} name="arrow" size={18} />
                       </Link>
+                      <BookingProgress boardStage={booking.boardStage} status={booking.status} />
                     </li>
                   ))}
                 </ul>

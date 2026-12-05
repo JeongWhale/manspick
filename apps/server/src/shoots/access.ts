@@ -1,5 +1,5 @@
 // 직원의 배정과 고객 본인 여부에 맞춰 조회 가능한 촬영을 찾습니다.
-import { DomainError } from '@manspick/domain';
+import { DomainError, STATUSES } from '@manspick/domain';
 import type { ShootStatus } from '@manspick/domain';
 import type { Actor } from '@manspick/contracts';
 import { first } from '../database/statements.ts';
@@ -54,8 +54,24 @@ export const scheduledStart = `COALESCE(
        THEN s.starts_at END
 )`;
 
+export const basePaymentState =
+  "COALESCE((SELECT state FROM payments WHERE shoot_id=s.id AND kind='base' LIMIT 1),'pending')";
+
+// 보드와 개별 주문은 같은 수납·확정 일정·촬영 상태로 단계를 계산합니다.
+export function boardStageSql(todaySql = '?') {
+  const milestones = STATUSES.filter(({ stage }) => stage !== null)
+    .map(({ id, stage }) => `WHEN status='${id}' THEN ${stage}`)
+    .join(' ');
+  return `CASE WHEN status='cancelled' THEN NULL
+  ${milestones}
+  WHEN payment_state!='confirmed' THEN NULL
+  WHEN scheduled_at IS NULL THEN 1
+  WHEN date(scheduled_at,'+09:00')=${todaySql} THEN 3
+  ELSE 2 END`;
+}
+
 export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerId} AS booking_customer_id,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,
-COALESCE((SELECT state FROM payments WHERE shoot_id=s.id AND kind='base' LIMIT 1),'pending') AS payment_state,
+${basePaymentState} AS payment_state,
 (SELECT COUNT(*) FROM requests WHERE shoot_id=s.id AND type='deposit' AND state IN ('new','processing')) AS pending_requests,
 (SELECT COUNT(*) FROM notifications WHERE shoot_id=s.id AND state='local_pending') AS pending_notifications,
 (SELECT json_group_array(json_object('id',addon_id,'name',name)) FROM

@@ -254,7 +254,8 @@ test(
                       packageName: '이전 프로필',
                       startsAt: null,
                       createdAt: '2025-11-01T01:00:00Z',
-                      status: 'delivered',
+                      status: 'payment_pending',
+                      boardStage: null,
                     },
                   ]
                 : [
@@ -262,6 +263,7 @@ test(
                       ...selected.shoot,
                       createdAt: '2026-11-30T02:00:00Z',
                       status: 'survey_submitted',
+                      boardStage: 2,
                     },
                   ],
               nextCursor: past ? undefined : 'older',
@@ -439,8 +441,8 @@ test(
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await detailNotice.count(), 0);
-        const progress = page.getByRole('region', { name: '촬영 진행 단계' });
-        assert.ok(await progress.getByText('6단계 중 2단계', { exact: true }).isVisible());
+        const progress = order.getByRole('region', { name: '촬영 진행 단계' });
+        assert.equal(await page.getByText(/6단계 중 \d단계/).count(), 0);
         assert.equal(await progress.getByRole('listitem').count(), 6);
         assert.match(await progress.locator('[aria-current="step"]').innerText(), /촬영 준비중/);
         assert.equal(await page.getByText('설문 제출 완료', { exact: true }).count(), 0);
@@ -486,17 +488,26 @@ test(
       await order.getByText('스튜디오', { exact: true }).waitFor();
       assert.equal(await page.getByText('이전 프로필', { exact: true }).count(), 0);
       assert.equal(await page.getByText('촬영 변경 1', { exact: true }).count(), 0);
-      const history = page.getByRole('region', { name: '변경 기록', exact: true });
-      assert.equal(await history.getByRole('listitem').count(), 3);
-      await history.getByRole('button', { name: '변경 기록 더보기' }).click();
+      const history = page
+        .locator('header')
+        .getByRole('button', { name: '변경 기록', exact: true });
+      assert.equal(await page.getByText('촬영 변경 6', { exact: true }).count(), 0);
+      await history.click();
       const archive = page.getByRole('dialog', { name: '전체 변경 기록' });
       await archive.getByText('촬영 변경 1', { exact: true }).waitFor();
       await page.keyboard.press('Escape');
       await archive.waitFor({ state: 'hidden' });
-      assert.equal(await history.getByRole('listitem').count(), 3);
+      assert.equal(await history.evaluate((button) => button === document.activeElement), true);
       await page.getByRole('button', { name: '과거 촬영 더보기' }).click();
       const pastBooking = page.getByRole('link', { name: /이전 프로필/ });
       await pastBooking.waitFor();
+      const archivedProgress = pastBooking
+        .locator('..')
+        .getByRole('region', { name: '촬영 진행 단계' });
+      assert.equal(await archivedProgress.getByRole('listitem').count(), 6);
+      assert.equal(await archivedProgress.locator('[aria-current="step"]').count(), 0);
+      assert.ok(await archivedProgress.getByText('1단계 예정 · 결제 완료 후 시작').isVisible());
+      assert.equal(await order.getByRole('region', { name: '촬영 진행 단계' }).count(), 2);
       await order.getByRole('button', { name: '과거 촬영 접기' }).click();
       assert.equal(await pastBooking.isVisible(), false);
       await order.getByRole('button', { name: '과거 촬영 더보기' }).press('Enter');
@@ -516,10 +527,13 @@ test(
       assert.equal(await info.getByText(/초안 직업|임시 답변/).count(), 0);
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
-      const upcoming = page.getByRole('region', { name: '촬영 진행 단계' });
+      const upcoming = order.getByRole('region', { name: '촬영 진행 단계' });
       assert.ok(await upcoming.getByText('1단계 예정 · 결제 완료 후 시작').isVisible());
       assert.equal(await upcoming.locator('[aria-current="step"]').count(), 0);
       assert.equal(await page.getByText('결제 확인 대기', { exact: true }).count(), 0);
+      await history.click();
+      await archive.getByText('아직 변경 기록이 없습니다.').waitFor();
+      await page.keyboard.press('Escape');
       assert.equal(await order.getByRole('link', { name: /최근 예약/ }).count(), 0);
       await order.getByRole('button', { name: '다른 촬영 더보기' }).click();
       await order.getByRole('link', { name: /최근 예약/ }).waitFor();

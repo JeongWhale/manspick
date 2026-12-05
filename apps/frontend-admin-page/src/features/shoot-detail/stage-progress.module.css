@@ -1,8 +1,7 @@
-/* 고객 이름과 예약 작업 아래에 보드 단계와 현재 위치를 함께 표시합니다. */
+/* 한 주문의 촬영 정보 안에 여섯 단계와 결제 전 예정 상태를 표시합니다. */
 .progress {
   display: grid;
-  flex: 1 0 100%;
-  gap: var(--mp-space-16);
+  gap: var(--mp-space-8);
   min-width: 0;
 }
 

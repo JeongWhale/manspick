@@ -115,6 +115,7 @@ export interface CustomerListPageDTO {
 export interface CustomerBookingHistoryPageDTO {
   bookings: (Pick<ShootSummary, 'id' | 'packageName' | 'startsAt' | 'status'> & {
     createdAt: string;
+    boardStage: ShootBoardRowDTO['boardStage'];
   })[];
   nextCursor?: string;
 }
