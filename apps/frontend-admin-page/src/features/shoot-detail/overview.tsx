@@ -43,18 +43,21 @@ export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
   const age = answer(answers.age);
   return (
     <div className={styles.profileGrid}>
-      <BookingHistory
-        key={shoot.id}
-        shootId={shoot.id}
-        renderDetail={(id, onRead) => <ArchivedBooking key={id} id={id} onRead={onRead} />}
-      >
-        <BookingOrderDetails
-          shoot={shoot}
-          busy={busy}
-          perform={perform}
-          onOpenPhotos={onOpenPhotos}
-        />
-      </BookingHistory>
+      <div className={styles.bookingColumn}>
+        <BookingHistory
+          key={shoot.id}
+          shootId={shoot.id}
+          renderDetail={(id, onRead) => <ArchivedBooking key={id} id={id} onRead={onRead} />}
+        >
+          <BookingOrderDetails
+            shoot={shoot}
+            busy={busy}
+            perform={perform}
+            onOpenPhotos={onOpenPhotos}
+          />
+        </BookingHistory>
+        <ShootMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
+      </div>
       <section className={styles.profileColumn} aria-label="고객 정보">
         <Panel className={styles.profilePanel}>
           <h2 className={styles.panelTitle}>기본 정보</h2>
@@ -65,7 +68,6 @@ export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
             <InfoRow label="유입 경로" value={answer(answers.referral)} />
           </div>
         </Panel>
-        <ShootMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
         <ShootSurvey shoot={shoot} />
       </section>
       <div className={styles.overviewGrid}>

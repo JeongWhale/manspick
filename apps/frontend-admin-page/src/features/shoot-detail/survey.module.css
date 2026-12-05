@@ -1,32 +1,61 @@
-/* 설문 소제목과 전체 응답을 구분하고 긴 서술형 답변과 사진을 카드 너비에 맞춥니다. */
-.group + .group {
-  padding-top: var(--mp-space-12);
+/* 제출된 답변을 먼저 읽고 미입력 문항과 첨부 사진을 함께 확인하는 설문 패널입니다. */
+.survey {
+  container-type: inline-size;
+}
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mp-space-4) var(--mp-space-12);
+}
+.header time {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+  font-variant-numeric: tabular-nums;
+}
+.group {
+  min-width: 0;
+  padding-top: var(--mp-space-16);
   border-top: 1px solid var(--mp-color-border-subtle);
 }
 .group h3 {
-  margin: 0 0 var(--mp-space-4);
+  margin: 0 0 var(--mp-space-8);
   color: var(--mp-color-text-primary);
-  font-size: var(--mp-type-label-s-size);
-  font-weight: var(--mp-type-label-s-weight);
+  font-size: var(--mp-type-label-m-size);
+  font-weight: var(--mp-type-label-m-weight);
+  line-height: var(--mp-type-label-m-line-height);
 }
 .group .answer {
   display: grid;
-  grid-template-columns: minmax(5.5em, 32%) minmax(0, 1fr);
-  gap: var(--mp-space-12);
-  padding: var(--mp-space-8) 0;
+  grid-template-columns: minmax(0, 31%) minmax(0, 1fr);
+  gap: var(--mp-space-4) var(--mp-space-12);
+  padding: var(--mp-space-4) 0;
   border: 0;
+  line-height: var(--mp-type-body-m-line-height);
 }
 .answer dt,
 .answer dd {
+  min-width: 0;
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
+.answer dt {
+  font-size: var(--mp-type-label-s-size);
+}
 .answer dd {
+  font-size: var(--mp-type-body-m-size);
   text-align: start;
   white-space: pre-wrap;
 }
+.missing dd {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+}
 .photos {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
   gap: var(--mp-space-8);
   margin-top: var(--mp-space-8);
 }
@@ -36,5 +65,12 @@
 .empty {
   margin: 0;
   color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-label-s-size);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
+}
+@container (max-width: 17rem) {
+  .group .answer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }

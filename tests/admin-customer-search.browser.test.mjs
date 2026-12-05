@@ -29,6 +29,9 @@ test(
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      const shootPreference =
+        '안경에 조명이 반사되지 않으면 좋겠습니다. 오래 착용한 안경이라 촬영 중에도 그대로 쓰고 싶습니다.\n' +
+        '사무실에서 사용할 프로필 사진이라 자연광이 드는 공간에서 차분한 표정으로 찍고 싶습니다.';
       const packages = [
         { id: 'profile', name: '프로필' },
         { id: 'hybrid', name: '하이브리드' },
@@ -184,9 +187,10 @@ test(
                     occupation: '산업 디자이너',
                     style: '캐주얼',
                     budget: 500000,
+                    additionalAddonInterest: [],
                     firstImpression: '삭제한 응답',
                     motivation: '이직용 프로필 사진이 필요합니다.',
-                    bodyConcerns: '안경에 조명이 반사되지 않으면 좋겠습니다.',
+                    bodyConcerns: shootPreference,
                     marketingConsent: false,
                     legacyNote: '이전 설문에 남긴 답변',
                   },
@@ -481,7 +485,11 @@ test(
       assert.equal(await order.getByText('100,000원', { exact: true }).count(), 1);
       assert.ok(await info.getByRole('heading', { name: '고객 설문' }).isVisible());
       assert.equal(await info.getByRole('button', { name: '전체 보기' }).count(), 0);
-      assert.ok(await info.getByText('안경에 조명이 반사되지 않으면 좋겠습니다.').isVisible());
+      const survey = info.getByRole('region', { name: '고객 설문', exact: true });
+      const preference = survey.getByText(shootPreference, { exact: true });
+      assert.equal(await preference.textContent(), shootPreference);
+      assert.equal(await survey.locator('time').getAttribute('datetime'), '2026-12-01T03:00:00Z');
+      const notes = page.getByRole('region', { name: '촬영 메모', exact: true });
       assert.equal(await info.getByText('산업 디자이너', { exact: true }).count(), 1);
       assert.ok(await info.getByText('010-1234-1021', { exact: true }).isVisible());
       assert.ok(await info.getByText('이전 설문에 남긴 답변', { exact: true }).isVisible());
@@ -489,8 +497,11 @@ test(
       const group = (name) => info.getByRole('heading', { name, exact: true }).locator('..');
       assert.ok(await group('촬영 방향').getByText('캐주얼').isVisible());
       assert.ok(await group('옵션').getByText('10만~50만 원').isVisible());
+      assert.ok(await group('옵션').getByText('없음', { exact: true }).isVisible());
       assert.ok(await group('동의').getByText('아니요').isVisible());
-      assert.ok(await group('신체 및 사이즈').getByText('미입력').first().isVisible());
+      const sizes = group('신체 및 사이즈');
+      assert.equal(await sizes.getByText('미입력', { exact: true }).count(), 1);
+      assert.ok(await sizes.getByText(/키 \(cm\).*몸무게 \(kg\)/).isVisible());
       assert.equal(
         await info.getByRole('link', { name: /의상 사진/ }).getAttribute('href'),
         '/api/files/outfit-photo',
@@ -510,6 +521,20 @@ test(
         assert.equal(await page.getByText('설문 제출 완료', { exact: true }).count(), 0);
         const profileBox = await info.boundingBox();
         const orderBox = await order.boundingBox();
+        const memoBox = await notes.boundingBox();
+        const surveyBox = await survey.boundingBox();
+        const preferenceBox = await preference.boundingBox();
+        assert.ok(preferenceBox.x >= surveyBox.x);
+        assert.ok(preferenceBox.x + preferenceBox.width <= surveyBox.x + surveyBox.width + 1);
+        assert.ok(
+          await preference.evaluate((element) => element.scrollWidth <= element.clientWidth),
+        );
+        assert.ok(
+          width <= 980
+            ? orderBox.y + orderBox.height <= memoBox.y &&
+                memoBox.y + memoBox.height <= profileBox.y
+            : orderBox.y + orderBox.height <= memoBox.y && Math.abs(orderBox.x - memoBox.x) < 1,
+        );
         assert.ok(
           width <= 980
             ? orderBox.y + orderBox.height <= profileBox.y
@@ -522,11 +547,9 @@ test(
           0,
         );
       }
-      const notes = info.getByRole('region', { name: '촬영 메모', exact: true });
       assert.equal(await page.getByRole('heading', { name: '촬영 메모', exact: true }).count(), 1);
       assert.deepEqual(await info.getByRole('heading', { level: 2 }).allTextContents(), [
         '기본 정보',
-        '촬영 메모',
         '고객 설문',
       ]);
       assert.equal(await notes.getByRole('heading').locator('svg[data-icon="list"]').count(), 1);
@@ -654,6 +677,7 @@ test(
         assert.ok(await page.getByRole('heading', { name, exact: true }).isVisible(), name);
       }
       await info.getByText('아직 설문을 제출하지 않았습니다.').waitFor();
+      assert.equal(await survey.locator('time').count(), 0);
       assert.equal(await info.getByRole('heading', { name: '촬영 방향' }).count(), 0);
       assert.equal(await info.getByText(/초안 직업|임시 답변/).count(), 0);
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);

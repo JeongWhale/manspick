@@ -3,7 +3,7 @@ import Image from 'next/image';
 import type { ShootDetail } from '@manspick/contracts';
 import { Panel, PhotoTile } from '@manspick/design-system/components';
 import { InfoRow } from '@manspick/design-system/patterns';
-import { landingAddons } from '@manspick/domain';
+import { koreaDate, landingAddons } from '@manspick/domain';
 import { money } from '@manspick/web/format';
 import detail from './shoot-detail.module.css';
 import styles from './survey.module.css';
@@ -62,11 +62,11 @@ const budgetRanges = new Map([
   [5000000, '300만 원 이상'],
 ]);
 
-function answerText(value: unknown): string {
-  if (Array.isArray(value)) return value.map(answerText).join(' · ') || '미입력';
+function answerText(value: unknown): string | undefined {
+  if (Array.isArray(value)) return value.map(answerText).filter(Boolean).join(' · ') || undefined;
   if (typeof value === 'boolean') return value ? '예' : '아니요';
   if (value && typeof value === 'object') return JSON.stringify(value, null, 2);
-  return String(value ?? '').trim() || '미입력';
+  return String(value ?? '').trim() || undefined;
 }
 
 function displayAnswer(key: string, value: unknown, addons: ShootDetail['addons']) {
@@ -79,6 +79,7 @@ function displayAnswer(key: string, value: unknown, addons: ShootDetail['addons'
             landingAddons.find((addon) => addon.id === id)?.label ??
             answerText(id),
         )
+        .filter(Boolean)
         .join(' · ') || '없음'
     );
   }
@@ -89,6 +90,8 @@ function displayAnswer(key: string, value: unknown, addons: ShootDetail['addons'
 }
 
 export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
+  const submittedAt = shoot.survey?.submittedAt;
+  const submittedDate = submittedAt ? new Date(submittedAt) : undefined;
   const answers = shoot.survey?.answers ?? {};
   const additionalFields = Object.keys(answers).filter((key) => !knownFields.has(key));
   const sections = additionalFields.length
@@ -105,23 +108,40 @@ export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
   );
 
   return (
-    <Panel className={detail.profilePanel} aria-label="고객 설문">
-      <h2 className={detail.panelTitle}>고객 설문</h2>
-      {shoot.survey?.submittedAt ? (
+    <Panel className={`${detail.profilePanel} ${styles.survey}`} aria-label="고객 설문">
+      <header className={styles.header}>
+        <h2 className={detail.panelTitle}>고객 설문</h2>
+        {submittedDate && Number.isFinite(submittedDate.getTime()) && (
+          <time dateTime={submittedAt ?? undefined}>{koreaDate(submittedDate)} 제출</time>
+        )}
+      </header>
+      {submittedAt ? (
         <>
-          {sections.map(({ title, fields }) => (
-            <div key={title} className={styles.group}>
-              <h3>{title}</h3>
-              {fields.map(([key, label]) => (
-                <InfoRow
-                  key={key}
-                  label={label}
-                  value={displayAnswer(key, answers[key], shoot.addons)}
-                  className={styles.answer}
-                />
-              ))}
-            </div>
-          ))}
+          {sections.map(({ title, fields }) => {
+            const rows = fields.map(([key, label]) => ({
+              key,
+              label,
+              value: displayAnswer(key, answers[key], shoot.addons),
+            }));
+            const missing = rows.filter(({ value }) => value === undefined);
+            return (
+              <section key={title} className={styles.group}>
+                <h3>{title}</h3>
+                {rows
+                  .filter(({ value }) => value !== undefined)
+                  .map(({ key, label, value }) => (
+                    <InfoRow key={key} label={label} value={value} className={styles.answer} />
+                  ))}
+                {missing.length > 0 && (
+                  <InfoRow
+                    label="미입력"
+                    value={missing.map(({ label }) => label).join(' · ')}
+                    className={`${styles.answer} ${styles.missing}`}
+                  />
+                )}
+              </section>
+            );
+          })}
           <div className={styles.group}>
             <h3>첨부 사진</h3>
             {uploads.length ? (
@@ -154,7 +174,7 @@ export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
                 })}
               </div>
             ) : (
-              <p className={styles.empty}>미입력</p>
+              <p className={styles.empty}>첨부한 사진이 없습니다.</p>
             )}
           </div>
         </>

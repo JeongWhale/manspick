@@ -131,14 +131,17 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--mp-space-16);
 }
+.bookingColumn,
 .profileColumn {
-  grid-area: profile;
   display: grid;
   min-width: 0;
   gap: var(--mp-space-16);
 }
-.bookingPanel {
+.bookingColumn {
   grid-area: booking;
+}
+.profileColumn {
+  grid-area: profile;
 }
 .profilePanel,
 .bookingPanel,
