@@ -187,7 +187,7 @@
   color: var(--mp-color-text-danger);
   font-size: var(--mp-type-caption-size);
 }
-.boardDialog[data-presentation='modal'] {
+.boardDialog[data-presentation] {
   max-width: 400px;
   border-radius: var(--mp-radius-20);
   word-break: keep-all;

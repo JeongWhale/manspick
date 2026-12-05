@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Icon } from '../../icons';
 import styles from './dialog.module.css';
 
 export type DialogProps = {
@@ -9,9 +10,9 @@ export type DialogProps = {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  children: ReactNode;
+  children?: ReactNode;
   actions?: ReactNode;
-  presentation?: 'modal' | 'drawer';
+  presentation?: 'modal' | 'drawer' | 'confirmation';
   closeLabel?: string;
   className?: string;
 };
@@ -52,8 +53,13 @@ export function Dialog({
         <h2 id={titleId} className={styles.dialogTitle}>
           {title}
         </h2>
-        <button type="button" className={styles.dialogClose} onClick={() => onOpenChange(false)}>
-          {closeLabel}
+        <button
+          type="button"
+          className={styles.dialogClose}
+          aria-label={closeLabel}
+          onClick={() => onOpenChange(false)}
+        >
+          {presentation === 'confirmation' ? <Icon name="close" size={22} /> : closeLabel}
         </button>
       </div>
       <div className={styles.dialogBody}>

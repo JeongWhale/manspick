@@ -103,6 +103,7 @@ export function BoardCustomerCard({
       {milestone && onRefresh && (
         <Dialog
           open={confirmingStage === stage}
+          presentation="confirmation"
           onOpenChange={(open) => {
             if (!open) setConfirmingStage(null);
           }}
@@ -111,14 +112,12 @@ export function BoardCustomerCard({
               ? `${shoot.customerName}님께 보정본을 전달하셨나요?`
               : `${shoot.customerName}님의 후기 작성과 설문 제출을 모두 확인하셨나요?`
           }
-          description={
-            stage === 4
-              ? '‘예’를 선택하면 카드가 ‘보정 및 전달 완료’ 단계로 이동합니다.'
-              : '‘예’를 선택하면 카드가 ‘후기 및 설문 완료’ 단계로 이동합니다.'
-          }
           className={styles.boardDialog}
           actions={
             <div className={styles.confirmActions}>
+              <Button size="md" loading={saving} onClick={advance}>
+                예
+              </Button>
               <Button
                 variant="secondary"
                 size="md"
@@ -127,14 +126,9 @@ export function BoardCustomerCard({
               >
                 아니오
               </Button>
-              <Button size="md" loading={saving} onClick={advance}>
-                예
-              </Button>
             </div>
           }
-        >
-          {null}
-        </Dialog>
+        />
       )}
       {(needsSchedule || needsReminder) && (
         <Dialog

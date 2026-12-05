@@ -57,6 +57,52 @@ async function checkSurface(card) {
   }
 }
 
+async function checkConfirmationLayout(page, dialog, question) {
+  const close = dialog.getByRole('button', { name: '닫기', exact: true });
+  const yes = dialog.getByRole('button', { name: '예', exact: true });
+  const no = dialog.getByRole('button', { name: '아니오', exact: true });
+  const closeIcon = close.locator('svg[data-icon="close"] use');
+  await closeIcon.waitFor({ state: 'visible' });
+  assert.ok(await closeIcon.evaluate((icon) => icon.getBBox().width > 0));
+  const [closeBox, yesBox, noBox] = await Promise.all([
+    close.boundingBox(),
+    yes.boundingBox(),
+    no.boundingBox(),
+  ]);
+  assert.ok(closeBox.width >= 44 && closeBox.height >= 44, '닫기 터치 영역은 최소 44px');
+  assert.ok(
+    yesBox.x + yesBox.width <= noBox.x && Math.abs(yesBox.y - noBox.y) < 1,
+    '왼쪽 예, 오른쪽 아니오',
+  );
+  assert.deepEqual(
+    (await dialog.innerText())
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+    [question, '예', '아니오'],
+  );
+  assert.equal(await dialog.getAttribute('aria-describedby'), null);
+  assert.equal(await dialog.getByRole('separator').count(), 0);
+  assert.ok(
+    await yes.evaluate((button) => {
+      for (
+        let parent = button.parentElement;
+        parent && parent !== button.closest('dialog');
+        parent = parent.parentElement
+      ) {
+        if (parseFloat(getComputedStyle(parent).borderTopWidth) > 0) return false;
+      }
+      return true;
+    }),
+    '하단 버튼 영역에 디바이더가 없음',
+  );
+  await close.focus();
+  for (const next of [yes, no]) {
+    await page.keyboard.press('Tab');
+    assert.ok(await next.evaluate((button) => document.activeElement === button));
+  }
+}
+
 test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', { skip: !appUrl }, async (t) => {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
     new URL('../.local/playwright', import.meta.url),
@@ -278,6 +324,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
           await dialog.getByText(question, { exact: true }).waitFor();
           assert.ok((await yes.isVisible()) && (await no.isVisible()));
           assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
+          if (dismiss === '아니오') await checkConfirmationLayout(page, dialog, question);
           if (dismiss === 'Escape') await page.keyboard.press('Escape');
           else await dialog.getByRole('button', { name: dismiss, exact: true }).click();
           await dialog.waitFor({ state: 'hidden' });

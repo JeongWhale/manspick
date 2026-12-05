@@ -23,6 +23,53 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const Confirmation: Story = {
+  name: '짧은 확인 질문',
+  args: {
+    open: false,
+
+    onOpenChange: () => undefined,
+
+    presentation: 'confirmation',
+    title: '변경 사항을 저장할까요?',
+  },
+
+  render: function ConfirmationExample(args) {
+    const [open, setOpen] = useState(args.open);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>확인창 열기</Button>
+        <Dialog
+          {...args}
+          open={open}
+          onOpenChange={setOpen}
+          actions={
+            <>
+              <Button onClick={() => setOpen(false)}>예</Button>
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                아니오
+              </Button>
+            </>
+          }
+        />
+      </>
+    );
+  },
+
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: '확인창 열기' });
+    await userEvent.click(trigger);
+    const dialog = await canvas.findByRole('dialog', { name: '변경 사항을 저장할까요?' });
+    const close = within(dialog).getByRole('button', { name: '닫기' });
+    await expect(close).toHaveFocus();
+    await userEvent.click(close);
+    await waitFor(() => expect(dialog).not.toBeVisible());
+    await expect(trigger).toHaveFocus();
+    await userEvent.click(trigger);
+  },
+};
+
 function DrawerExample() {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState('');
