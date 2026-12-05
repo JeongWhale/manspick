@@ -1,4 +1,4 @@
-// 데스크톱·모바일의 알림종에서 담당 알림을 읽고 해당 고객의 촬영 상세로 이동합니다.
+// 데스크톱·모바일의 알림종에서 내 알림을 읽고 해당 고객의 촬영 상세로 이동합니다.
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -41,6 +41,30 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
         readAt: null,
       },
     ];
+    const workflowAlerts = [
+      [
+        'staff_schedule_updated',
+        '운영팀 일정 확정·변경',
+        '변경 전 강남 스튜디오 → 변경 후 성수 스튜디오',
+      ],
+      ['survey_submitted', '설문 제출 완료', '제출된 설문과 희망 일정을 확인해주세요.'],
+      [
+        'time_options_resubmitted',
+        '희망 일정 재제출',
+        '고객이 다시 제출한 희망 일정을 확인해주세요.',
+      ],
+    ];
+    for (const [kind, , body] of workflowAlerts) {
+      items.push({
+        ...items[0],
+        id: kind,
+        kind,
+        body,
+        customerName: '알림 확인 고객',
+        status: 'pending',
+        readAt: '2026-12-05T02:00:00Z',
+      });
+    }
     const unreadCount = () => items.filter((item) => !item.readAt).length;
     let extraUnread = 100;
     let failRead = true;
@@ -82,7 +106,7 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
     await page.route('**/shoots/shoot-two', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<main>shoot-two</main>' }),
     );
-    const bell = (n) => page.getByRole('link', { name: `담당 알림, 미확인 ${n}개`, exact: true });
+    const bell = (n) => page.getByRole('link', { name: `내 알림, 미확인 ${n}개`, exact: true });
     await page.goto(new URL('/?view=profile', appUrl).href);
     for (const [count, label] of [
       [102, '99+'],
@@ -114,7 +138,7 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
       }
     }
     await bell(2).click();
-    await page.getByRole('heading', { name: '내 담당 촬영 알림' }).waitFor();
+    await page.getByRole('heading', { name: '내 알림' }).waitFor();
     const customer = page.getByRole('heading', { name: items[0].customerName, exact: true });
     const assigned = page.getByRole('listitem').filter({ has: customer });
     await assigned.getByText('촬영 배정', { exact: true }).waitFor();
@@ -161,6 +185,14 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
     await schedule.getByText('촬영 일정 확정', { exact: true }).waitFor();
     await schedule.locator(`time[datetime="${items[1].startsAt}"]`).waitFor();
     await schedule.getByText('카카오 발송 접수', { exact: true }).waitFor();
+    for (const [, label, body] of workflowAlerts) {
+      await page.getByRole('button', { name: '더 보기' }).click();
+      const row = page
+        .getByRole('listitem')
+        .filter({ has: page.getByText(label, { exact: true }) });
+      await row.getByText(body, { exact: true }).waitFor();
+      assert.equal(await row.getByText(/카카오 발송/).count(), 0);
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await schedule.getByRole('button', { name: '촬영 상세 보기' }).click();
     await page.waitForURL('**/shoots/shoot-two');

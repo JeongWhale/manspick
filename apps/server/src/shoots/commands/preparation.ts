@@ -10,8 +10,9 @@ import type { ShootStatus } from '@manspick/domain';
 import { notification } from '../../activity/records.ts';
 import { first, statement } from '../../database/statements.ts';
 import { requiredText } from '../../http/input.ts';
+import { staffInboxEvent } from '../../notifications/inbox-event.ts';
 import { customer, director } from '../../security/permissions.ts';
-import { customerJourneyPaymentState } from '../access.ts';
+import { customerJourneyPaymentState, scheduledStart } from '../access.ts';
 import type { CommandContext, PreparedCommand } from './types.ts';
 
 export async function preparePreparation(
@@ -40,12 +41,14 @@ export async function preparePreparation(
         );
       const existingSurvey = await first<{
         submitted_at: string | null;
-        revision: number;
-        answers_json: string;
-        page_done_json: string;
+        revision: number | null;
+        answers_json: string | null;
+        page_done_json: string | null;
+        startsAt: string | null;
       }>(
         env,
-        'SELECT submitted_at,revision,answers_json,page_done_json FROM booking_surveys WHERE booking_id=?',
+        `SELECT v.submitted_at,v.revision,v.answers_json,v.page_done_json,${scheduledStart} AS startsAt
+         FROM shoots s LEFT JOIN booking_surveys v ON v.booking_id=s.id WHERE s.id=?`,
         shootId,
       );
       if (existingSurvey?.submitted_at && shoot.survey_due_at && shoot.survey_due_at < now)
@@ -122,6 +125,16 @@ export async function preparePreparation(
           now,
         ),
       );
+      if (body.submit === true && !existingSurvey?.submitted_at && !existingSurvey?.startsAt) {
+        statements.push(
+          staffInboxEvent(
+            env,
+            shootId,
+            'survey_submitted',
+            '고객이 설문을 제출했습니다. 희망 일정을 확인하고 촬영 일정을 확정해주세요.',
+          ),
+        );
+      }
       reason = body.submit === true ? '고객 설문 제출' : '설문 자동 저장';
       break;
     }

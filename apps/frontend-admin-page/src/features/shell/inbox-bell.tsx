@@ -1,4 +1,4 @@
-// 직원의 미확인 담당 알림 수를 표시하고 개인 알림함으로 연결합니다.
+// 직원의 미확인 알림 수를 표시하고 내 알림으로 연결합니다.
 import { useEffect, useState } from 'react';
 import type { StaffInboxUnreadCountDTO } from '@manspick/contracts';
 import { NavItem } from '@manspick/design-system/components';
@@ -43,7 +43,7 @@ export function InboxBell({ active }: { active: boolean }) {
     };
   }, []);
 
-  const label = count === undefined ? '담당 알림' : `담당 알림, 미확인 ${count}개`;
+  const label = count === undefined ? '내 알림' : `내 알림, 미확인 ${count}개`;
   return (
     <NavItem
       href={viewHref('inbox')}

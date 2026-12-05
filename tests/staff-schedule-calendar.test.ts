@@ -30,6 +30,15 @@ test('staff schedule uses the assigned director’s shifts, even without a submi
   const director = String(
     db.prepare('SELECT director_id FROM shoots WHERE id=?').get(shootId)?.director_id,
   );
+  db.prepare(
+    "INSERT INTO booking_staff(booking_id,staff_id,role,assigned_at) VALUES(?,?,'cs',CURRENT_TIMESTAMP)",
+  ).run(shootId, actor.id);
+  const notices = () =>
+    db
+      .prepare(
+        "SELECT staff_id,body,delivery_due_at FROM staff_notifications WHERE booking_id=? AND kind='staff_schedule_updated' ORDER BY rowid",
+      )
+      .all(shootId);
   const availableFrom = new Date(date + 'T13:00:00+09:00').toISOString();
   const availableTo = new Date(date + 'T17:00:00+09:00').toISOString();
   db.prepare('DELETE FROM booking_time_options WHERE booking_id=?').run(shootId);
@@ -82,7 +91,14 @@ test('staff schedule uses the assigned director’s shifts, even without a submi
     undefined,
   );
   db.prepare('DELETE FROM director_days_off WHERE director_id=? AND date=?').run(director, date);
+  assert.equal(notices().length, 0);
   await writeShootAction(env, actor, shootId, body);
+  const firstNotices = notices();
+  assert.deepEqual(firstNotices.map((n) => n.staff_id).sort(), [director, actor.id].sort());
+  for (const notice of firstNotices) {
+    assert.match(String(notice.body), /^확정 일정 .+13:00 · 서울역$/);
+    assert.equal(notice.delivery_due_at, null);
+  }
   const detail = await shootDetail(env, actor, shootId, false);
   assert.equal(detail.startsAt, availableFrom);
   assert.equal(detail.confirmedSchedule?.location, '서울역');
@@ -98,11 +114,22 @@ test('staff schedule uses the assigned director’s shifts, even without a submi
   await assert.rejects(writeShootAction(env, actor, shootId, { ...body, location: '시청' }), {
     status: 409,
   });
+  assert.equal(notices().length, 2);
   await writeShootAction(env, actor, shootId, {
     ...body,
     location: '시청',
     revision: next.revision,
   });
+  const changes = notices().slice(2);
+  assert.deepEqual(changes.map((n) => n.staff_id).sort(), [director, actor.id].sort());
+  for (const notice of changes)
+    assert.match(String(notice.body), /^변경 전 .+13:00 · 서울역 → 변경 후 .+13:00 · 시청$/);
+  await writeShootAction(env, actor, shootId, {
+    ...body,
+    location: '시청',
+    revision: Number(db.prepare('SELECT version FROM shoots WHERE id=?').get(shootId)?.version),
+  });
+  assert.equal(notices().length, 4);
   db.prepare("UPDATE shoots SET status='shoot_complete' WHERE id=?").run(shootId);
   await assert.rejects(staffScheduleCalendar(env, actor, shootId), { status: 409 });
 });
@@ -156,6 +183,16 @@ test('a legacy demo reservation without candidate rows or assignment history can
   );
   db.prepare(sql).run(null, null, null, other);
   await writeShootAction(demo, actor, id, body);
+  const notice = db
+    .prepare(
+      "SELECT staff_id,body FROM staff_demo_staff_notifications WHERE booking_id=? AND kind='staff_schedule_updated'",
+    )
+    .get(id);
+  assert.equal(notice?.staff_id, 'demo-director');
+  assert.match(
+    String(notice?.body),
+    /^변경 전 .+13:00 · 장소 기록 없음 → 변경 후 .+ · 새 미팅 장소$/,
+  );
   const detail = await shootDetail(demo, actor, id, false);
   assert.equal(detail.startsAt, startsAt);
   assert.equal(detail.confirmedSchedule?.location, body.location);

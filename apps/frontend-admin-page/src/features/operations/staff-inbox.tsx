@@ -1,4 +1,4 @@
-// 직원 본인의 배정·일정 확정 알림을 확인하고 연결된 촬영 상세를 엽니다.
+// 직원이 내 알림에서 담당 촬영의 배정, 일정과 설문 소식을 확인합니다.
 import { useEffect, useRef, useState } from 'react';
 import type { StaffInboxDTO, StaffInboxItemDTO, StaffInboxReadDTO } from '@manspick/contracts';
 import {
@@ -10,21 +10,27 @@ import {
   Panel,
   Switch,
 } from '@manspick/design-system/components';
-import { Icon } from '@manspick/design-system/icons';
+import { Icon, type IconName } from '@manspick/design-system/icons';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
 import { staffInboxChanged } from '../shell/inbox-bell';
 import { shootHref } from '../workspace/model';
 import styles from './staff-inbox.module.css';
 
-const notificationTypes = {
+const notificationTypes: Record<
+  StaffInboxItemDTO['kind'],
+  { label: string; icon: IconName; defaultBody?: string }
+> = {
   assignment: { label: '촬영 배정', icon: 'camera', defaultBody: '새 촬영이 배정되었습니다.' },
   schedule_confirmed: {
     label: '촬영 일정 확정',
     icon: 'calendar',
     defaultBody: '담당 촬영 일정이 확정되었습니다.',
   },
-} as const;
+  staff_schedule_updated: { label: '운영팀 일정 확정·변경', icon: 'calendar' },
+  survey_submitted: { label: '설문 제출 완료', icon: 'solar/document-text-bold' },
+  time_options_resubmitted: { label: '희망 일정 재제출', icon: 'clock' },
+};
 
 export function StaffInbox() {
   const [page, setPage] = useState<StaffInboxDTO>();
@@ -85,7 +91,7 @@ export function StaffInbox() {
     <Panel className={styles.inbox} aria-labelledby="staff-inbox-title">
       <header className={styles.heading}>
         <div className={styles.headingTitle}>
-          <h2 id="staff-inbox-title">내 담당 촬영 알림</h2>
+          <h2 id="staff-inbox-title">내 알림</h2>
           {page && page.items.length > 0 && (
             <span className={styles.summary} role="status">
               {page.unreadCount > 0 ? (
@@ -119,7 +125,7 @@ export function StaffInbox() {
               description={
                 request.unreadOnly
                   ? undefined
-                  : '새 촬영을 배정받거나 담당 촬영 일정이 확정되면 여기에 표시됩니다.'
+                  : '담당 촬영의 배정, 설문 제출, 희망 일정 재제출과 일정 확정·변경 소식이 여기에 표시됩니다.'
               }
             />
           )
@@ -157,7 +163,7 @@ function InboxItem({
   useEffect(() => () => pending.current?.abort(), []);
   const { id, kind, readAt, customerName, startsAt, createdAt, bookingId, status, deliveryQueued } =
     message;
-  const type = notificationTypes[kind];
+  const type = notificationTypes[kind] ?? { label: '촬영 알림', icon: 'bell' };
 
   async function confirm(openShoot: boolean) {
     if (pending.current) return;

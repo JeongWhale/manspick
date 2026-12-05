@@ -258,7 +258,7 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       ],
     );
     assert.equal(await summary.locator('time').count(), 0);
-    await page.getByRole('tab', { name: '담당 알림' }).click();
+    await page.getByRole('tab', { name: '내 알림' }).click();
     await page.getByText(/담당 배정 알림/).waitFor();
     if (role === 'staff') assert.equal(listRequests.length, 0);
     assert.deepEqual(unexpected, []);

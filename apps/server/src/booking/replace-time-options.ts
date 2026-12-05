@@ -4,6 +4,7 @@ import type { Actor, ReplacementCalendarDTO } from '@manspick/contracts';
 import { timelineStatement } from '../activity/records.ts';
 import { mutate } from '../database/mutations.ts';
 import { first, statement } from '../database/statements.ts';
+import { staffInboxEvent } from '../notifications/inbox-event.ts';
 import type { Env } from '../runtime/env.ts';
 import { id } from '../security/crypto.ts';
 import { customer } from '../security/permissions.ts';
@@ -140,6 +141,12 @@ export async function replaceTimeOptions(
         shoot.status,
         shoot.status,
         '고객이 희망 일정을 다시 제출',
+      ),
+      staffInboxEvent(
+        env,
+        shootId,
+        'time_options_resubmitted',
+        '고객이 희망 일정을 다시 제출했습니다. 새 후보를 확인하고 촬영 일정을 확정해주세요.',
       ),
     ],
     condition,

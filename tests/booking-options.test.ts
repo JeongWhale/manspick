@@ -113,9 +113,17 @@ test('only the customer of an unconfirmed booking can replace exhausted options 
     directorId,
     firstDay,
   );
+  const notices = db.prepare(
+    "SELECT staff_id,delivery_due_at FROM staff_notifications WHERE booking_id=? AND kind='time_options_resubmitted'",
+  );
+  assert.equal(notices.all(shootId).length, 0);
   const result = await replaceTimeOptions(env, actor, shootId, body);
   const again = await replaceTimeOptions(env, actor, shootId, body);
   assert.deepEqual(again, result);
+  assert.deepEqual(
+    notices.all(shootId).map((row) => ({ ...row })),
+    [{ staff_id: directorId, delivery_due_at: null }],
+  );
   assert.deepEqual(db.prepare('SELECT * FROM payments WHERE shoot_id=?').get(shootId), before);
   assert.equal(
     db.prepare('SELECT answers_json FROM surveys WHERE shoot_id=?').get(shootId)?.answers_json,

@@ -2,7 +2,12 @@
 export interface StaffInboxItemDTO {
   id: string;
   bookingId: string;
-  kind: 'assignment' | 'schedule_confirmed';
+  kind:
+    | 'assignment'
+    | 'schedule_confirmed'
+    | 'staff_schedule_updated'
+    | 'survey_submitted'
+    | 'time_options_resubmitted';
   body: string;
   customerName: string;
   startsAt: string | null;

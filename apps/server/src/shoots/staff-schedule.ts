@@ -1,6 +1,7 @@
 // 선택한 예약의 배정 디렉터가 실제로 일할 수 있는 시간만 조회하고 일정 확정을 저장합니다.
 import { DomainError, validateBookingDate } from '@manspick/domain';
 import type { Actor, StaffScheduleCalendarDTO } from '@manspick/contracts';
+import { dateTime } from '@manspick/web/format';
 import {
   bookingItemIds,
   directorAvailability,
@@ -9,6 +10,7 @@ import {
 } from '../booking/schedule-options.ts';
 import { first, statement } from '../database/statements.ts';
 import { requiredText } from '../http/input.ts';
+import { staffInboxEvent } from '../notifications/inbox-event.ts';
 import type { Env } from '../runtime/env.ts';
 import { id } from '../security/crypto.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
@@ -46,14 +48,17 @@ async function scheduleContext(env: Env, actor: Actor, shoot: ShootRow) {
     duration: number;
     submitted: string | null;
     startsAt: string | null;
+    location: string | null;
   }>(
     env,
     `SELECT COALESCE(o.shoot_duration_minutes,
               CASE WHEN julianday(s.ends_at)>julianday(s.starts_at)
                 THEN round((julianday(s.ends_at)-julianday(s.starts_at))*1440) END,
-              p.shoot_duration_minutes) AS duration,v.submitted_at AS submitted,${scheduledStart} AS startsAt
+              p.shoot_duration_minutes) AS duration,v.submitted_at AS submitted,${scheduledStart} AS startsAt,
+              confirmed.location
      FROM bookings b JOIN orders o ON o.id=b.order_id JOIN shoots s ON s.id=b.id
-     JOIN packages p ON p.id=o.package_id LEFT JOIN surveys v ON v.shoot_id=b.id WHERE b.id=?`,
+     JOIN packages p ON p.id=o.package_id LEFT JOIN surveys v ON v.shoot_id=b.id
+     LEFT JOIN booking_confirmations confirmed ON confirmed.booking_id=b.id WHERE b.id=?`,
     shoot.id,
   );
   if (
@@ -71,6 +76,7 @@ async function scheduleContext(env: Env, actor: Actor, shoot: ShootRow) {
     directorId: shoot.director_id,
     duration: order.duration,
     startsAt: order.startsAt,
+    previousLocation: order.location,
     items,
     policy,
   };
@@ -98,7 +104,7 @@ export async function staffScheduleCalendar(
 
 export async function prepareStaffSchedule(context: CommandContext): Promise<PreparedCommand> {
   const { env, actor, shoot, shootId, body, now } = context;
-  const { directorId, duration, startsAt, items, policy } = await scheduleContext(
+  const { directorId, duration, startsAt, previousLocation, items, policy } = await scheduleContext(
     env,
     actor,
     shoot,
@@ -140,6 +146,18 @@ export async function prepareStaffSchedule(context: CommandContext): Promise<Pre
     slot.startsAt,
   );
   const optionId = existing?.id ?? 'staff-schedule-' + id();
+  const scheduleChanged =
+    !startsAt ||
+    Date.parse(startsAt) !== Date.parse(slot.startsAt) ||
+    previousLocation !== location;
+  const notices: D1PreparedStatement[] = [];
+  if (actor.role !== 'director' && scheduleChanged) {
+    const next = `${dateTime(slot.startsAt, 'compact')} · ${location}`;
+    const message = startsAt
+      ? `변경 전 ${dateTime(startsAt, 'compact')} · ${previousLocation ?? '장소 기록 없음'} → 변경 후 ${next}`
+      : `확정 일정 ${next}`;
+    notices.push(staffInboxEvent(env, shootId, 'staff_schedule_updated', message));
+  }
   return {
     condition,
     to: startsAt ? shoot.status : 'preparing',
@@ -160,6 +178,7 @@ export async function prepareStaffSchedule(context: CommandContext): Promise<Pre
             ),
           ]),
       ...scheduleStatements(context, directorId, slot, optionId, location, policy, true),
+      ...notices,
       // 고객이 제출한 희망 날짜는 보존하고 직원이 이전에 지정한 후보만 정리합니다.
       statement(
         env,

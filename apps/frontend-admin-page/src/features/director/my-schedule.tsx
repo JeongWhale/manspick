@@ -38,7 +38,7 @@ export function MySchedule({
         label: '근무 불가일',
         content: active === 'my-days-off' && <MyDaysOff />,
       },
-      { value: 'inbox', label: '담당 알림', content: active === 'inbox' && <StaffInbox /> },
+      { value: 'inbox', label: '내 알림', content: active === 'inbox' && <StaffInbox /> },
     );
   }
 
