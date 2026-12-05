@@ -545,8 +545,10 @@ test(
       const pastDialog = page.getByRole('dialog', { name: '촬영 상세' });
       await pastDialog.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
       assert.equal(
-        await pastDialog.getByRole('link', { name: /고객 화면 미리보기/ }).getAttribute('href'),
-        '/shoots/past-shoot/preview',
+        await pastDialog
+          .getByRole('link', { name: /고객 화면 미리보기/, includeHidden: true })
+          .count(),
+        0,
       );
       assert.equal(page.url(), originalUrl);
       const pageOnlyHeadings = [
@@ -564,10 +566,12 @@ test(
         );
       }
       assert.ok(await pastDialog.getByRole('heading', { name: '촬영 할 일' }).isVisible());
-      await pastDialog.getByRole('button', { name: '변경 기록', exact: true }).click();
-      await archive.getByText('아직 변경 기록이 없습니다.').waitFor();
-      await archive.getByRole('button', { name: '닫기' }).click();
-      assert.ok(await pastDialog.isVisible());
+      assert.equal(
+        await pastDialog
+          .getByRole('button', { name: '변경 기록', exact: true, includeHidden: true })
+          .count(),
+        0,
+      );
       await page.keyboard.press('Escape');
       await pastDialog.waitFor({ state: 'hidden' });
       assert.equal(await pastBooking.evaluate((el) => el === document.activeElement), true);

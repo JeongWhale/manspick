@@ -21,7 +21,6 @@ import { BookingSchedule } from './booking-schedule';
 import { BookingOperations, BookingTasks } from './booking-operations';
 import { PreparationEditor } from './preparation-editor';
 import { InternalPhotos } from './internal-photos';
-import { ShootHeaderActions } from './shoot-header-actions';
 import { koreaDate } from '@manspick/domain';
 import { useShootDetail, type PerformAction } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
@@ -136,7 +135,6 @@ function ArchivedBooking({ id, onRead }: { id: string; onRead: (shoot: ShootDeta
               perform={perform}
               onOpenPhotos={() => setPhotosOpen(true)}
             />
-            <ShootHeaderActions shoot={shoot} />
           </section>
           <BookingTasks shoot={shoot} busy={busy} perform={perform} />
         </>
