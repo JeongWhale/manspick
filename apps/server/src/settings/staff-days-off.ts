@@ -1,9 +1,7 @@
 // 개인 휴무와 디렉터 스케줄이 같은 날짜를 읽고, 이미 잡힌 촬영을 보호합니다.
-import { datePlusDays, DomainError, SLOT_TIMES } from '@manspick/domain';
+import { datePlusDays, DomainError } from '@manspick/domain';
 import type { Actor, StaffDaysOffDTO } from '@manspick/contracts';
 import { auditStatement } from '../activity/audit.ts';
-import { reclaimableHold, releaseExpiredHolds } from '../booking/holds.ts';
-import { conflictingReservations } from '../booking/reservations.ts';
 import { batch, first, rows, statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { id } from '../security/crypto.ts';
@@ -14,14 +12,14 @@ function staffId(actor: Actor) {
 }
 
 // 희망 일시는 점유하지 않습니다. 촬영·확정 점유 구간의 끝이 자정이면 다음 날은 비어 있습니다.
-function bookedStaffDates(person: string, days: string[], now: string) {
+function bookedStaffDates(person: string, days: string[]) {
   return {
     sql: `WITH assigned AS (
       SELECT s.id,s.starts_at,s.ends_at FROM shoots s
       WHERE (s.director_id=? OR s.id IN (
         SELECT booking_id FROM booking_staff WHERE staff_id=? AND released_at IS NULL
       ))
-        AND s.status!='cancelled' AND NOT ${reclaimableHold}
+        AND s.status!='cancelled'
     ), occupied(first_day,last_day) AS (
       SELECT date(a.starts_at,'+09:00'),COALESCE(date(a.ends_at,'+09:00','-0.001 seconds'),date(a.starts_at,'+09:00'))
         FROM assigned a
@@ -31,11 +29,11 @@ function bookedStaffDates(person: string, days: string[], now: string) {
       UNION ALL
       SELECT l.date,l.date FROM slots l JOIN shoots s ON s.id=l.shoot_id
         WHERE (l.director_id=? OR l.shoot_id IN (SELECT a.id FROM assigned a))
-          AND s.status!='cancelled' AND NOT ${reclaimableHold}
+          AND s.status!='cancelled'
     )
     SELECT DISTINCT d.value AS date FROM occupied o JOIN json_each(?) d
       ON d.value BETWEEN o.first_day AND o.last_day ORDER BY date`,
-    values: [person, person, now, person, now, JSON.stringify(days)],
+    values: [person, person, person, JSON.stringify(days)],
   };
 }
 
@@ -46,7 +44,7 @@ export async function myDaysOff(env: Env, actor: Actor, month: string): Promise<
   const days = Array.from({ length: 31 }, (_, i) => datePlusDays(month + '-01', i)).filter((day) =>
     day.startsWith(month),
   );
-  const booked = bookedStaffDates(person, days, new Date().toISOString());
+  const booked = bookedStaffDates(person, days);
   const [dates, bookedDates] = await Promise.all([
     rows<{ date: string }>(
       env,
@@ -83,14 +81,7 @@ export async function dayOffStatements(
       statement(env, 'DELETE FROM director_days_off WHERE director_id=? AND date=?', person, date),
     ];
 
-  const interval = {
-    startsAt: `${date}T00:00:00+09:00`,
-    endsAt: `${datePlusDays(date, 1)}T00:00:00+09:00`,
-  };
-  const conflicts = conflictingReservations(person, date, [...SLOT_TIMES], interval);
-  const now = new Date().toISOString();
-  await releaseExpiredHolds(env, now, conflicts);
-  const booked = bookedStaffDates(person, [date], now);
+  const booked = bookedStaffDates(person, [date]);
   if (await first(env, booked.sql, ...booked.values))
     throw new DomainError(
       'DAY_OCCUPIED',

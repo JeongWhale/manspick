@@ -53,7 +53,6 @@ export function CustomerApp({ token }: { token?: string }) {
     const latest = await api<BookingOverviewDTO>(`/bookings/${encodeURIComponent(id)}/overview`);
     if (version !== overviewVersion.current) return;
     setOverview(latest);
-    return latest;
   }, []);
   const refresh = useCallback(async (id: string) => {
     const version = ++dataVersion.current;
@@ -115,14 +114,6 @@ export function CustomerApp({ token }: { token?: string }) {
     }
   }, [verified, scene, route?.surveyPage, surveyProgress, token, navigatePath]);
 
-  const refreshStatus = useCallback(async () => {
-    const latest = await refreshOverview(shootId);
-    if (latest && scene !== 'home' && !mutations.current)
-      setShoot(
-        (current) => current && { ...current, paymentInstructions: latest.paymentInstructions },
-      );
-  }, [refreshOverview, shootId, scene]);
-
   useEffect(() => {
     if (!verified || !shootId || !['home', 'payment', 'shoot-day'].includes(scene) || busy) return;
     let active = true;
@@ -131,7 +122,7 @@ export function CustomerApp({ token }: { token?: string }) {
       if (!active || checking || mutations.current || document.visibilityState === 'hidden') return;
       checking = true;
       try {
-        await refreshStatus();
+        await refreshOverview(shootId);
       } catch {
         // 일시적인 자동 갱신 실패는 현재 화면과 입력을 유지합니다. 직접 확인은 오류를 안내합니다.
       } finally {
@@ -148,14 +139,14 @@ export function CustomerApp({ token }: { token?: string }) {
       window.removeEventListener('focus', update);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [verified, shootId, scene, busy, refreshStatus]);
+  }, [verified, shootId, scene, busy, refreshOverview]);
 
   async function checkStatus() {
     if (refreshing || mutations.current) return;
     setRefreshing(true);
     setError('');
     try {
-      await refreshStatus();
+      await refreshOverview(shootId);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {

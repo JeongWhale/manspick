@@ -49,7 +49,7 @@ async function request(base, path, { cookie, body, method = 'GET', origin, heade
   };
 }
 
-test('real order, deposit report, survey and director confirmation share one booking across customer and admin', async () => {
+test('prepaid order, survey and director confirmation share one booking across customer and admin', async () => {
   const customerPost = (path, body, cookie) =>
     request(user, path, { method: 'POST', body, cookie, origin: 'http://localhost:3001' });
   const staffPost = (path, body, cookie) =>
@@ -75,7 +75,8 @@ test('real order, deposit report, survey and director confirmation share one boo
     name,
     phone,
     packageId: 'one',
-    paymentChannel: 'bank',
+    paymentChannel: 'frip',
+    platformNickname: '로컬 검증',
     addons: [],
     timeOptions: options,
     serviceNotificationConsent: true,
@@ -106,18 +107,8 @@ test('real order, deposit report, survey and director confirmation share one boo
     );
     assert.equal(initial.json.data.confirmedSchedule, null);
     const base = initial.json.data.payments.find((p) => p.kind === 'base');
-    assert.equal(base.state, 'pending');
-    const act = (body) => customerPost(route + '/actions', body, customer.cookie);
+    assert.equal(base.state, 'confirmed');
     const staffAct = (body, cookie = manager.cookie) => staffPost(route + '/actions', body, cookie);
-    const deposit = await act({
-      type: 'request_deposit',
-      depositor: '로컬 검증',
-      paymentId: base.id,
-    });
-    assert.equal(deposit.response.status, 200);
-    assert.equal(deposit.json.data.payments.find((p) => p.id === base.id).state, 'pending');
-    const paid = await staffAct({ type: 'confirm_payment', paymentId: base.id });
-    assert.equal(paid.response.status, 200);
     const form = new FormData();
     form.set('kind', 'survey');
     form.set('shootId', shootId);

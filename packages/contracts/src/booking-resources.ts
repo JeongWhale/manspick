@@ -13,7 +13,6 @@ export type BookingOverviewDTO = Pick<
   | 'packageId'
   | 'timeOptions'
   | 'confirmedSchedule'
-  | 'paymentInstructions'
   | 'notices'
 > & {
   revision: number;

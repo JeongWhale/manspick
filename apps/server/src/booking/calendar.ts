@@ -1,15 +1,8 @@
 // 디렉터의 휴무와 이미 잡힌 시간을 반영해 예약 가능 일정을 보여줍니다.
-import {
-  datePlusDays,
-  DomainError,
-  koreaDate,
-  holdExpiry,
-  resolveCatalogPackage,
-} from '@manspick/domain';
+import { datePlusDays, DomainError, koreaDate, resolveCatalogPackage } from '@manspick/domain';
 import { rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { directors } from './directors.ts';
-import { reclaimableHold } from './holds.ts';
 import { lastOccupiedDate, reservedIntervals } from './reservations.ts';
 import { scheduleOption } from './schedule-options.ts';
 import { catalog } from './catalog.ts';
@@ -49,11 +42,10 @@ export async function calendar(
   const [locks, daysOff, occupied, windows, confirmed] = await Promise.all([
     rows<{ director_id: string; date: string; time: string }>(
       env,
-      `SELECT l.director_id,l.date,l.time FROM slots l JOIN shoots s ON s.id=l.shoot_id
-       WHERE l.date>? AND l.date<=? AND NOT ${reclaimableHold}`,
+      `SELECT l.director_id,l.date,l.time FROM slots l
+       WHERE l.date>? AND l.date<=?`,
       today,
       end,
-      now.toISOString(),
     ),
     rows<{ director_id: string; date: string }>(
       env,
@@ -61,14 +53,10 @@ export async function calendar(
       today,
       datePlusDays(end, 1),
     ),
-    reservedIntervals(
-      env,
-      {
-        startsAt: `${datePlusDays(today, 1)}T00:00:00+09:00`,
-        endsAt: `${datePlusDays(end, 2)}T00:00:00+09:00`,
-      },
-      now.toISOString(),
-    ),
+    reservedIntervals(env, {
+      startsAt: `${datePlusDays(today, 1)}T00:00:00+09:00`,
+      endsAt: `${datePlusDays(end, 2)}T00:00:00+09:00`,
+    }),
     rows<{ director_id: string; starts_at: string; ends_at: string }>(
       env,
       'SELECT director_id,starts_at,ends_at FROM director_availability',
@@ -92,7 +80,6 @@ export async function calendar(
           let option: ReturnType<typeof scheduleOption>;
           try {
             option = scheduleOption(date, time, packageId, pack.duration, shopping, policy);
-            holdExpiry(now, new Date(option.startsAt), policy);
           } catch {
             return { time, available: false };
           }

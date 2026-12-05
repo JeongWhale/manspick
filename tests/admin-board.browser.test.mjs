@@ -36,28 +36,13 @@ async function openStaffPage(browser) {
   return page;
 }
 
-async function surfaceColors(locator) {
+async function textRgb(locator) {
   return locator.evaluate((node) => {
-    for (const animation of node.getAnimations()) animation.finish();
-    const style = getComputedStyle(node);
     const ctx = document.createElement('canvas').getContext('2d');
-    const rgb = (color) => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 1, 1);
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
-    };
-    return {
-      border: rgb(style.borderTopColor),
-      fill: rgb(style.backgroundColor),
-      text: rgb(style.color),
-    };
+    ctx.fillStyle = getComputedStyle(node).color;
+    ctx.fillRect(0, 0, 1, 1);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
   });
-}
-
-async function assertSelection(button, selected) {
-  assert.equal(await button.getAttribute('aria-pressed'), String(selected));
-  assert.equal(await button.locator('svg[data-icon*="check"]:visible').count(), selected ? 1 : 0);
 }
 
 test(
@@ -128,7 +113,7 @@ test(
             return respond({
               shoots: [{ ...shoot, fixtureAssignment: assignment }],
               matchesByStage: [1, 0, 0, 0, 0, 0],
-              counts: { total: 1, today: 0, requests: 0, depositRequests: 0, pendingTemplates: 0 },
+              counts: { total: 1, today: 0, pendingTemplates: 0 },
               facets: { directors: [], packages: [], addons: [] },
               totalMatches: 1,
               page: 1,
@@ -214,7 +199,6 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       directorName: index < 2 ? null : '정디렉터',
       packageName: index % 2 === 0 ? '하이브리드' : '원',
       boardStage: index + 1,
-      pendingRequests: index === 4 ? 1 : 0,
       stage: 5,
       profileSubmitted: index % 2 === 0,
       statusLabel: '이전 상태 문구',
@@ -223,10 +207,8 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     }));
     await page.route('**/api/shoots/board?*', (route) => {
       const query = new URL(route.request().url()).searchParams;
-      assert.equal(
-        query.get('kanban'),
-        String(query.get('pending') !== 'true' && query.get('requests') !== 'true'),
-      );
+      assert.equal(query.get('kanban'), String(query.get('pending') !== 'true'));
+      assert.equal(query.has('requests'), false);
       return route.fulfill({
         json: {
           data: {
@@ -237,8 +219,6 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
               today: 0,
               pendingTemplates: 0,
               pendingTemplateShoots: 0,
-              depositRequests: 0,
-              requests: 1,
             },
             facets: { directors: [], packages: [], addons: [] },
             totalMatches: 7,
@@ -280,7 +260,6 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         week,
         ...['디렉터', '패키지', '부가서비스'].map((name) => main.getByRole('combobox', { name })),
         main.getByRole('button', { name: '고객 안내 발송 확인 필요' }),
-        main.getByRole('button', { name: /요청 있음/ }),
       ];
       if (width === 390) {
         const menu = page.getByRole('navigation', { name: '운영 메뉴' });
@@ -443,7 +422,7 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       assert.equal(await textColor('일정 선택 전'), incomplete);
       const complete = await textColor('설문 완료');
       const confirmed = board.getByText('1/16 (금) 13:00', { exact: true });
-      const [red, green, blue] = (await surfaceColors(confirmed)).text;
+      const [red, green, blue] = await textRgb(confirmed);
       assert.ok(red > green && green > blue && red - blue < 120, '확정 일정은 차분한 노란색');
       assert.equal(await textColor('1/15 (목) 00:00'), await textColor('1/16 (금) 13:00'));
       const neutral = await board
@@ -516,26 +495,7 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     );
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    const requestCard = board.getByRole('article', { name: '고객 5' });
-    const requestFilter = page.getByRole('button', { name: /요청 있음 1/ });
-    await assertSelection(requestFilter, false);
-    const idleRequest = await surfaceColors(requestFilter);
-    const idleCard = await surfaceColors(requestCard);
-    await requestCard.hover();
-    const hovering = await surfaceColors(requestCard);
-    for (const [red, green, blue] of [idleCard.border, hovering.border]) {
-      assert.ok(red > green + 25 && red > blue + 25, '요청 카드의 기본·호버 테두리는 빨간색');
-    }
-    await requestFilter.click();
-    await board.waitFor();
-    await page.mouse.move(0, 0);
-    await assertSelection(requestFilter, true);
-    const selectedRequest = await surfaceColors(requestFilter);
-    const [red, green, blue] = selectedRequest.fill;
-    assert.ok(red > green && red > blue, '요청 필터를 선택하면 빨간색 배경');
-    assert.notDeepEqual(selectedRequest.fill, idleRequest.fill);
-    await requestFilter.click();
-    await assertSelection(requestFilter, false);
+    assert.equal(await page.getByRole('button', { name: /요청 있음/ }).count(), 0);
 
     const search = page.getByRole('searchbox');
     const allDates = page.getByRole('button', { name: '전체', exact: true });
@@ -579,7 +539,7 @@ test(
       customerName,
       packageName: '원',
       boardStage: index === 0 ? 1 : null,
-      statusLabel: index === 0 ? '예약 및 결제 완료' : '결제 대기',
+      statusLabel: index === 0 ? '예약 및 결제 완료' : '예약 취소',
       pendingNotifications: [2, 1, 1, 0][index],
       startsAt: null,
     }));
@@ -600,8 +560,6 @@ test(
               today: 0,
               pendingTemplates: 4,
               pendingTemplateShoots: 3,
-              depositRequests: 0,
-              requests: 0,
             },
             matchesByStage: [1, 0, 0, 0, 0, 0],
             facets: { directors: [], packages: [], addons: [] },
@@ -627,12 +585,12 @@ test(
       .getByText('고객 안내 발송 미확인 2건')
       .waitFor();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-    assert.ok(await page.getByText(/예약 접수, 입금 확인 등 고객 안내/).isVisible());
+    assert.ok(await page.getByText(/고객 안내의 발송 완료 기록이 없는 촬영/).isVisible());
     assert.equal(await search.inputValue(), '김test');
     assert.equal(await board.getByRole('link').count(), 1);
     await toggle.click();
     await board.getByText('고객 안내 발송 미확인 2건').waitFor({ state: 'detached' });
-    assert.equal(await page.getByText(/예약 접수, 입금 확인 등 고객 안내/).count(), 0);
+    assert.equal(await page.getByText(/고객 안내의 발송 완료 기록이 없는 촬영/).count(), 0);
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     await search.fill('');
     await toggle.click();

@@ -85,8 +85,7 @@ test('employees manage only their own monthly days off and director assignment h
   assert.deepEqual(await list(director), []);
 
   const slot = scheduleOption(date, '13:00', 'one', 90, false, DEFAULT_OPERATIONS_POLICY);
-  const assignment = () =>
-    availableSlots(env, 'demo-director', [slot], [], '', new Date().toISOString());
+  const assignment = () => availableSlots(env, 'demo-director', [slot], [], '');
   assert.deepEqual(await assignment(), [true]);
   for (let i = 0; i < 2; i++)
     assert.equal((await request(director, '/' + date, unavailable)).status, 200);
@@ -162,10 +161,7 @@ test('booked days cover the assigned Korean dates for fixed shoots, confirmation
   const cleared = await setMyDayOff(env, staff, '2098-02-07', { unavailable: false });
   assert.deepEqual(cleared.dates, []);
   assert.deepEqual(cleared.bookedDates, ['2098-02-06', '2098-02-07']);
-  db.prepare("UPDATE payments SET held_until='2000-01-01' WHERE shoot_id='demo-payment'").run();
-  const expiredDay = '2098-02-15';
-  assert.ok(!(await myDaysOff(env, director, '2098-02')).bookedDates.includes(expiredDay));
-  assert.deepEqual((await setMyDayOff(env, director, expiredDay, { unavailable: true })).dates, [
-    expiredDay,
-  ]);
+  await assert.rejects(setMyDayOff(env, director, '2098-02-15', { unavailable: true }), {
+    code: 'DAY_OCCUPIED',
+  });
 });

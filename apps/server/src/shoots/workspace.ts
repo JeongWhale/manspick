@@ -2,7 +2,6 @@
 import type { Actor, CustomerProfileDTO, PreparationDTO } from '@manspick/contracts';
 import { first, rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
-import { settingValue } from '../settings/values.ts';
 import { parseJSON } from '../shared/json.ts';
 import type { ShootRow } from './access.ts';
 
@@ -14,7 +13,7 @@ export interface WorkspaceRow {
 }
 
 export async function workspaceDetail(env: Env, actor: Actor, shoot: ShootRow) {
-  const [workspace, session, checks, paymentInstructions] = await Promise.all([
+  const [workspace, session, checks] = await Promise.all([
     first<WorkspaceRow>(env, 'SELECT * FROM shoot_workspace WHERE shoot_id=?', shoot.id),
     first<{ steps_json: string; done_at: string | null }>(
       env,
@@ -25,11 +24,6 @@ export async function workspaceDetail(env: Env, actor: Actor, shoot: ShootRow) {
       env,
       'SELECT guide_key,checked_at FROM guide_checks WHERE shoot_id=?',
       shoot.id,
-    ),
-    settingValue<{ bankName: string; accountNumber: string; accountHolder: string } | null>(
-      env,
-      'payment_instructions',
-      null,
     ),
   ]);
   const preparation = parseJSON<PreparationDTO | null>(workspace?.preparation_json, null);
@@ -53,7 +47,6 @@ export async function workspaceDetail(env: Env, actor: Actor, shoot: ShootRow) {
             checks: parseJSON<string[]>(session?.steps_json, []),
             completedAt: session?.done_at ?? null,
           },
-    paymentInstructions,
     profile: parseJSON<CustomerProfileDTO | null>(workspace?.profile_json, null),
   };
 }

@@ -101,18 +101,10 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
       ],
       directorSkills: [],
       policy: {
-        holdHours: 24,
-        holdCutoffHours: 2,
         bookingHorizonWeeks: 8,
         slotTimes: ['11:00', '13:00', '15:00', '17:00'],
         surveyLeadDays: 3,
         outfitLeadDays: 2,
-      },
-      paymentInstructions: {
-        bankName: '테스트은행',
-        accountNumber: '123',
-        accountHolder: '운영자',
-        kakaoUrl: '',
       },
       neighborhoods: [],
       preparationGuides: [],
@@ -185,7 +177,7 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
             directorId: body.directorId,
             addonId,
           }));
-        } else if (body.type === 'payment_instructions') data.paymentInstructions = body.value;
+        } else if (body.type === 'operations_policy') data.policy = body.value;
         else data[body.type === 'package' ? 'packages' : 'addons'][0] = body.value;
       }
       await route.fulfill({ json: { data } });
@@ -363,26 +355,23 @@ test('catalog and settings patterns preserve save, busy, selection and keyboard 
     await page.getByText('이 계정의 모든 로그인 세션을 종료했습니다.', { exact: true }).waitFor();
     assert.deepEqual(staffSubmissions[4], { version: 2 });
     await section('기본 설정').click();
-    await page.getByRole('tab', { name: '계좌', exact: true }).click();
-    const paymentCard = page
-      .getByRole('tabpanel', { name: '계좌', exact: true })
+    assert.equal(await page.getByRole('tab', { name: '계좌', exact: true }).count(), 0);
+    const scheduleCard = page
       .locator('section')
-      .filter({ has: page.getByRole('heading', { name: '입금 · 결제', exact: true }) });
-    await paymentCard.getByRole('button', { name: '편집', exact: true }).click();
-    await page.getByRole('button', { name: '입금 계좌 편집', exact: true }).click();
-    const bankDialog = page.getByRole('dialog', { name: '입금 계좌 편집', exact: true });
-    await bankDialog.getByRole('textbox', { name: '은행', exact: true }).fill('변경은행');
-    await bankDialog.getByRole('button', { name: '계좌 저장', exact: true }).click();
+      .filter({
+        has: page.getByRole('heading', { name: '일정 · 설문', exact: true }),
+      })
+      .last();
+    await scheduleCard.getByRole('button', { name: '편집', exact: true }).click();
+    const scheduleDialog = page.getByRole('dialog', { name: '일정 · 설문 기준 편집' });
+    await scheduleDialog.getByRole('spinbutton', { name: '예약 노출 기간' }).fill('6');
+    await scheduleDialog.getByRole('button', { name: '기준 저장' }).click();
     await page.waitForFunction(() => document.querySelector('button[aria-busy="true"]'));
-    assert.equal(submissions[4].type, 'payment_instructions');
-    assert.equal(submissions[4].value.bankName, '변경은행');
+    assert.equal(submissions.at(-1).type, 'operations_policy');
+    assert.equal(submissions.at(-1).value.bookingHorizonWeeks, 6);
     releaseSave();
-    await page.getByText('변경 내용을 저장했습니다.', { exact: true }).waitFor();
-    assert.equal(
-      await page.getByRole('dialog', { name: '입금 계좌 편집', exact: true }).count(),
-      0,
-    );
-    assert.match(await paymentCard.innerText(), /변경은행/);
+    await scheduleDialog.waitFor({ state: 'hidden' });
+    await scheduleCard.getByText('내일부터 · 6주').waitFor();
     data.packages[0].active = true;
     data.addons[0].active = true;
     await page.goto(`${server.resolvedUrls.local[0]}switch-test`, {

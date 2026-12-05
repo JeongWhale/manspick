@@ -1,6 +1,5 @@
 // 배정된 디렉터가 제출된 후보 하나의 시간·장소를 확정합니다.
 import { deadline, DomainError, statusInRange } from '@manspick/domain';
-import { releaseExpiredHolds } from '../../booking/holds.ts';
 import {
   bookingItemIds,
   directorAvailability,
@@ -50,7 +49,6 @@ export async function prepareScheduleConfirmation(
     policy,
   );
   const rule = directorAvailability(actor.id, chosen, ids, shootId);
-  await releaseExpiredHolds(env, now, rule.conflicts);
   const condition = {
     sql: `${rule.sql} AND EXISTS(SELECT 1 FROM booking_staff WHERE booking_id=? AND staff_id=? AND role='director' AND released_at IS NULL)
       AND (SELECT option_id FROM booking_confirmations WHERE booking_id=?) IS ?

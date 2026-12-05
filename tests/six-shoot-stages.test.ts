@@ -16,7 +16,7 @@ test('all six stages match the board and template editors reject any other stage
   assert.throws(() => templateRules({ ...rules, stages: [7] }), /조건/);
 });
 
-test('board, schedule and detail agree on paid, unpaid and completed bookings', async (t) => {
+test('board, schedule and detail agree on prepaid and completed bookings', async (t) => {
   const { db, env } = setup();
   t.after(() => db.close());
   const staff = { kind: 'staff', id: 'demo-director', name: '디렉터', role: 'director' } as const;
@@ -33,7 +33,7 @@ test('board, schedule and detail agree on paid, unpaid and completed bookings', 
     assert.equal(detail.stage, row.stage);
   }
   assert.equal(schedule.shoots.find(({ id }) => id === 'demo-result')?.stage, 6);
-  assert.equal(schedule.shoots.find(({ id }) => id === 'demo-payment')?.stage, 0);
+  assert.equal(schedule.shoots.find(({ id }) => id === 'demo-payment')?.stage, 2);
 });
 
 test('six-stage migration preserves bookings, history and unrelated template conditions', (t) => {

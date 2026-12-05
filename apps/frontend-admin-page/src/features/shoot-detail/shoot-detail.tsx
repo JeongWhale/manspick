@@ -8,7 +8,6 @@ import { CustomerManage, FieldChecklist } from '../director';
 import { customerHref, detailScreen } from '../workspace/model';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
-import { ShootRequests } from './requests';
 import { ShootHistoryButton } from './timeline';
 import { useShootDetail } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
@@ -26,7 +25,7 @@ export function ShootDetailScreen({
 }) {
   const { shoot, busy, loading, error, success, perform, reload, refresh } =
     useShootDetail(shootId);
-  const [tab, setTab] = useState('overview');
+  const [photosOpen, setPhotosOpen] = useState(false);
   const screen = detailScreen(useSearchParams().get('screen'), role);
   const router = useRouter();
   const customerId = shoot?.customerId;
@@ -70,8 +69,13 @@ export function ShootDetailScreen({
               <ShootHistoryButton shoot={shoot} />
             </div>
           </header>
-          {tab === 'overview' ? (
-            <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />
+          {!photosOpen ? (
+            <ShootOverview
+              shoot={shoot}
+              busy={locked}
+              perform={perform}
+              onOpenPhotos={() => setPhotosOpen(true)}
+            />
           ) : (
             <>
               <nav aria-label="고객 상세 메뉴" className={styles.detailNav}>
@@ -79,38 +83,20 @@ export function ShootDetailScreen({
                   size="sm"
                   variant="secondary"
                   leadingIcon={<Icon name="back" size={16} />}
-                  onClick={() => setTab('overview')}
+                  onClick={() => setPhotosOpen(false)}
                 >
                   고객 상세
                 </Button>
-                {Object.entries({
-                  photos: '예약 내부 사진',
-                  requests: '고객 요청',
-                }).map(([value, label]) => (
-                  <Button
-                    key={value}
-                    size="sm"
-                    variant="ghost"
-                    aria-current={tab === value ? 'page' : undefined}
-                    onClick={() => setTab(value)}
-                  >
-                    {label}
-                  </Button>
-                ))}
                 <Button size="sm" variant="ghost" loading={loading} onClick={reload}>
                   새로고침
                 </Button>
               </nav>
-              {tab === 'photos' ? (
-                <InternalPhotos
-                  shoot={shoot}
-                  busy={busy}
-                  refresh={refresh}
-                  onUploadingChange={setUploading}
-                />
-              ) : (
-                <ShootRequests shoot={shoot} busy={locked} perform={perform} />
-              )}
+              <InternalPhotos
+                shoot={shoot}
+                busy={busy}
+                refresh={refresh}
+                onUploadingChange={setUploading}
+              />
             </>
           )}
         </>

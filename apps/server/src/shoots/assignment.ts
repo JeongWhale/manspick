@@ -2,7 +2,6 @@
 import { datePlusDays, DomainError, koreaDate } from '@manspick/domain';
 import type { Actor, AssignmentCandidateDTO, AssignmentOptionsDTO } from '@manspick/contracts';
 import { directorSkillsCondition } from '../booking/directors.ts';
-import { releaseExpiredHolds } from '../booking/holds.ts';
 import { occupiedInterval } from '../booking/reservations.ts';
 import {
   availableSlots,
@@ -73,7 +72,7 @@ export async function assignmentCandidates(
       const [available, load] = await Promise.all([
         skillEligible &&
           (noSchedule ||
-            availableSlots(env, person.id, slots, items, shoot.id, now).then((open) =>
+            availableSlots(env, person.id, slots, items, shoot.id).then((open) =>
               open.some(Boolean),
             )),
         first<{ n: number }>(
@@ -168,11 +167,10 @@ export async function prepareAssignment(context: CommandContext): Promise<Prepar
         values: [person, ...skills.values],
       };
     } else {
-      const available = await availableSlots(env, person, slots, items, shootId, context.now);
+      const available = await availableSlots(env, person, slots, items, shootId);
       const selected = slots.find((_, index) => available[index]);
       if (selected) {
         const check = directorAvailability(person, selected, items, shootId);
-        await releaseExpiredHolds(env, context.now, check.conflicts);
         rule = check;
       }
     }

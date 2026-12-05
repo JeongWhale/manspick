@@ -27,7 +27,6 @@ export interface ShootRow {
   version: number;
   token_version: number;
   payment_state: string;
-  pending_requests: number;
   pending_notifications: number;
   created_at: string;
 }
@@ -72,7 +71,6 @@ export function boardStageSql(todaySql = '?') {
 
 export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerId} AS booking_customer_id,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,
 ${basePaymentState} AS payment_state,
-(SELECT COUNT(*) FROM requests WHERE shoot_id=s.id AND type='deposit' AND state IN ('new','processing')) AS pending_requests,
 (SELECT COUNT(*) FROM notifications WHERE shoot_id=s.id AND state='local_pending') AS pending_notifications,
 (SELECT json_group_array(json_object('id',addon_id,'name',name)) FROM
   (SELECT addon_id,name FROM shoot_addons WHERE shoot_id=s.id ORDER BY addon_id)) AS addons_json

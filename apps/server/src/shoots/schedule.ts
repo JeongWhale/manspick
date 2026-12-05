@@ -1,7 +1,6 @@
 // 운영자에게 확인이 필요한 배정과 최근 배정, 주간 디렉터 일정을 보여줍니다.
 import { datePlusDays, DomainError, SLOT_TIMES, STATUSES } from '@manspick/domain';
 import type { Actor, ScheduleDTO } from '@manspick/contracts';
-import { reclaimableHold } from '../booking/holds.ts';
 import { reservedIntervals } from '../booking/reservations.ts';
 import { rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
@@ -57,14 +56,12 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
       env,
       "SELECT id,name FROM staff WHERE role='director' AND active=1 ORDER BY id",
     ),
-    rows<{ directorId: string; date: string; time: string; shootId: string; pending: number }>(
+    rows<{ directorId: string; date: string; time: string; shootId: string }>(
       env,
-      `SELECT l.director_id AS directorId,l.date,l.time,l.shoot_id AS shootId,
-        EXISTS(SELECT 1 FROM payments p WHERE p.shoot_id=l.shoot_id AND p.kind='base' AND p.state='pending') AS pending
-       FROM slots l JOIN shoots s ON s.id=l.shoot_id WHERE l.date>=? AND l.date<=? AND NOT ${reclaimableHold}`,
+      `SELECT l.director_id AS directorId,l.date,l.time,l.shoot_id AS shootId
+       FROM slots l WHERE l.date>=? AND l.date<=?`,
       week,
       end,
-      now,
     ),
     rows<{ directorId: string; date: string }>(
       env,
@@ -74,14 +71,10 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
     ),
     listShoots(env, actor, false, { assignedOnly: true, pageSize: 20 }),
     attentionAssignments(env, actor, now),
-    reservedIntervals(
-      env,
-      {
-        startsAt: `${week}T00:00:00+09:00`,
-        endsAt: `${datePlusDays(end, 1)}T00:00:00+09:00`,
-      },
-      now,
-    ),
+    reservedIntervals(env, {
+      startsAt: `${week}T00:00:00+09:00`,
+      endsAt: `${datePlusDays(end, 1)}T00:00:00+09:00`,
+    }),
     rows<{ directorId: string; startsAt: string; endsAt: string }>(
       env,
       'SELECT director_id AS directorId, starts_at AS startsAt, ends_at AS endsAt FROM director_availability',
@@ -108,9 +101,7 @@ export async function schedule(env: Env, actor: Actor, week: string): Promise<Sc
           date,
           time,
           state: lock
-            ? lock.pending
-              ? ('held' as const)
-              : ('reserved' as const)
+            ? ('reserved' as const)
             : !policy.slotTimes.includes(time) ||
                 off.some((item) => item.directorId === person.id && item.date === date) ||
                 (shifts.length > 0 &&

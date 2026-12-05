@@ -64,7 +64,7 @@ test('booking history follows the order customer, keeps cancellations and uses c
   );
   assert.deepEqual(
     fixture.bookings.map(({ id, status, boardStage }) => [id, status, boardStage]),
-    [['demo-payment', 'payment_pending', null]],
+    [['demo-payment', 'survey_pending', 2]],
   );
 });
 
@@ -86,7 +86,7 @@ test('staff detail shows the board stage and five events, including ties and his
   const history = await customerBookingHistory(env, staff, detail.id, new URLSearchParams());
   assert.equal(history.bookings[0]?.boardStage, detail.boardStage);
   assert.equal(detail.boardStage, board.shoots.find(({ id }) => id === detail.id)?.boardStage);
-  assert.equal((await shootDetail(env, staff, 'demo-payment', false)).boardStage, null);
+  assert.equal((await shootDetail(env, staff, 'demo-payment', false)).boardStage, 2);
   assert.equal(detail.timeline.length, 5);
   const ids = detail.timeline.map(({ id }) => id);
   let cursor = detail.timelineNextCursor;

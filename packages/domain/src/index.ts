@@ -13,7 +13,7 @@ export { isStaffRole } from './staff.ts';
 export type { StaffRole } from './staff.ts';
 export { DomainError } from './errors.ts';
 export { assertTransition } from './transitions.ts';
-export { SLOT_TIMES, requiredSlots, holdExpiry, validateBookingDate } from './booking.ts';
+export { SLOT_TIMES, requiredSlots, validateBookingDate } from './booking.ts';
 export { requiredOutfitPhotos, deadline } from './preparation.ts';
 export { surveyIssues, canEditSurvey, currentSurveyAnswers } from './survey.ts';
 export type { SurveyIssue } from './survey.ts';

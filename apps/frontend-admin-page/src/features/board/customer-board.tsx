@@ -18,18 +18,11 @@ const defaultBoardFilters = {
   director: 'all',
   scope: 'all',
   pending: false,
-  requests: false,
 };
 
 type BoardFilters = typeof defaultBoardFilters;
 
-export function CustomerBoard({
-  requestsOnly = false,
-  fixture,
-}: {
-  requestsOnly?: boolean;
-  fixture?: boolean;
-}) {
+export function CustomerBoard({ fixture }: { fixture?: boolean }) {
   const [today, setToday] = useState(() => koreaDate());
   useEffect(() => {
     const update = () => setToday(koreaDate());
@@ -53,16 +46,14 @@ export function CustomerBoard({
     error?: string;
   }>();
   const [lastBoard, setLastBoard] = useState<ShootBoardDTO>();
-  const requestsSelected = filters.requests || requestsOnly;
   const query = new URLSearchParams({
-    kanban: String(!filters.pending && !requestsSelected),
+    kanban: String(!filters.pending),
     search: filters.search,
     packageId: filters.packageId,
     addonId: filters.addonId,
     director: filters.director,
     scope: filters.scope,
     pending: String(filters.pending),
-    requests: String(requestsSelected),
     page: String(page),
   }).toString();
   const requestKey = `${query}:${today}:${revision}`;
@@ -89,7 +80,6 @@ export function CustomerBoard({
 
   const current = result?.requestKey === requestKey ? result : undefined;
   const board = current?.board;
-  const counts = lastBoard?.counts;
   const facets = lastBoard?.facets;
   const totalPages = board ? Math.max(1, Math.ceil(board.totalMatches / board.pageSize)) : 1;
   const set = <K extends keyof BoardFilters>(field: K, value: BoardFilters[K]) => {
@@ -100,7 +90,7 @@ export function CustomerBoard({
   return (
     <div className={styles.screen}>
       <PageHeading
-        title={requestsOnly ? '고객 요청함' : '진행 보드'}
+        title="진행 보드"
         actions={
           <>
             {refreshFixture && (
@@ -215,7 +205,7 @@ export function CustomerBoard({
             <div
               className={`${styles.filterGroup} ${styles.statusFilters}`}
               role="group"
-              aria-label="안내 및 요청"
+              aria-label="고객 안내"
             >
               <button
                 type="button"
@@ -225,20 +215,6 @@ export function CustomerBoard({
                 onClick={() => set('pending', !filters.pending)}
               >
                 고객 안내 발송 확인 필요
-              </button>
-              <button
-                type="button"
-                className={`${styles.pill} ${styles.requestPill}`}
-                aria-pressed={requestsSelected}
-                disabled={requestsOnly}
-                onClick={() => set('requests', !filters.requests)}
-              >
-                {requestsSelected ? (
-                  <Icon name="solar/check-circle-bold" size={14} />
-                ) : (
-                  <i aria-hidden="true" />
-                )}
-                요청 있음 {counts?.requests ?? '–'}
               </button>
               {JSON.stringify(filters) !== JSON.stringify(defaultBoardFilters) && (
                 <button
@@ -256,11 +232,7 @@ export function CustomerBoard({
           </div>
         </div>
       </div>
-      {filters.pending && (
-        <Notice>
-          예약 접수, 입금 확인 등 고객 안내의 발송 완료 기록이 없는 촬영을 표시합니다.
-        </Notice>
-      )}
+      {filters.pending && <Notice>고객 안내의 발송 완료 기록이 없는 촬영을 표시합니다.</Notice>}
       {current?.error ? (
         <Notice tone="error">
           {current.error}

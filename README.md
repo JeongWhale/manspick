@@ -17,7 +17,7 @@ yarn dev
 | 서비스                                        | 로컬 주소                                                     | 개별 실행                | 담당 기능                             |
 | --------------------------------------------- | ------------------------------------------------------------- | ------------------------ | ------------------------------------- |
 | [랜딩](apps/frontend-landing-page/README.md)  | [localhost:3000](http://localhost:3000)                       | `yarn dev:landing-page`  | 서비스 소개, 패키지 추천, 상담        |
-| [고객](apps/frontend-customer-page/README.md) | [localhost:3001/start](http://localhost:3001/start)           | `yarn dev:customer-page` | 예약 신청, 수납 확인, 설문, 촬영 안내 |
+| [고객](apps/frontend-customer-page/README.md) | [localhost:3001/start](http://localhost:3001/start)           | `yarn dev:customer-page` | 주문·결제, 설문, 촬영 안내            |
 | [어드민](apps/frontend-admin-page/README.md)  | [localhost:3002](http://localhost:3002)                       | `yarn dev:admin-page`    | 고객·직원 관리, 배정, 일정 확정, 지표 |
 | [공통 API](apps/server/README.md)             | [127.0.0.1:8787/api/health](http://127.0.0.1:8787/api/health) | `yarn dev:server`        | 로그인·권한, 예약 처리, D1·R2 접근    |
 | [Empty](apps/frontend-empty-page/)            | [localhost:3003](http://localhost:3003)                       | `yarn dev:empty`         | 공통 상단 바를 보는 정적 앱           |
@@ -37,14 +37,14 @@ yarn dev
 
 ### 공용 패키지
 
-| 공개 경로                                                      | 언제 사용하는가                                                                                                                                                                                                                            |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [@manspick/design-system](packages/design-system/README.md)    | 화면을 만들 때 공통 컴포넌트·패턴·토큰과 아이콘·폰트·이미지를 가져옵니다.                                                                                                                                                                  |
-| [@manspick/domain](packages/domain/src/index.ts)               | 앱과 서버가 촬영 단계·전이(`statusInfo`, `assertTransition`), 예약 슬롯·기한(`requiredSlots`, `holdExpiry`), 상품 수량·설문 응답을 같은 규칙으로 검사합니다. 새 예약에는 현재 `OperationsPolicy`를 전달하고, 생략하면 기본값을 사용합니다. |
-| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱과 서버가 `import type`으로 예약·촬영·세션·지표 DTO를 공유합니다. `BookingResultDTO`는 예약 접수 결과를, `SessionDTO`는 인증된 고객의 촬영을 식별합니다.                                                                                 |
-| [@manspick/web/client](packages/web/src/client/index.ts)       | 브라우저에서 `api`·`action`으로 같은 앱의 `/api`를 호출하고 `ApiError`로 실패를 처리합니다. `visitId`와 `trackEvent`는 탭별 방문과 행동을 기록합니다.                                                                                      |
-| [@manspick/web/format](packages/web/src/format/index.ts)       | 브라우저와 서버에서 `money`로 원화를, `dateTime`으로 서울 시간을 표시합니다. 좁은 카드에는 `dateTime(value, 'compact')`를 씁니다.                                                                                                          |
-| [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | Next 서버의 Route Handler가 앱 종류를 고정해 요청을 전달합니다. 고객 앱은 `proxyRequest(request, 'user')`를 사용합니다.                                                                                                                    |
+| 공개 경로                                                      | 언제 사용하는가                                                                                                                                                                                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [@manspick/design-system](packages/design-system/README.md)    | 화면을 만들 때 공통 컴포넌트·패턴·토큰과 아이콘·폰트·이미지를 가져옵니다.                                                                                                                                               |
+| [@manspick/domain](packages/domain/src/index.ts)               | 앱과 서버가 촬영 단계·전이(`statusInfo`, `assertTransition`), 예약 슬롯(`requiredSlots`), 상품 수량·설문 응답을 같은 규칙으로 검사합니다. 새 예약에는 현재 `OperationsPolicy`를 전달하고, 생략하면 기본값을 사용합니다. |
+| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱과 서버가 `import type`으로 예약·촬영·세션·지표 DTO를 공유합니다. `BookingResultDTO`는 예약 접수 결과를, `SessionDTO`는 인증된 고객의 촬영을 식별합니다.                                                              |
+| [@manspick/web/client](packages/web/src/client/index.ts)       | 브라우저에서 `api`·`action`으로 같은 앱의 `/api`를 호출하고 `ApiError`로 실패를 처리합니다. `visitId`와 `trackEvent`는 탭별 방문과 행동을 기록합니다.                                                                   |
+| [@manspick/web/format](packages/web/src/format/index.ts)       | 브라우저와 서버에서 `money`로 원화를, `dateTime`으로 서울 시간을 표시합니다. 좁은 카드에는 `dateTime(value, 'compact')`를 씁니다.                                                                                       |
+| [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | Next 서버의 Route Handler가 앱 종류를 고정해 요청을 전달합니다. 고객 앱은 `proxyRequest(request, 'user')`를 사용합니다.                                                                                                 |
 
 랜딩 프록시는 상품·상태 조회와 방문 지표 전송, 결제창 발급(`POST /api/pay/checkout`)과 결제 통보(`POST /api/pay/notify`)를 허용합니다. 로컬 Worker도 서비스 바인딩을 사용하며, Worker 밖의 Node 테스트는 `MANSPICK_LOCAL_API=true`로 `127.0.0.1:8787`에 연결할 수 있습니다.
 

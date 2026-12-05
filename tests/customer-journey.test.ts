@@ -10,9 +10,9 @@ const base = {
   survey: { submittedAt: null, answers: {} },
 };
 
-test('pending payment stays before survey and opens the deposit scene', () => {
+test('pending payment stays before survey and opens the payment details', () => {
   const journey = resolveJourney(
-    { ...base, status: 'payment_pending', paymentState: 'pending' },
+    { ...base, status: 'calendar_selected', paymentState: 'pending' },
     now,
   );
   assert.equal(journey.state, 'payment');

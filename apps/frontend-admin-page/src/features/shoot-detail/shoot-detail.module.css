@@ -1,4 +1,4 @@
-/* 촬영 상세의 요약·요청 처리·사진과 편집 화면을 원본의 두 열 구조로 배치합니다. */
+/* 촬영 상세의 요약·사진과 편집 화면을 원본의 두 열 구조로 배치합니다. */
 .stack {
   display: grid;
   align-content: start;
@@ -16,34 +16,10 @@
   flex-wrap: wrap;
   gap: var(--mp-space-8);
 }
-.attentionPanel {
-  border-color: color-mix(in srgb, var(--mp-color-status-danger), transparent 45%);
-}
 .caption {
   font-size: var(--mp-type-caption-size);
   color: var(--mp-color-text-secondary);
   line-height: 1.7;
-}
-.preWrap {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--mp-type-label-s-size);
-}
-.paymentRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--mp-space-12);
-  padding: var(--mp-space-12) 0;
-  border-top: 1px solid var(--mp-color-border-subtle);
-}
-.paymentRow strong {
-  font-size: var(--mp-type-label-s-size);
-}
-.paymentRow p {
-  margin-top: var(--mp-space-4);
-  font-size: var(--mp-type-overline-size);
 }
 .selectField {
   display: grid;

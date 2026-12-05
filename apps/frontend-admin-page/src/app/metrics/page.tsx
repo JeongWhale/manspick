@@ -73,7 +73,7 @@ function OperationsTotals({ data }: { data: LandingMetricsReportDTO }) {
               data.orders.find((o) => o.stage === id)?.visits ?? 0,
             ])}
           />
-          <p>전체 입금 확정 {data.confirmedPayments}건</p>
+          <p>전체 결제 완료 {data.confirmedPayments}건</p>
         </Panel>
         <Panel className={styles.funnel}>
           <h3>주문 이후 전환</h3>

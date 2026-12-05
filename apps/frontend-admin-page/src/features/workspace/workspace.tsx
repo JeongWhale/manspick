@@ -141,11 +141,7 @@ export function AdminApp({
               )}
             </>
           ) : (
-            <CustomerBoard
-              key={`${session.actor.id}:${view}`}
-              requestsOnly={view === 'requests'}
-              fixture={fixture}
-            />
+            <CustomerBoard key={`${session.actor.id}:${view}`} fixture={fixture} />
           )}
         </div>
       )}

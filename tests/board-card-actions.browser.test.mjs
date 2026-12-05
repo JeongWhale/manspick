@@ -26,7 +26,6 @@ function makeShoot(id, boardStage, overrides = {}) {
     profileSubmitted: true,
     startsAt: '2026-11-30T04:00:00Z',
     directorName: '정디렉터',
-    pendingRequests: 0,
     pendingNotifications: 0,
     ...overrides,
   };
@@ -108,8 +107,6 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
             counts: {
               total: shots.length,
               today: 1,
-              requests: 0,
-              depositRequests: 0,
               pendingTemplates: 0,
               pendingTemplateShoots: 0,
             },

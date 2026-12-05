@@ -93,11 +93,9 @@ export function summary(
     startsAt,
     directorName: shoot.director_name,
     paymentState: customerJourneyPaymentState(actor, shoot),
-    pendingRequests: shoot.pending_requests,
     pendingNotifications: actor.kind === 'customer' ? 0 : shoot.pending_notifications,
-    nextAction: shoot.pending_requests
-      ? '요청 확인'
-      : shoot.pending_notifications && actor.kind !== 'customer'
+    nextAction:
+      shoot.pending_notifications && actor.kind !== 'customer'
         ? '안내 발송 확인'
         : statusInfo(shoot.status).label,
   };
@@ -233,18 +231,8 @@ export async function listShoots(
       : {}),
     counts: {
       total: list.length,
-      paymentPending: list.filter((s) => s.paymentState === 'pending').length,
       preparation: list.filter((s) => s.stage === 1 || s.stage === 2).length,
-      requests: list.reduce((sum, s) => sum + s.pendingRequests, 0),
       pendingTemplates: list.reduce((sum, s) => sum + s.pendingNotifications, 0),
-      depositRequests:
-        (
-          await first<{ n: number }>(
-            env,
-            `SELECT COUNT(*) AS n FROM requests q JOIN shoots s ON s.id=q.shoot_id WHERE ${access.sql} AND q.type='deposit' AND q.state IN ('new','processing')`,
-            ...access.values,
-          )
-        )?.n ?? 0,
     },
   };
 }
@@ -308,13 +296,7 @@ export async function listBoardShoots(
       dateScope === 'today' ? tomorrowStart : `${datePlusDays(today, 7)}T00:00:00+09:00`,
     );
   }
-  if (dateScope === 'payment') terms.push("payment_state='pending'");
-  if (dateScope === 'deposit')
-    terms.push(
-      "EXISTS(SELECT 1 FROM requests q WHERE q.shoot_id=accessible.id AND q.type='deposit' AND q.state IN ('new','processing'))",
-    );
   if (filters.get('pending') === 'true') terms.push('pending_notifications>0');
-  if (filters.get('requests') === 'true') terms.push('pending_requests>0');
   const where = terms.join(' AND ') || '1=1';
   const stageCounts = BOARD_STAGE_LABELS.map(
     (_, index) => `COUNT(*) FILTER(WHERE matches AND board_stage=${index + 1})`,
@@ -327,11 +309,8 @@ export async function listBoardShoots(
       SELECT COUNT(*) AS total, COUNT(*) FILTER(WHERE matches) AS totalMatches,
       json_array(${stageCounts.join(',')}) AS stageTotals,
       COUNT(*) FILTER(WHERE ${dateFilter}) AS today,
-      COALESCE(SUM(pending_requests),0) AS requests,
       COALESCE(SUM(pending_notifications),0) AS pendingTemplates,
-      COUNT(*) FILTER(WHERE pending_notifications>0) AS pendingTemplateShoots,
-      (SELECT COUNT(*) FROM requests q JOIN accessible a ON a.id=q.shoot_id
-        WHERE q.type='deposit' AND q.state IN ('new','processing')) AS depositRequests
+      COUNT(*) FILTER(WHERE pending_notifications>0) AS pendingTemplateShoots
       FROM matches`,
       ...access.values,
       today,
@@ -356,10 +335,8 @@ export async function listBoardShoots(
   } = counts ?? {
     total: 0,
     today: 0,
-    requests: 0,
     pendingTemplates: 0,
     pendingTemplateShoots: 0,
-    depositRequests: 0,
   };
   const pageSize = 50;
   const requestedPage = Number(filters.get('page'));
@@ -435,7 +412,6 @@ export async function shootDetail(
     survey,
     plan,
     uploads,
-    requests,
     payments,
     timelinePage,
     booking,
@@ -469,26 +445,9 @@ export async function shootDetail(
       "SELECT u.*,s.name AS uploaded_by_name FROM uploads u LEFT JOIN staff s ON u.kind='internal_photo' AND s.id=u.uploaded_by WHERE u.shoot_id=? ORDER BY u.created_at DESC",
       shootId,
     ),
-    rows<{ id: string; type: string; state: string; message: string | null; createdAt: string }>(
+    rows<ShootDetail['payments'][number]>(
       env,
-      "SELECT id,type,state,message,created_at AS createdAt FROM requests WHERE shoot_id=? AND type='deposit' ORDER BY created_at DESC",
-      shootId,
-    ),
-    rows<{
-      id: string;
-      kind: string;
-      channel: string;
-      amount: number;
-      state: string;
-      heldUntil: string | null;
-      confirmedAt: string | null;
-      depositor: string | null;
-    }>(
-      env,
-      `SELECT p.id,p.kind,p.channel,p.amount,p.state,p.held_until AS heldUntil,p.confirmed_at AS confirmedAt,
-           COALESCE((SELECT d.reported_depositor FROM deposit_reports d JOIN requests r ON r.id=d.request_id
-             WHERE d.payment_id=p.id ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1),p.depositor) AS depositor
-           FROM payments p WHERE p.shoot_id=?`,
+      'SELECT id,kind,channel,amount,state,confirmed_at AS confirmedAt FROM payments WHERE shoot_id=?',
       shootId,
     ),
     shootTimelinePage(env, shoot, null, customer ? 100 : 5),
@@ -546,17 +505,14 @@ export async function shootDetail(
         : undefined,
   );
   const capabilities = customer
-    ? ['save_survey', 'request_deposit', 'mark_preparation_read', 'confirm_preparation']
+    ? ['save_survey', 'mark_preparation_read', 'confirm_preparation']
     : [
         ...(!schedule.timeOptions.length || schedule.confirmation ? scheduledWork : []),
         'change_status',
         'note',
         'add_task',
         'complete_task',
-        'confirm_payment',
-        'resolve_request',
         'cancel',
-        'release_hold',
         ...(booking && isBeforeShoot(shoot.status, booking.startsAt) ? ['assign_staff'] : []),
         'enter_campaign',
       ];
@@ -600,7 +556,6 @@ export async function shootDetail(
             .map((upload) => assetDTO(upload)),
         },
     uploads: allowedUploads.map(assetDTO),
-    requests,
     payments,
     timeline: customer
       ? timelinePage.items.map((item) => ({
@@ -635,8 +590,5 @@ export async function shootDetail(
           ],
     outfitPhotosRequired: 0,
     outfitDueAt: shoot.outfit_due_at,
-    holdExpiresAt:
-      payments.find((payment) => payment.kind === 'base' && payment.state === 'pending')
-        ?.heldUntil ?? null,
   };
 }

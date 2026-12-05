@@ -282,7 +282,7 @@ test('shoot summaries and recent timeline entries use booking-specific indexes',
     'SELECT id FROM timeline WHERE shoot_id=? ORDER BY created_at DESC LIMIT 100';
   const shootId = 'demo-payment';
   const shoot = database.prepare(summary).get(shootId);
-  assert.equal(shoot?.payment_state, 'pending');
+  assert.equal(shoot?.payment_state, 'confirmed');
   assert.equal(shoot?.pending_notifications, 1);
   assert.equal(database.prepare(summary).get('demo-preparation')?.payment_state, 'confirmed');
   assert.deepEqual(
@@ -323,7 +323,6 @@ test('operator board paginates all shootings with independent counts and search 
       UPDATE shoots SET starts_at='2026-11-12T15:00:00Z' WHERE id IN ('demo-selection','demo-result');
       INSERT OR REPLACE INTO shoot_addons(shoot_id,addon_id,name,quantity,unit_price)
       VALUES ('demo-preparation','hair','예약 당시 헤어',1,70000);
-      INSERT INTO requests(id,shoot_id,type,state) VALUES ('board-test-request','demo-preparation','deposit','new');
       INSERT INTO notifications(id,shoot_id,kind,body,send_at)
       VALUES ('board-test-message','demo-preparation','test','test','2026-11-05T15:00:00Z'),
              ('board-test-message-2','demo-preparation','test','test','2026-11-06T15:00:00Z');
@@ -336,7 +335,6 @@ test('operator board paginates all shootings with independent counts and search 
     assert.equal(result.pageSize, 50);
     assert.equal(result.shoots.length, 50);
     assert.equal(result.counts.today, 1);
-    assert.equal(result.counts.depositRequests, 1);
     assert.equal(result.counts.pendingTemplates, 3);
     assert.equal(result.counts.pendingTemplateShoots, 2);
     assert.equal(result.matchesByStage[5], 205);
@@ -348,7 +346,7 @@ test('operator board paginates all shootings with independent counts and search 
     const kanban = await listBoardShoots(env, operator, new URLSearchParams('kanban=true'), now);
     assert.deepEqual(
       new Set(kanban.shoots.map((shoot) => shoot.boardStage)),
-      new Set([3, 4, 5, 6]),
+      new Set([2, 3, 4, 5, 6]),
     );
     const followups = (page: number) =>
       listBoardShoots(
@@ -369,7 +367,6 @@ test('operator board paginates all shootings with independent counts and search 
       operator,
       new URLSearchParams({
         scope: 'today',
-        requests: 'true',
         pending: 'true',
         addonId: 'hair',
         search: '촬영 준비중 010-****-1002',
@@ -399,10 +396,8 @@ test('operator board paginates all shootings with independent counts and search 
       Object.fromEntries(pending.shoots.map((shoot) => [shoot.id, shoot.pendingNotifications])),
       { 'demo-payment': 1, 'demo-preparation': 2 },
     );
-    assert.deepEqual(await find('kanban=true&pending=true'), ['demo-preparation']);
+    assert.deepEqual(await find('kanban=true&pending=true'), ['demo-payment', 'demo-preparation']);
     assert.deepEqual(await find('scope=week'), ['demo-preparation']);
-    assert.deepEqual(await find('scope=deposit'), ['demo-preparation']);
-    assert.deepEqual(await find('scope=payment&search=1001'), ['demo-payment']);
     assert.deepEqual(await find('search=01000001002'), []);
     const first = await listShoots(env, operator);
     assert.equal(first.shoots.length, 200);
@@ -417,32 +412,16 @@ test('operator board paginates all shootings with independent counts and search 
   }
 });
 
-test('board request badges and filters count the open requests displayed in shoot details', async (context) => {
+test('historical requests are absent from board counts and shoot details', async (t) => {
   const { database, env } = setup();
-  context.after(() => database.close());
-  database.exec(`
-    INSERT INTO requests(id,shoot_id,type,state) VALUES
-      ('review-only','demo-result','review','new'),
-      ('old-deposit','demo-result','deposit','complete'),
-      ('open-deposit','demo-payment','deposit','new'),
-      ('in-progress','demo-preparation','deposit','processing'),
-      ('mixed-review','demo-preparation','review','processing'),
-      ('closed-deposit','demo-selection','deposit','rejected');
-  `);
+  t.after(() => database.close());
+  database.exec(
+    "INSERT INTO requests(id,shoot_id,type,state) VALUES('old-deposit','demo-payment','deposit','new')",
+  );
   const actor = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
   const board = await listBoardShoots(env, actor, new URLSearchParams());
-  const filtered = await listBoardShoots(env, actor, new URLSearchParams('requests=true'));
-  assert.equal(board.counts.requests, 2);
-  assert.deepEqual(filtered.shoots.map(({ id }) => id).sort(), [
-    'demo-payment',
-    'demo-preparation',
-  ]);
-  for (const shoot of board.shoots) {
-    const detail = await shootDetail(env, actor, shoot.id);
-    const open = detail.requests.filter(({ state }) => state === 'new' || state === 'processing');
-    assert.equal(shoot.pendingRequests, open.length, shoot.id);
-    assert.equal(detail.pendingRequests, open.length, shoot.id);
-  }
+  assert.equal('depositRequests' in board.counts, false);
+  assert.equal('requests' in (await shootDetail(env, actor, 'demo-payment')), false);
 });
 
 test('board reports profile completion from each booking survey submission', async (context) => {
@@ -534,11 +513,12 @@ test('kanban stages follow payment, confirmed Seoul schedule, shoot, delivery an
   const updateStatus = database.prepare("UPDATE shoots SET status=? WHERE id='demo-result'");
 
   database.exec(`
+    UPDATE shoots SET starts_at='2026-11-07T04:00:00Z' WHERE id='demo-payment';
     UPDATE shoots SET starts_at='2026-11-07T02:00:00Z' WHERE id='demo-preparation';
     INSERT INTO booking_time_options(id,booking_id,starts_at)
     VALUES('board-option','demo-preparation','2026-11-05T16:00:00Z');
   `);
-  assert.equal(await stageOf('demo-payment'), undefined);
+  assert.equal(await stageOf('demo-payment'), 2);
   assert.equal(await stageOf('demo-preparation'), 1);
   assert.equal(await stageOf('demo-selection'), 4);
   assert.equal(await stageOf('demo-result'), 5);
@@ -579,8 +559,8 @@ test('kanban stages follow payment, confirmed Seoul schedule, shoot, delivery an
     new URLSearchParams('kanban=true&includeCancelled=true'),
     now,
   );
-  assert.deepEqual(result.matchesByStage, [0, 0, 1, 1, 0, 0]);
-  assert.equal(result.totalMatches, 2);
+  assert.deepEqual(result.matchesByStage, [0, 1, 1, 1, 0, 0]);
+  assert.equal(result.totalMatches, 3);
   const list = await listBoardShoots(
     env,
     operator,
@@ -655,12 +635,17 @@ test('HTTP list, assignment and settings routes enforce roles and return scoped 
     const campaigns = await request('/campaigns', staff);
     assert.deepEqual(Object.keys(await responseData(campaigns)), ['campaigns']);
     const admin = await session('demo-admin');
-    const value = { bankName: '은행', accountNumber: '1234', accountHolder: '관리팀' };
+    const value = {
+      bookingHorizonWeeks: 4,
+      surveyLeadDays: 3,
+      outfitLeadDays: 2,
+      slotTimes: ['11:00'],
+    };
     const policySave = await request('/settings/operations', admin, {
-      type: 'payment_instructions',
+      type: 'operations_policy',
       value,
     });
-    assert.deepEqual(await responseData(policySave), { paymentInstructions: value });
+    assert.deepEqual(await responseData(policySave), { policy: value });
   } finally {
     database.close();
   }

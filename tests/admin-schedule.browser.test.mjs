@@ -98,7 +98,7 @@ test(
                   : [
                       { ...slot, state: 'reserved', shootId: 'a/b' },
                       { ...slot, state: 'unavailable' },
-                      { ...slot, time: '13:00', state: 'held', shootId: 'a/b' },
+                      { ...slot, time: '13:00', state: 'reserved', shootId: 'a/b' },
                       { ...slot, time: '15:00', state: 'unavailable' },
                       { ...slot, time: '17:00', state: 'available' },
                     ],
@@ -134,10 +134,11 @@ test(
       );
       assert.equal(backgrounds.length, 2);
       assert.notEqual(backgrounds[0], backgrounds[1]);
-      const first = page.locator('a[data-state="reserved"]');
+      const reservations = page.locator('a[data-state="reserved"]');
+      const first = reservations.first();
       assert.equal(await first.getAttribute('href'), '/shoots/a%2Fb');
       assert.match(await first.innerText(), /11:00\s*예약/);
-      assert.match(await page.locator('a[data-state="held"]').innerText(), /13:00\s*잠금/);
+      assert.match(await reservations.nth(1).innerText(), /13:00\s*예약/);
       assert.equal(await page.getByText('이번 주 1건', { exact: true }).count(), 1);
       assert.equal(await page.getByText('이번 주 0건', { exact: true }).count(), 1);
       assert.equal(await page.locator('div[data-state="unavailable"]').count(), 5);

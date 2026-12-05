@@ -33,12 +33,7 @@ export function CustomerHome({
   const payment = shoot.payments.find((entry) => entry.kind === 'base');
   const platform = prepaidPlatform(payment?.channel);
   const testOrder = payment?.channel === 'pg';
-  const action =
-    state === 'payment'
-      ? platform || testOrder
-        ? '확인 상태 보기'
-        : '입금 안내 보기'
-      : labels[state];
+  const action = state === 'payment' ? '확인 상태 보기' : labels[state];
   const options = shoot.timeOptions ?? [];
   const confirmation = shoot.confirmedSchedule;
   const selected = options.find((option) => option.id === confirmation?.optionId);
@@ -96,9 +91,7 @@ export function CustomerHome({
               ? `${platform}에서 결제하신 내역을 확인하고 있어요.`
               : testOrder
                 ? '이전에 접수한 주문의 결제 내역을 확인하고 있어요.'
-                : shoot.paymentInstructions
-                  ? `${shoot.paymentInstructions.bankName} ${shoot.paymentInstructions.accountNumber} · ${shoot.totalAmount.toLocaleString('ko-KR')}원`
-                  : '결제 확인 내역을 확인해주세요.'}
+                : '결제 내역을 확인해주세요.'}
           </p>
         )}
         {scene && (

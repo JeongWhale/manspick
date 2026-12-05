@@ -132,7 +132,8 @@ test(
           phone: '010-1234-1021',
           package: { outfits: 1 },
           addons: [],
-          payments: [],
+          payments: past ? [] : [{ kind: 'base', channel: 'bank' }],
+          paymentState: past ? 'pending' : 'confirmed',
           uploads: past
             ? []
             : [{ id: 'outfit-photo', kind: 'outfit', url: '/api/files/outfit-photo' }],
@@ -169,7 +170,6 @@ test(
           statusLabel: past ? '결제 확인 대기' : '설문 제출 완료',
           createdAt: '2026-11-30T02:00:00.000Z',
           totalAmount: 100000,
-          pendingRequests: 0,
         };
         return route.fulfill({ json: { data: bookingDetail } });
       });
@@ -420,6 +420,8 @@ test(
       const info = page.getByRole('region', { name: '기본 정보와 유저 설문 조사' });
       const order = page.getByRole('region', { name: '주문 · 촬영', exact: true });
       await order.getByRole('heading', { name: '최근 주문 · 촬영' }).waitFor();
+      assert.ok(await order.getByText('결제 완료', { exact: true }).isVisible());
+      assert.equal(await page.getByRole('heading', { name: '고객 요청', exact: true }).count(), 0);
       assert.equal(await order.getByText('100,000원', { exact: true }).count(), 1);
       assert.ok(await info.getByRole('heading', { name: '유저 설문 조사' }).isVisible());
       assert.equal(await info.getByRole('button', { name: '전체 보기' }).count(), 0);

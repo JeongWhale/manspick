@@ -8,7 +8,6 @@ export const STATUS_DEFINITIONS = [
   ['calendar_pending', '캘린더 선택 대기', null],
   ['calendar_selected', '고객 일정 선택 완료', null],
   ['director_assigned', '디렉터 자동 배정 완료', null],
-  ['payment_pending', '결제 확인 대기', null],
   ['booking_confirmed', '촬영일 확정 안내 준비', null],
   ['survey_pending', '설문 작성 대기', null],
   ['survey_submitted', '설문 제출 완료', null],
@@ -51,6 +50,9 @@ export const BOARD_STAGE_LABELS = [
 export const STAGE_LABELS = BOARD_STAGE_LABELS;
 
 export function statusInfo(status: string) {
+  // 과거 이력의 상태도 원래 이름으로 표시합니다.
+  if (status === 'payment_pending')
+    return { id: status, label: '결제 확인 대기', stage: null, order: 0 };
   return (
     STATUSES.find((item) => item.id === status) ?? {
       id: 'cancelled',

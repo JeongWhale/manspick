@@ -1,5 +1,5 @@
 // 고객이 기존 예약에서 더 이상 확정할 수 없는 희망 일정을 다시 제출합니다.
-import { DomainError, holdExpiry } from '@manspick/domain';
+import { DomainError } from '@manspick/domain';
 import type { Actor, ReplacementCalendarDTO } from '@manspick/contracts';
 import { timelineStatement } from '../activity/records.ts';
 import { mutate } from '../database/mutations.ts';
@@ -41,7 +41,6 @@ async function replacementContext(env: Env, actor: Actor, shootId: string) {
         candidates.map((c) => c.slot),
         items,
         shootId,
-        now.toISOString(),
       )
     : null;
   return { shoot, directorId, saved, original, items, policy, now, duration: order.duration };
@@ -75,17 +74,7 @@ export async function replacementCalendar(
     shootId,
   );
   await requireExhausted(env, original);
-  return directorCalendar(
-    env,
-    shootId,
-    directorId,
-    shoot.package_id,
-    duration,
-    items,
-    policy,
-    now,
-    true,
-  );
+  return directorCalendar(env, shootId, directorId, shoot.package_id, duration, items, policy, now);
 }
 
 export async function replaceTimeOptions(
@@ -107,7 +96,6 @@ export async function replaceTimeOptions(
       items.includes('shopping'),
       policy,
     );
-    holdExpiry(now, new Date(option.startsAt), policy);
     return option;
   });
   const selected = new Set(options.map((option) => option.startsAt));
@@ -121,7 +109,7 @@ export async function replaceTimeOptions(
       409,
     );
   await requireExhausted(env, original);
-  const proposed = matchingSlots(directorId, options, items, shootId, now.toISOString());
+  const proposed = matchingSlots(directorId, options, items, shootId);
   if (!(await first(env, proposed.sql, ...proposed.values)))
     throw new DomainError(
       'NO_AVAILABLE_TIME_OPTION',

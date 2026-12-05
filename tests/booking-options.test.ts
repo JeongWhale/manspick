@@ -294,7 +294,7 @@ test('one D1 query checks a director against a full year of submitted options', 
     ),
   ).flat();
   const prepare = t.mock.method(env.DB, 'prepare');
-  const available = await availableSlots(env, 'demo-director', options, [], '', now.toISOString());
+  const available = await availableSlots(env, 'demo-director', options, [], '');
   assert.equal(available.length, 1456);
   assert.ok(available.some(Boolean));
   assert.equal(prepare.mock.callCount(), 1);

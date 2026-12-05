@@ -26,7 +26,7 @@ export interface SessionDTO {
 export interface BookingResultDTO {
   accepted: boolean;
   message: string;
-  bookingStatus?: 'complete' | 'pending_payment';
+  bookingStatus?: 'complete';
 }
 
 export interface StaffAccountDTO {
@@ -85,7 +85,6 @@ export interface ShootSummary {
   startsAt: string | null;
   directorName: string | null;
   paymentState: string;
-  pendingRequests: number;
   pendingNotifications: number;
   nextAction: string;
 }
@@ -132,10 +131,8 @@ export interface ShootBoardDTO {
   counts: {
     total: number;
     today: number;
-    requests: number;
     pendingTemplates: number;
     pendingTemplateShoots: number;
-    depositRequests: number;
   };
   facets: {
     packages: { id: string; name: string }[];
@@ -161,16 +158,7 @@ export interface PaymentDTO {
   channel: string;
   amount: number;
   state: string;
-  heldUntil: string | null;
   confirmedAt: string | null;
-  depositor: string | null;
-}
-export interface RequestDTO {
-  id: string;
-  type: string;
-  state: string;
-  message: string | null;
-  createdAt: string;
 }
 export interface TimelineDTO {
   id: string;
@@ -237,7 +225,7 @@ export interface ScheduleDTO {
     directorId: string;
     date: string;
     time: string;
-    state: 'available' | 'reserved' | 'unavailable' | 'held';
+    state: 'available' | 'reserved' | 'unavailable';
     shootId?: string;
   }[];
   recentAssignments: ShootSummary[];
@@ -300,7 +288,6 @@ export interface OperationsSettingsDTO {
   directorAvailability?: { directorId: string; startsAt: string; endsAt: string }[];
   packages: PackageDTO[];
   addons: AddonDTO[];
-  paymentInstructions: ShootDetail['paymentInstructions'];
   neighborhoods: {
     id: string;
     name: string;
@@ -323,10 +310,7 @@ export interface OperationsSettingsDTO {
 }
 
 export interface SettingsSectionsDTO {
-  operations: Pick<
-    OperationsSettingsDTO,
-    'policy' | 'paymentInstructions' | 'neighborhoods' | 'preparationGuides'
-  >;
+  operations: Pick<OperationsSettingsDTO, 'policy' | 'neighborhoods' | 'preparationGuides'>;
   catalog: Pick<
     OperationsSettingsDTO,
     | 'staff'
@@ -348,7 +332,6 @@ export type SettingsAction =
     }
   | { type: 'package_items'; packageId: string; items: Omit<PackageItemDTO, 'packageId'>[] }
   | { type: 'operations_policy'; value: OperationsPolicy }
-  | { type: 'payment_instructions'; value: NonNullable<ShootDetail['paymentInstructions']> }
   | { type: 'neighborhood'; value: OperationsSettingsDTO['neighborhoods'][number] }
   | { type: 'day_off'; directorId: string; date: string; unavailable: boolean }
   | { type: 'package'; value: PackageDTO }
@@ -388,10 +371,8 @@ export interface ShootDetail extends ShootSummary {
   preparation: PreparationDTO | null;
   fieldMemo: string;
   fieldChecklist: { checks: string[]; completedAt: string | null };
-  paymentInstructions: { bankName: string; accountNumber: string; accountHolder: string } | null;
   profile: CustomerProfileDTO | null;
   uploads: AssetDTO[];
-  requests: RequestDTO[];
   payments: PaymentDTO[];
   timeline: TimelineDTO[];
   timelineNextCursor?: string;
@@ -399,7 +380,6 @@ export interface ShootDetail extends ShootSummary {
   capabilities: string[];
   outfitPhotosRequired: number;
   outfitDueAt: string | null;
-  holdExpiresAt: string | null;
 }
 
 export type ShootAction =
@@ -410,7 +390,6 @@ export type ShootAction =
   | { type: 'confirm_schedule'; optionId: string; location: string; previousOptionId?: string }
   | { type: 'change_status'; status: ShootStatus; reason?: string }
   | { type: 'advance_board_stage'; fromStage: 4 | 5 }
-  | { type: 'confirm_payment'; paymentId: string }
   | { type: 'save_survey'; answers: Record<string, unknown>; pageDone: number[]; submit?: boolean }
   | { type: 'share_plan'; concept: string; outfits: string; note: string }
   | { type: 'save_preparation'; preparation: Omit<PreparationDTO, 'confirmedAt'> }
@@ -429,10 +408,7 @@ export type ShootAction =
       csId?: string;
       reason: string;
     }
-  | { type: 'request_deposit'; depositor: string; paymentId?: string }
-  | { type: 'resolve_request'; requestId: string; decision: 'complete' | 'reject' }
   | { type: 'note'; text: string }
-  | { type: 'cancel'; reason: string }
-  | { type: 'release_hold' };
+  | { type: 'cancel'; reason: string };
 
 export type ApiResponse<T> = { data: T } | { error: { code: string; message: string } };

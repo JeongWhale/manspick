@@ -52,7 +52,7 @@ function booking(phone: string, addons: { id: string; quantity: number }[] = [])
     addons,
     date: datePlusDays(koreaDate(), 28),
     time: '11:00',
-    paymentChannel: 'bank',
+    paymentChannel: 'frip',
     privacyConsent: true,
     serviceNotificationConsent: true,
   };
@@ -294,19 +294,24 @@ test('settings edits accept existing formatted JSON and preserve unrelated catal
   const updated = await data<OperationsSettingsDTO>(
     await api(
       '/settings',
-      { type: 'operations_policy', value: { ...settings.policy, holdHours: 12 } },
+      { type: 'operations_policy', value: { ...settings.policy, bookingHorizonWeeks: 12 } },
       admin,
     ),
   );
-  assert.equal(updated.policy.holdHours, 12);
+  assert.equal(updated.policy.bookingHorizonWeeks, 12);
   db.database.close();
 });
 
 test('settings updates preserve invalid stored JSON and detect a concurrently inserted JSON null', async () => {
   const { db, api, login } = setup();
   const admin = await login();
-  const key = 'payment_instructions';
-  const value = { bankName: '테스트 은행', accountNumber: '000', accountHolder: '테스트' };
+  const key = 'operations_policy';
+  const value = {
+    bookingHorizonWeeks: 4,
+    surveyLeadDays: 3,
+    outfitLeadDays: 2,
+    slotTimes: ['11:00'],
+  };
   const store = db.database.prepare('INSERT OR REPLACE INTO settings(key,value_json) VALUES(?,?)');
   store.run(key, '{broken');
   const save = () => api('/settings', { type: key, value }, admin);

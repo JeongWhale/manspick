@@ -1,7 +1,6 @@
 // 선택한 예약의 배정 디렉터가 실제로 일할 수 있는 시간만 조회하고 일정 확정을 저장합니다.
 import { DomainError, validateBookingDate } from '@manspick/domain';
 import type { Actor, StaffScheduleCalendarDTO } from '@manspick/contracts';
-import { releaseExpiredHolds } from '../booking/holds.ts';
 import {
   bookingItemIds,
   directorAvailability,
@@ -93,7 +92,6 @@ export async function staffScheduleCalendar(
     items,
     policy,
     new Date(),
-    false,
   );
   return { ...calendar, revision: shoot.version };
 }
@@ -124,7 +122,6 @@ export async function prepareStaffSchedule(context: CommandContext): Promise<Pre
     policy,
   );
   const rule = directorAvailability(directorId, slot, items, shootId);
-  await releaseExpiredHolds(env, now, rule.conflicts);
   const condition = {
     sql: `${rule.sql} AND EXISTS(SELECT 1 FROM shoots s WHERE s.id=? AND s.director_id=? AND s.status=? AND
       ${scheduledStart} IS ? AND (? IS NOT NULL OR EXISTS(SELECT 1 FROM surveys v WHERE v.shoot_id=s.id AND v.submitted_at IS NOT NULL)))`,

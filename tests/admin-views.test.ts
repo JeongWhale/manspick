@@ -20,7 +20,7 @@ test('shared navigation keeps customer workflows and groups settings and persona
     );
     assert.equal(resolveView(null, role), 'board');
     assert.equal(resolveView('detail', role), 'search');
-    assert.equal(resolveView('requests', role), 'requests');
+    assert.equal(resolveView('requests', role), 'board');
     assert.equal(resolveView('profile', role), 'profile');
     assert.equal(resolveView('followups', role), 'settings');
     assert.equal(resolveView('notifications', role), 'inbox');

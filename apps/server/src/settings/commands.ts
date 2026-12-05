@@ -27,7 +27,6 @@ export async function updateSettings(env: Env, actor: Actor, body: Record<string
 }
 
 const operationFields = {
-  payment_instructions: 'paymentInstructions',
   operations_policy: 'policy',
   preparation_guides: 'preparationGuides',
   neighborhood: 'neighborhoods',
@@ -68,12 +67,7 @@ async function saveSetting(env: Env, actor: Actor, body: Record<string, unknown>
   administrator(actor);
   const type = requiredText(body, 'type', 80);
   const settingKey = type === 'neighborhood' ? 'neighborhoods' : type;
-  const storesJson = [
-    'payment_instructions',
-    'neighborhood',
-    'preparation_guides',
-    'operations_policy',
-  ].includes(type);
+  const storesJson = ['neighborhood', 'preparation_guides', 'operations_policy'].includes(type);
   const editsCatalog = type === 'package' || type === 'addon';
   const snapshot =
     storesJson || editsCatalog
@@ -183,16 +177,6 @@ async function saveSetting(env: Env, actor: Actor, body: Record<string, unknown>
     case 'operations_policy': {
       next = validateOperationsPolicy(body.value);
       previous = validateOperationsPolicy(parseJSON(snapshot, DEFAULT_OPERATIONS_POLICY));
-      break;
-    }
-    case 'payment_instructions': {
-      const data = objectValue(body.value);
-      next = {
-        bankName: requiredText(data, 'bankName', 100),
-        accountNumber: requiredText(data, 'accountNumber', 100),
-        accountHolder: requiredText(data, 'accountHolder', 100),
-      };
-      previous = parseJSON(snapshot, null);
       break;
     }
     case 'neighborhood': {

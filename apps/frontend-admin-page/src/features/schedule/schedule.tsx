@@ -31,7 +31,7 @@ const weekRange = new Intl.DateTimeFormat('ko-KR', {
   day: 'numeric',
   timeZone: 'Asia/Seoul',
 });
-const slotLabels = { held: '잠금', reserved: '예약', available: '가능', unavailable: '불가' };
+const slotLabels = { reserved: '예약', available: '가능', unavailable: '불가' };
 
 function indexWeek(slots: ScheduleDTO['slots']) {
   const dates = new Set<string>();
@@ -233,7 +233,6 @@ export function Schedule() {
                     ['available', '가능'],
                     ['reserved', '예약'],
                     ['unavailable', '불가 · 휴무'],
-                    ['held', '잠금 (결제 대기)'],
                   ].map(([state, label]) => (
                     <span key={state}>
                       <i data-state={state} />

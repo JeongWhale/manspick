@@ -21,10 +21,6 @@
     width: auto;
   }
 }
-.requestPill:focus-visible {
-  outline: 2px solid var(--mp-color-text-primary);
-  outline-offset: 3px;
-}
 .toolbar {
   display: flex;
   align-items: center;
@@ -83,31 +79,6 @@
   color: var(--mp-color-text-accent);
   border-color: var(--mp-color-border-accent);
   background: var(--mp-color-bg-accent-tint);
-}
-.requestPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--mp-color-status-danger);
-  border-color: var(--mp-color-status-danger);
-  background: transparent;
-}
-.requestPill > i {
-  display: grid;
-  width: 14px;
-  place-items: center;
-}
-.requestPill > i::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.requestPill[aria-pressed='true'] {
-  background: var(--mp-color-status-danger);
-  color: var(--mp-color-text-on-light);
-  font-weight: var(--mp-type-body-m-strong-weight);
 }
 .reset {
   font-size: var(--mp-type-overline-size);
@@ -190,12 +161,6 @@
   background: var(--mp-color-bg-elevated);
   border: 1px solid var(--mp-color-border-subtle);
   border-radius: var(--mp-radius-12);
-}
-.customerCard[data-attention] {
-  border-color: color-mix(in srgb, var(--mp-color-status-danger) 72%, var(--mp-color-bg-elevated));
-}
-.customerCard[data-attention]:is(:hover, :focus-within) {
-  border-color: var(--mp-color-status-danger);
 }
 .cardActions {
   display: grid;

@@ -1,7 +1,6 @@
-// 촬영 상태 변경과 내부 메모, 예약 취소 및 만료 처리를 준비합니다.
+// 촬영 상태 변경과 내부 메모, 예약 취소 처리를 준비합니다.
 import { assertTransition, DomainError, statusInRange } from '@manspick/domain';
 import type { ShootStatus, StaffRole } from '@manspick/domain';
-import { expiredHold, HOLD_RELEASE_REASON, releaseHoldStatements } from '../../booking/holds.ts';
 import { first, statement } from '../../database/statements.ts';
 import { requiredText } from '../../http/input.ts';
 import { id } from '../../security/crypto.ts';
@@ -35,7 +34,6 @@ export async function prepareLifecycle(
   const statements: D1PreparedStatement[] = [];
   let to: ShootStatus = context.shoot.status;
   let reason = '';
-  let condition: PreparedCommand['condition'];
   switch (type) {
     case 'change_status': {
       if (actor.kind !== 'staff')
@@ -106,21 +104,8 @@ export async function prepareLifecycle(
       reason = `취소: ${reason} · 과거 담당 ${shoot.director_id ?? '없음'} · 환불 처리 아님`;
       break;
     }
-    case 'release_hold': {
-      operator(actor);
-      condition = {
-        sql: `EXISTS(SELECT 1 FROM shoots s WHERE s.id=? AND ${expiredHold})`,
-        values: [shootId, now],
-      };
-      if (!(await first(env, `SELECT 1 WHERE ${condition.sql}`, ...condition.values)))
-        throw new DomainError('HOLD_NOT_EXPIRED', '아직 만료되지 않은 예약 대기입니다.', 409);
-      statements.push(...releaseHoldStatements(env, shootId));
-      to = 'calendar_pending';
-      reason = HOLD_RELEASE_REASON;
-      break;
-    }
     default:
       throw new DomainError('UNKNOWN_ACTION', '지원하지 않는 동작입니다.');
   }
-  return { statements, to, reason, condition };
+  return { statements, to, reason };
 }

@@ -6,11 +6,12 @@ import { LocalD1, type LocalStatement } from './helpers/local-d1.ts';
 import test from 'node:test';
 import {
   assertTransition,
-  holdExpiry,
+  DEFAULT_OPERATIONS_POLICY,
   requiredSlots,
   STATUS_DEFINITIONS,
 } from '../packages/domain/src/index.ts';
 import { handleRequest, testWorker } from './helpers/server.ts';
+import { operationsMetrics } from '../apps/server/src/analytics/analytics.ts';
 import { publicTestWorker } from '../apps/server/src/runtime/public-test.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
 import { hash, hashStaffPassword } from '../apps/server/src/security/crypto.ts';
@@ -720,17 +721,13 @@ test('settings history is shared across staff roles and preserves saved before a
       "INSERT INTO settings_history(id,actor_id,setting_key,next_json,created_at) VALUES('legacy','demo-admin','template:legacy',?,'2020-01-01 00:00:00')",
     )
     .run(JSON.stringify({ title: '기존 안내' }));
-  const value = {
-    bankName: '로컬 검증 은행',
-    accountNumber: '테스트 전용',
-    accountHolder: '가상 예금주',
-  };
+  const value = { ...DEFAULT_OPERATIONS_POLICY, bookingHorizonWeeks: 6 };
   assert.equal(
     (
       await api('/api/settings', {
         cookie: admin,
         method: 'POST',
-        body: { type: 'payment_instructions', value },
+        body: { type: 'operations_policy', value },
       })
     ).status,
     200,
@@ -740,10 +737,10 @@ test('settings history is shared across staff roles and preserves saved before a
   const history = ((await response.json()) as { data: { items: SettingsHistoryEntryDTO[] } }).data
     .items;
   assert.equal(history.length, 2);
-  assert.equal(history[0].settingKey, 'payment_instructions');
+  assert.equal(history[0].settingKey, 'operations_policy');
   assert.equal(history[0].action, 'update');
   assert.deepEqual(history[0].next, value);
-  assert.equal(history[0].previous, null);
+  assert.deepEqual(history[0].previous, DEFAULT_OPERATIONS_POLICY);
   assert.ok(history[0].actorName);
   assert.equal(history[1].settingKey, 'template:legacy');
   assert.deepEqual(history[1].next, { title: '기존 안내' });
@@ -755,8 +752,6 @@ test('operations policy saves validated staff changes and preserves booked deadl
   const admin = await login(api, 'admin');
   const staff = await login(api, 'staff');
   const value = {
-    holdHours: 12,
-    holdCutoffHours: 3,
     bookingHorizonWeeks: 4,
     slotTimes: ['11:00', '15:00'],
     surveyLeadDays: 5,
@@ -782,7 +777,7 @@ test('operations policy saves validated staff changes and preserves booked deadl
     )
     .get()!;
   assert.deepEqual(JSON.parse(String(row.next_json)), value);
-  assert.equal(JSON.parse(String(row.previous_json)).holdHours, 24);
+  assert.equal(JSON.parse(String(row.previous_json)).bookingHorizonWeeks, 8);
   assert.deepEqual(
     db.database
       .prepare('SELECT id,starts_at,survey_due_at,outfit_due_at FROM shoots ORDER BY id')
@@ -818,19 +813,17 @@ test('concurrent operations policy updates cannot silently overwrite each other'
   };
 
   const value = {
-    holdHours: 24,
-    holdCutoffHours: 2,
     bookingHorizonWeeks: 8,
     slotTimes: ['11:00', '13:00', '15:00', '17:00'],
     surveyLeadDays: 3,
     outfitLeadDays: 2,
   };
   const responses = await Promise.all(
-    [12, 36].map((holdHours) =>
+    [12, 36].map((bookingHorizonWeeks) =>
       api('/api/settings', {
         cookie,
         method: 'POST',
-        body: { type: 'operations_policy', value: { ...value, holdHours } },
+        body: { type: 'operations_policy', value: { ...value, bookingHorizonWeeks } },
       }),
     ),
   );
@@ -857,6 +850,10 @@ test('retired workflow commands cannot charge customers or modify booking histor
   const before = snapshot();
   for (const cookie of [customer, staff]) {
     for (const type of [
+      'request_deposit',
+      'confirm_payment',
+      'resolve_request',
+      'release_hold',
       'start_selection',
       'submit_selection',
       'request_extra_retouch',
@@ -1034,12 +1031,12 @@ test('operators retain role-scoped settings and notifications while external del
   const admin = await login(api, 'admin');
   const staff = await login(api, 'staff');
   const customer = await customerLogin(api, 'demo-result-access', '1004');
-  const value = { bankName: '로컬 은행', accountNumber: 'TEST-ONLY', accountHolder: '로컬 시연' };
+  const value = { ...DEFAULT_OPERATIONS_POLICY, surveyLeadDays: 4 };
   await expectError(
     await api('/api/settings', {
       method: 'POST',
       cookie: customer,
-      body: { type: 'payment_instructions', value },
+      body: { type: 'operations_policy', value },
     }),
     403,
     'FORBIDDEN',
@@ -1049,7 +1046,7 @@ test('operators retain role-scoped settings and notifications while external del
       await api('/api/settings', {
         method: 'POST',
         cookie: admin,
-        body: { type: 'payment_instructions', value },
+        body: { type: 'operations_policy', value },
       })
     ).status,
     200,
@@ -1173,8 +1170,8 @@ test('historical reviews and visible original links remain private for every cus
           decision,
         },
       }),
-      404,
-      'NOT_FOUND',
+      400,
+      'UNKNOWN_ACTION',
     );
   }
   assert.equal(
@@ -1204,7 +1201,8 @@ async function login(api: ReturnType<typeof setup>['api'], role: string) {
 }
 
 test('new booking routes require explicit checkout, record the registering actor and scope survey access', async (t) => {
-  const { api, db } = setup();
+  const { api, db, env } = setup();
+  const receiptsBefore = (await operationsMetrics(env)).confirmedPayments;
   t.after(() => db.database.close());
   const staff = await login(api, 'staff');
   const calendar = await api('/api/availability?packageId=one');
@@ -1240,19 +1238,41 @@ test('new booking routes require explicit checkout, record the registering actor
     400,
     'INVALID_BOOKING',
   );
+  await expectError(await post('/api/bookings', input), 400, 'INVALID_CHANNEL');
+  await expectError(
+    await post('/api/bookings', { ...input, paymentChannel: 'unpaid' }),
+    400,
+    'INVALID_CHANNEL',
+  );
   for (const [path, cookie, phone, actor] of [
     ['/api/bookings', undefined, input.phone, 'customer'],
     ['/api/staff/bookings', staff, '01074681002', 'demo-staff'],
   ] as const) {
     const created = await post(
       path,
-      { ...input, phone, registeredBy: { id: 'untrusted' } },
+      {
+        ...input,
+        ...(cookie
+          ? { paymentChannel: 'bank' }
+          : { paymentChannel: 'pg', testCheckoutApproved: true, testCheckoutAmountKrw: 95000 }),
+        phone,
+        registeredBy: { id: 'untrusted' },
+      },
       cookie,
     );
     assert.equal(created.status, 201);
     const { data } = (await created.json()) as { data: BookingResultDTO };
     assert.equal(data.accepted, true);
     const shootId = bookedShootId(db.database, phone);
+    const receipt = db.database
+      .prepare(
+        "SELECT s.status,p.state,p.held_until FROM shoots s JOIN payments p ON p.shoot_id=s.id WHERE s.id=? AND p.kind='base'",
+      )
+      .get(shootId);
+    assert.deepEqual(
+      { ...receipt },
+      { status: 'survey_pending', state: 'confirmed', held_until: null },
+    );
     assert.equal(
       db.database.prepare('SELECT actor_id FROM timeline WHERE shoot_id=?').get(shootId)?.actor_id,
       actor,
@@ -1279,7 +1299,9 @@ test('new booking routes require explicit checkout, record the registering actor
       403,
     );
   }
+  assert.equal((await operationsMetrics(env)).confirmedPayments, receiptsBefore);
 });
+
 async function customerLogin(api: ReturnType<typeof setup>['api'], token: string, last4: string) {
   const response = await api('/api/auth/customer', {
     method: 'POST',
@@ -1732,12 +1754,8 @@ test('canonical state count, skip reasons and shopping/all-day slot policy', () 
   assert.deepEqual(requiredSlots('one', '11:00', true), ['11:00']);
   assert.deepEqual(requiredSlots('hybrid', '13:00', true), ['13:00', '11:00']);
   assert.deepEqual(requiredSlots('allday', '11:00', false), ['11:00', '13:00', '15:00', '17:00']);
-  assert.throws(() => assertTransition('payment_pending', 'delivered', 'staff'), /사유/);
+  assert.throws(() => assertTransition('survey_pending', 'delivered', 'staff'), /사유/);
   assert.doesNotThrow(() => assertTransition('preparing', 'delivered', 'director', 'test'));
-  assert.equal(
-    holdExpiry(new Date('2026-01-01T00:00:00Z'), new Date('2026-01-01T12:00:00Z')),
-    '2026-01-01T10:00:00.000Z',
-  );
 });
 
 test('local login is fail-closed for disabled flag and non-local host', async () => {
@@ -1890,15 +1908,12 @@ test('shared test API connects customer bookings and admin-issued links while is
     const shoot = data.shoots.find((item) => item.customerName === booking.name);
     assert.ok(shoot, 'customer booking must appear in the admin API using the same storage');
     assert.equal(shoot.id, initialShootId);
-    const payment = db.database
-      .prepare("SELECT id FROM payments WHERE shoot_id=? AND kind='base'")
-      .get(shoot.id);
-    const confirmed = await request('admin', `/shoots/${shoot.id}/actions`, {
-      method: 'POST',
-      cookie: staff,
-      body: { type: 'confirm_payment', paymentId: payment!.id },
-    });
-    assert.equal(confirmed.status, 200, await confirmed.clone().text());
+    assert.equal(
+      db.database
+        .prepare("SELECT state FROM payments WHERE shoot_id=? AND kind='base'")
+        .get(shoot.id)?.state,
+      'confirmed',
+    );
     const issued = await request('admin', `/auth/customer-link/${shoot.id}`, {
       method: 'POST',
       cookie: staff,
@@ -2044,7 +2059,7 @@ test('concurrent booking uses unique slots and atomic rollback (one winner)', as
     addons: [],
     date,
     time: '11:00',
-    paymentChannel: 'bank',
+    paymentChannel: 'frip',
     privacyConsent: true,
     serviceNotificationConsent: true,
   };
@@ -2070,6 +2085,7 @@ test('concurrent booking uses unique slots and atomic rollback (one winner)', as
 function bookingInput(date: string, time: string, phone: string) {
   return {
     name: '일정 예약 테스트',
+    paymentChannel: 'frip',
     phone,
     packageId: 'one',
     addons: [] as { id: string; quantity: number }[],
@@ -2122,7 +2138,7 @@ test('booking uses saved intervals and allows an adjacent appointment at the exa
     scheduleData.slots
       .filter((slot) => slot.date === date && slot.directorId === 'demo-director')
       .map((slot) => slot.state),
-    ['held', 'held', 'available', 'available'],
+    ['reserved', 'reserved', 'available', 'available'],
   );
   assert.equal(
     (await api('/api/start', { method: 'POST', body: bookingInput(date, '13:00', '01000002401') }))
@@ -2254,7 +2270,7 @@ test('a booking that spans midnight conflicts with a holiday on the next date', 
   );
 });
 
-test('booking reclaims expired holds and keeps the old and new access scopes separate', async () => {
+test('historically released bookings can be replaced without sharing access', async () => {
   const { api, db } = setup();
   const body = bookingInput(futureBookingDate(), '11:00', '01000002420');
   const create = () => api('/api/start', { method: 'POST', body });
@@ -2269,8 +2285,13 @@ test('booking reclaims expired holds and keeps the old and new access scopes sep
   const oldCookie = await customerLogin(api, token, body.phone.slice(-4));
   assert.equal((await bookingResponse(await create())).bookingStatus, undefined);
   db.database
-    .prepare("UPDATE payments SET held_until='2000-01-01T00:00:00.000Z' WHERE shoot_id=?")
+    .prepare(
+      "UPDATE shoots SET status='calendar_pending',director_id=NULL,starts_at=NULL,ends_at=NULL WHERE id=?",
+    )
     .run(firstId);
+  db.database.prepare("UPDATE payments SET state='released' WHERE shoot_id=?").run(firstId);
+  db.database.prepare('DELETE FROM slots WHERE shoot_id=?').run(firstId);
+  db.database.prepare("UPDATE notifications SET state='cancelled' WHERE shoot_id=?").run(firstId);
   const calendarResponse = await api('/api/calendar?packageId=one');
   const day = await bookingCalendarDay(calendarResponse, body.date);
   assert.equal(day.slots[0].available, true);
@@ -2334,7 +2355,7 @@ test('production booking does not reveal active numbers through capacity checks 
     JOIN customers c ON c.id=s.customer_id WHERE c.phone=? AND n.kind='booking'`,
     )
     .get(activePhone);
-  assert.equal(notification?.body, '신규 접수 · 입금 확인 대기');
+  assert.equal(notification?.body, '예약 접수 완료');
 });
 
 test('operations staff can record external delivery once shooting is complete', async () => {
@@ -2354,36 +2375,9 @@ test('operations staff can record external delivery once shooting is complete', 
   );
 });
 
-test('payment confirmation and expired hold fail closed; cancellation frees resources', async () => {
+test('cancelling a prepaid booking frees its schedule and notifications', async () => {
   const { api, db } = setup();
   const cookie = await login(api, 'staff');
-  const customer = await customerLogin(api, 'demo-payment-access', '1001');
-  assert.equal(
-    (
-      await api('/api/shoots/demo-payment/actions', {
-        method: 'POST',
-        cookie: customer,
-        surface: 'user',
-        body: { type: 'confirm_payment', paymentId: 'demo-payment-base' },
-      })
-    ).status,
-    403,
-  );
-  db.database
-    .prepare(
-      "UPDATE payments SET held_until='2000-01-01T00:00:00.000Z' WHERE id='demo-payment-base'",
-    )
-    .run();
-  assert.equal(
-    (
-      await api('/api/shoots/demo-payment/actions', {
-        method: 'POST',
-        cookie,
-        body: { type: 'confirm_payment', paymentId: 'demo-payment-base' },
-      })
-    ).status,
-    409,
-  );
   const result = await api('/api/shoots/demo-payment/actions', {
     method: 'POST',
     cookie,
@@ -2475,7 +2469,6 @@ test('private original gate, authorized upload persists R2, and hostile upload i
 
 test('payment, survey and plan preserve independent customer progress', async () => {
   const { api, db } = setup();
-  const staff = await login(api, 'staff');
   const director = await login(api, 'director');
   db.database
     .prepare("UPDATE shoots SET survey_due_at=? WHERE id='demo-payment'")
@@ -2483,28 +2476,9 @@ test('payment, survey and plan preserve independent customer progress', async ()
   const customer = await customerLogin(api, 'demo-payment-access', '1001');
   const action = (body: unknown, cookie = customer) =>
     api('/api/shoots/demo-payment/actions', { method: 'POST', cookie, body });
-  assert.equal((await action({ type: 'request_deposit', depositor: '로컬 입금자' })).status, 200);
-  assert.equal((await action({ type: 'request_deposit', depositor: '로컬 입금자' })).status, 200);
-  assert.equal(
-    db.database
-      .prepare(
-        "SELECT reported_depositor FROM deposit_reports WHERE payment_id='demo-payment-base'",
-      )
-      .get()?.reported_depositor,
-    '로컬 입금자',
-  );
-  assert.equal(
-    db.database.prepare("SELECT depositor FROM payments WHERE id='demo-payment-base'").get()
-      ?.depositor,
-    null,
-  );
   assert.equal(
     db.database.prepare("SELECT state FROM payments WHERE id='demo-payment-base'").get()?.state,
-    'pending',
-  );
-  assert.equal(
-    (await action({ type: 'confirm_payment', paymentId: 'demo-payment-base' }, staff)).status,
-    200,
+    'confirmed',
   );
   const answers = {
     age: 30,

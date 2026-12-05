@@ -15,7 +15,6 @@ import type { Env } from '../runtime/env.ts';
 import { hash } from '../security/crypto.ts';
 import { customer, director, operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { settingValue } from '../settings/values.ts';
 import { accessibleShoot, customerJourneyPaymentState, scope } from './access.ts';
 import { writeShootAction } from './actions.ts';
 import { assignmentCandidates } from './assignment.ts';
@@ -132,7 +131,7 @@ export async function bookingOverview(
   customer(actor);
   const shoot = await accessibleShoot(env, actor, bookingId);
   const pack = parseJSON<Partial<PackageDTO>>(shoot.package_snapshot, {});
-  const [schedule, progress, addons, notices, paymentInstructions] = await Promise.all([
+  const [schedule, progress, addons, notices] = await Promise.all([
     bookingSchedule(env, bookingId, customerScheduleDirector(shoot)),
     first<{
       pageDone: string | null;
@@ -159,7 +158,6 @@ export async function bookingOverview(
       'SELECT id,body,created_at AS createdAt FROM booking_notices WHERE booking_id=? ORDER BY created_at DESC,id DESC',
       bookingId,
     ),
-    settingValue<BookingOverviewDTO['paymentInstructions']>(env, 'payment_instructions', null),
   ]);
   return {
     id: bookingId,
@@ -174,7 +172,6 @@ export async function bookingOverview(
     package: { name: pack.name ?? '', duration: pack.duration ?? 0 },
     addons,
     notices,
-    paymentInstructions,
     timeOptions: schedule.timeOptions,
     confirmedSchedule: schedule.confirmation,
     payments: progress?.channel ? [{ kind: 'base', channel: progress.channel }] : [],

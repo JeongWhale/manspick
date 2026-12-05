@@ -5,7 +5,6 @@ export type View =
   | 'board'
   | 'search'
   | 'calendar'
-  | 'requests'
   | 'inbox'
   | 'templates'
   | 'packages'
@@ -97,7 +96,6 @@ export function resolveView(requested: string | null, role: StaffRole, fixture =
       return 'settings';
     case 'search':
     case 'calendar':
-    case 'requests':
     case 'templates':
     case 'packages':
     case 'settings':

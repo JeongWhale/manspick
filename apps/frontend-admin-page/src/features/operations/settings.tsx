@@ -1,4 +1,4 @@
-// 운영 설정에서 장소·계좌·안내 템플릿·상품·직원 관리를 엽니다.
+// 운영 설정에서 장소·안내 템플릿·상품·직원 관리를 엽니다.
 import { useState } from 'react';
 import {
   Badge,
@@ -19,7 +19,6 @@ import { useSettings } from './use-settings';
 import { SettingsHistory } from './settings-history';
 import { StaffAccounts } from './staff-accounts';
 import { PolicyEditor } from './policy-editor';
-import type { PolicySection } from './policy-editor';
 import styles from './management.module.css';
 
 type Neighborhood = OperationsSettingsDTO['neighborhoods'][number];
@@ -69,14 +68,13 @@ function OperationsSettings() {
   const settings = useSettings('operations');
   const [tab, setTab] = useState('neighborhoods');
   const [place, setPlace] = useState<Neighborhood>();
-  const [bank, setBank] = useState<NonNullable<OperationsSettingsDTO['paymentInstructions']>>();
-  const [policySection, setPolicySection] = useState<PolicySection>();
+  const [policyOpen, setPolicyOpen] = useState(false);
   const data = settings.data;
   return (
     <div className={styles.screen}>
       <PageHeading
         title="운영 설정"
-        description="촬영 장소와 고객 준비 안내, 입금 계좌와 예약 기준을 관리합니다."
+        description="촬영 장소와 고객 준비 안내, 예약 기준을 관리합니다."
         actions={
           <>
             <SettingsHistory />
@@ -119,7 +117,6 @@ function OperationsSettings() {
           [
             ['neighborhoods', '동네 · 장소'],
             ['notifications', '준비 안내'],
-            ['account', '계좌'],
           ] as const
         ).map(([value, label]) => ({
           value,
@@ -130,46 +127,12 @@ function OperationsSettings() {
               !settings.error && <Loading />
             ) : (
               <>
-                {(tab === 'neighborhoods' || tab === 'account') && (
+                {tab === 'neighborhoods' && (
                   <div className={styles.cards}>
                     <Panel className={styles.productCard}>
                       <div className={styles.productHeading}>
-                        <h2>입금 · 결제</h2>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setPolicySection('payment')}
-                        >
-                          편집
-                        </Button>
-                      </div>
-                      <div className={styles.price}>
-                        {data.paymentInstructions?.bankName ?? '미설정'}
-                        <small>
-                          {data.paymentInstructions?.accountNumber ?? '계좌를 등록해주세요'}
-                        </small>
-                      </div>
-                      <div className={styles.facts}>
-                        <InfoRow
-                          label="예금주"
-                          value={data.paymentInstructions?.accountHolder ?? '미설정'}
-                        />
-                        <InfoRow
-                          label="입금 잠금"
-                          value={`${data.policy.holdHours}시간 (촬영 ${data.policy.holdCutoffHours}시간 전까지)`}
-                        />
-                        <InfoRow label="미입금" value="만료 후 입금 확인 불가" />
-                        <InfoRow label="확인" value="직원 · 입금자명" />
-                      </div>
-                    </Panel>
-                    <Panel className={styles.productCard}>
-                      <div className={styles.productHeading}>
                         <h2>일정 · 설문</h2>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setPolicySection('schedule')}
-                        >
+                        <Button size="sm" variant="secondary" onClick={() => setPolicyOpen(true)}>
                           편집
                         </Button>
                       </div>
@@ -273,53 +236,13 @@ function OperationsSettings() {
             )),
         }))}
       />
-      <Dialog
-        open={Boolean(bank)}
-        onOpenChange={(open) => {
-          if (!open) setBank(undefined);
-        }}
-        title="입금 계좌 편집"
-        actions={
-          <Button
-            loading={settings.busy}
-            disabled={!bank?.bankName || !bank.accountNumber || !bank.accountHolder}
-            onClick={async () => {
-              if (bank && (await settings.save({ type: 'payment_instructions', value: bank })))
-                setBank(undefined);
-            }}
-          >
-            계좌 저장
-          </Button>
-        }
-      >
-        {bank && (
-          <div className={styles.form}>
-            {(['bankName', 'accountNumber', 'accountHolder'] as const).map((key, index) => (
-              <TextField
-                key={key}
-                label={['은행', '계좌번호', '예금주'][index]!}
-                value={bank[key]}
-                onValueChange={(value) => setBank({ ...bank, [key]: value })}
-              />
-            ))}
-          </div>
-        )}
-      </Dialog>
-      {policySection && data && (
+      {policyOpen && data && (
         <PolicyEditor
-          key={policySection}
-          section={policySection}
           data={data}
           busy={settings.busy}
           saveError={settings.error}
           save={settings.save}
-          onClose={() => setPolicySection(undefined)}
-          onEditBank={() => {
-            setPolicySection(undefined);
-            setBank(
-              data.paymentInstructions ?? { bankName: '', accountNumber: '', accountHolder: '' },
-            );
-          }}
+          onClose={() => setPolicyOpen(false)}
         />
       )}
       <Dialog

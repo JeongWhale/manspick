@@ -131,41 +131,6 @@
 .paymentCard > div:first-child > :first-child {
   color: var(--mp-color-text-tertiary);
 }
-.paymentDeadline:global(.notice-warning) {
-  padding: var(--mp-space-12) 14px;
-}
-.paymentDeadline strong {
-  display: block;
-  color: #fcd44d;
-  font-weight: var(--mp-type-body-m-weight);
-  font-size: var(--mp-type-label-s-size);
-  line-height: var(--mp-type-caption-line-height);
-}
-.paymentDeadline p {
-  margin-top: 6px;
-  font-size: var(--mp-type-caption-size);
-  line-height: var(--mp-type-caption-line-height);
-}
-.depositorField {
-  font-size: var(--mp-type-body-l-size);
-  line-height: 23px;
-}
-.depositor {
-  margin-bottom: var(--mp-space-4);
-}
-.depositor label {
-  color: var(--mp-color-text-secondary);
-  font-weight: var(--mp-type-body-m-weight);
-  line-height: 18px;
-}
-.depositor [id$='-hint'],
-main p.paymentFooterHint {
-  color: var(--mp-color-text-tertiary);
-  line-height: 17px;
-}
-.depositorField[data-filled] {
-  border-color: var(--mp-color-action-primary);
-}
 .paymentCard strong {
   font-weight: var(--mp-type-body-m-weight);
   font-size: var(--mp-type-body-m-size);

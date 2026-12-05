@@ -1,4 +1,4 @@
-// 예약 가능한 날짜와 점유 시간, 입금 대기 만료 규칙을 계산합니다.
+// 예약 가능한 날짜와 점유 시간을 계산합니다.
 import { DomainError } from './errors.ts';
 import { datePlusDays, koreaDate } from './dates.ts';
 import { DEFAULT_OPERATIONS_POLICY, SLOT_TIMES } from './operations-policy.ts';
@@ -20,24 +20,6 @@ export function requiredSlots(
     return [...SLOT_TIMES];
   }
   return shopping && start > 0 ? [time, SLOT_TIMES[start - 1]] : [time];
-}
-
-export function holdExpiry(
-  bookedAt: Date,
-  startsAt: Date,
-  policy: Pick<OperationsPolicy, 'holdHours' | 'holdCutoffHours'> = DEFAULT_OPERATIONS_POLICY,
-): string {
-  const expires = Math.min(
-    bookedAt.getTime() + policy.holdHours * 60 * 60 * 1000,
-    startsAt.getTime() - policy.holdCutoffHours * 60 * 60 * 1000,
-  );
-  if (expires <= bookedAt.getTime())
-    throw new DomainError(
-      'TOO_LATE',
-      `촬영 ${policy.holdCutoffHours}시간 전에는 예약할 수 없습니다.`,
-      409,
-    );
-  return new Date(expires).toISOString();
 }
 
 export function validateBookingDate(

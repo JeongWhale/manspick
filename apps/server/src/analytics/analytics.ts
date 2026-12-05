@@ -176,7 +176,7 @@ export async function operationsMetrics(env: Env) {
     first<{ confirmed: number }>(
       env,
       `SELECT COUNT(*) AS confirmed FROM payments WHERE state='confirmed'
-       AND channel NOT IN ('kmong','soomgo','frip','smartstore') AND provider IS NOT 'test_checkout'`,
+       AND channel NOT IN ('kmong','soomgo','frip','smartstore') AND provider IS NOT 'test_checkout' AND provider IS NOT 'prepaid_registration'`,
     ),
   ]);
   return {

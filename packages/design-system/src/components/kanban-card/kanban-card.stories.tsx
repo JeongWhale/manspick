@@ -15,10 +15,10 @@ const meta = {
     href: '#customer',
     title: '김맨즈',
     packageLabel: '하이브리드',
-    status: '예약금 입금 대기',
+    status: '촬영 준비중',
     dateLabel: '11. 14 (토) 14:00',
     assignee: '담당 디렉터',
-    nextAction: '예약금 확인',
+    nextAction: '촬영 준비 안내',
   },
   decorators: [
     (Story) => (

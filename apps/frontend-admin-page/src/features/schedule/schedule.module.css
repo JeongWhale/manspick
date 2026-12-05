@@ -337,11 +337,6 @@
   background: var(--mp-color-bg-elevated);
   color: var(--mp-color-text-secondary);
 }
-.slot[data-state='held'],
-.legend i[data-state='held'] {
-  background: color-mix(in srgb, var(--mp-color-status-success) 16%, var(--mp-color-bg-surface));
-  color: var(--mp-color-status-success);
-}
 a.slot:hover {
   outline: 1px solid currentColor;
 }

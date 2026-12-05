@@ -2,7 +2,6 @@
 import {
   deadline,
   DomainError,
-  holdExpiry,
   resolveCatalogPackage,
   validateCatalogQuantities,
   additionalDifficultyWeight,
@@ -16,7 +15,6 @@ import { hash, id } from '../security/crypto.ts';
 import { normalizePhone } from '../security/phone.ts';
 import { catalog } from './catalog.ts';
 import { directors } from './directors.ts';
-import { rebookableShoot, releaseExpiredHolds } from './holds.ts';
 import {
   availableSlots,
   directorAvailability,
@@ -25,6 +23,12 @@ import {
 } from './schedule-options.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
 import { validVisit } from '../analytics/analytics.ts';
+
+// 이전에 잠금이 해제된 예약은 새 예약으로 대체할 수 있습니다.
+const rebookableShoot = `(s.status='calendar_pending' AND s.starts_at IS NULL
+  AND s.ends_at IS NULL AND s.director_id IS NULL
+  AND EXISTS(SELECT 1 FROM payments p WHERE p.shoot_id=s.id AND p.kind='base' AND p.state='released')
+  AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.shoot_id=s.id AND p.kind='base' AND p.state!='released'))`;
 
 const REBOOK_REASON = '예약 대기 만료 후 새 예약 접수';
 
@@ -51,13 +55,12 @@ export async function start(
   const policy = await operationsPolicy(env);
   const proposed = body.timeOptions !== undefined;
   const times = requestedTimes(body, now, policy);
-  const channel =
-    typeof body.paymentChannel === 'string' ? body.paymentChannel : proposed ? 'pg' : 'bank';
-  if (!['bank', 'pg', 'kmong', 'frip', 'soomgo', 'smartstore', 'unpaid'].includes(channel))
-    throw new DomainError('INVALID_CHANNEL', '결제 경로를 확인해주세요.');
+  const channel = typeof body.paymentChannel === 'string' ? body.paymentChannel : 'pg';
   const external = ['kmong', 'frip', 'soomgo', 'smartstore'].includes(channel);
-  const platformNickname = proposed && external ? requiredText(body, 'platformNickname', 80) : null;
   const testPg = channel === 'pg';
+  if (!external && !testPg && !(registeredBy && channel === 'bank'))
+    throw new DomainError('INVALID_CHANNEL', '결제 경로를 확인해주세요.');
+  const platformNickname = proposed && external ? requiredText(body, 'platformNickname', 80) : null;
   if (testPg && !testCheckoutEnabled(request, env))
     throw new DomainError(
       'PAYMENT_PROVIDER_UNAVAILABLE',
@@ -69,8 +72,6 @@ export async function start(
     (body.testCheckoutApproved !== true || !Number.isSafeInteger(body.testCheckoutAmountKrw))
   )
     throw new DomainError('CHECKOUT_REQUIRED', '주문 금액을 확인하고 테스트 결제를 완료해주세요.');
-  const complete = testPg || (external && proposed);
-  const status = complete ? 'survey_pending' : 'payment_pending';
   if (body.privacyConsent !== true || body.serviceNotificationConsent !== true)
     throw new DomainError(
       'CONSENT_REQUIRED',
@@ -100,10 +101,6 @@ export async function start(
     accepted: true as const,
     message: '예약 접수 요청이 처리되었어요.',
   };
-  await releaseExpiredHolds(env, now.toISOString(), {
-    sql: 's.customer_id=(SELECT id FROM customers WHERE phone=?)',
-    values: [phone],
-  });
   const existing = await activeBooking(env, phone);
   const duplicate = existing && !existing.rebookable;
   if (demo && duplicate) return accepted;
@@ -143,18 +140,9 @@ export async function start(
   const addonIds = [
     ...new Set([...selected.map((item) => item.addon.id), ...included.map((item) => item.itemId)]),
   ];
-  const options = times.map(({ date, time }) => {
-    const option = scheduleOption(
-      date,
-      time,
-      packageId,
-      pack.duration,
-      addonIds.includes('shopping'),
-      policy,
-    );
-    holdExpiry(now, new Date(option.startsAt), policy);
-    return option;
-  });
+  const options = times.map(({ date, time }) =>
+    scheduleOption(date, time, packageId, pack.duration, addonIds.includes('shopping'), policy),
+  );
   const eligible = await directors(env, packageId, addonIds);
   const shootId = id();
   const amount =
@@ -189,23 +177,14 @@ export async function start(
     serviceNotificationConsent: body.serviceNotificationConsent === true,
   };
   for (const director of eligible) {
-    const possible = await availableSlots(
-      env,
-      director.id,
-      options,
-      addonIds,
-      '',
-      now.toISOString(),
-    );
+    const possible = await availableSlots(env, director.id, options, addonIds, '');
     for (const [index, option] of options.entries()) {
       if (!possible[index]) continue;
       const rule = directorAvailability(director.id, option, addonIds);
-      await releaseExpiredHolds(env, now.toISOString(), rule.conflicts);
       const { sql: availability, values: availabilityValues } = rule;
       if (!(await first(env, `SELECT 1 WHERE ${availability}`, ...availabilityValues))) continue;
       if (duplicate) return accepted;
       const { date, slots: needed, startsAt, endsAt } = option;
-      const heldUntil = proposed ? null : holdExpiry(now, new Date(startsAt), policy);
       const guard = id();
       const customerId = id();
       const statements = [
@@ -251,7 +230,7 @@ export async function start(
           phone,
           // 기존 NOT NULL UNIQUE 열에 SHA-256 해시와 일치할 수 없는 미발급 값을 둡니다.
           'unissued:' + shootId,
-          status,
+          'survey_pending',
           pack.id,
           JSON.stringify({
             ...pack,
@@ -320,17 +299,15 @@ export async function start(
         ),
         statement(
           env,
-          `INSERT INTO payments(id,shoot_id,kind,channel,amount,state,held_until,provider,provider_transaction_id,confirmed_at)
-           VALUES(?,?,'base',?,?,?,?,?,?,?)`,
+          `INSERT INTO payments(id,shoot_id,kind,channel,amount,state,provider,provider_transaction_id,confirmed_at)
+           VALUES(?,?,'base',?,?,'confirmed',?,?,?)`,
           id(),
           shootId,
           channel,
-          external && complete && typeof reportedAmount === 'number' ? reportedAmount : amount,
-          complete ? 'confirmed' : 'pending',
-          complete ? null : heldUntil,
-          testPg ? 'test_checkout' : null,
-          testPg ? id() : null,
-          complete ? now.toISOString() : null,
+          external && typeof reportedAmount === 'number' ? reportedAmount : amount,
+          testPg ? 'test_checkout' : external ? null : 'prepaid_registration',
+          testPg ? id() : external ? null : shootId,
+          now.toISOString(),
         ),
         statement(env, 'INSERT INTO surveys(shoot_id) VALUES(?)', shootId),
         statement(
@@ -344,21 +321,17 @@ export async function start(
           'INSERT INTO timeline(id,shoot_id,to_status,actor_id,actor_name,reason) VALUES(?,?,?,?,?,?)',
           id(),
           shootId,
-          status,
+          'survey_pending',
           registeredBy?.id ?? 'customer',
           registeredBy?.name ?? '고객',
-          testPg
-            ? '테스트 결제 승인 및 예약 접수 완료'
-            : complete
-              ? '외부 플랫폼 선결제 예약 접수 완료'
-              : '옵션·일정 접수 및 디렉터 자동 배정',
+          testPg ? '테스트 결제 승인 및 예약 접수 완료' : '선결제 예약 접수 완료',
         ),
         statement(
           env,
           "INSERT INTO notifications(id,shoot_id,kind,body,send_at) VALUES(?,?,'booking',?,?)",
           id(),
           shootId,
-          complete ? '예약 접수 완료' : '신규 접수 · 입금 확인 대기',
+          '예약 접수 완료',
           now.toISOString(),
         ),
         statement(env, 'DELETE FROM mutation_guards WHERE id=?', guard),
@@ -368,7 +341,7 @@ export async function start(
         return {
           ...accepted,
           ...((demo || customerTest) && {
-            bookingStatus: complete ? 'complete' : 'pending_payment',
+            bookingStatus: 'complete' as const,
           }),
         };
       } catch (error) {

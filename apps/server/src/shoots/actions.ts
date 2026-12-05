@@ -9,9 +9,7 @@ import type { Env } from '../runtime/env.ts';
 import { accessibleShoot } from './access.ts';
 import { shootDetail } from './queries.ts';
 import { prepareBoardAdvance, prepareLifecycle } from './commands/lifecycle.ts';
-import { preparePayment } from './commands/payments.ts';
 import { preparePreparation } from './commands/preparation.ts';
-import { prepareFollowUp } from './commands/follow-up.ts';
 import type { PreparedCommand } from './commands/types.ts';
 import { prepareWorkspace } from './commands/workspace.ts';
 import { prepareAssignment } from './assignment.ts';
@@ -63,19 +61,11 @@ export async function writeShootAction(
     case 'change_status':
     case 'note':
     case 'cancel':
-    case 'release_hold':
       prepared = await prepareLifecycle(type, context);
-      break;
-    case 'confirm_payment':
-    case 'request_deposit':
-      prepared = await preparePayment(type, context);
       break;
     case 'save_survey':
     case 'share_plan':
       prepared = await preparePreparation(type, context);
-      break;
-    case 'resolve_request':
-      prepared = await prepareFollowUp(type, context);
       break;
     case 'save_preparation':
     case 'mark_preparation_read':

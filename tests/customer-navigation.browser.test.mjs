@@ -70,12 +70,9 @@ function shootFixture() {
         url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
       },
     ],
-    requests: [],
     payments: [],
     outfitPhotosRequired: 2,
     outfitDueAt: null,
-    holdExpiresAt: null,
-    paymentInstructions: null,
   };
 }
 
@@ -177,7 +174,6 @@ async function mockApi(page) {
         package: { name: shoot.package.name, duration: shoot.package.duration },
         timeOptions: shoot.timeOptions ?? [],
         confirmedSchedule: shoot.confirmedSchedule ?? null,
-        paymentInstructions: shoot.paymentInstructions,
         notices: shoot.notices ?? [],
         addons: shoot.addons.map(({ id, name, quantity }) => ({ id, name, quantity })),
         payments: shoot.payments.map(({ kind, channel }) => ({ kind, channel })),
@@ -235,8 +231,6 @@ async function mockApi(page) {
       } else if (body.type === 'mark_preparation_read') {
         shoot.preparation.guides.find((guide) => guide.id === body.guideId).readAt =
           new Date().toISOString();
-      } else if (body.type === 'request_deposit') {
-        shoot.requests.push({ id: 'deposit-request', type: 'deposit', state: 'new' });
       }
       data = shoot;
     } else {
@@ -962,33 +956,17 @@ test(
       }
 
       await scenario(
-        'an existing bank transfer still requires staff confirmation',
-        async (page, requests) => {
-          Object.assign(requests.shoot, {
-            status: 'payment_pending',
-            stage: 2,
-            paymentState: 'pending',
-            payments: [{ kind: 'base', channel: 'bank' }],
-          });
+        'an existing bank receipt links directly to the survey',
+        async (page, { shoot, actions }) => {
+          shoot.status = 'survey_pending';
+          shoot.payments = [{ kind: 'base', channel: 'bank', state: 'confirmed' }];
           await page.goto(`${appUrl}/user/existing-bank/payment`);
           await signIn(page);
-          await page.getByRole('button', { name: '입금했어요', exact: true }).click();
-          await page.getByRole('heading', { name: '입금 확인을 기다리고 있어요' }).waitFor();
-          assert.equal(requests.shoot.paymentState, 'pending');
-          assert.equal(
-            await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).count(),
-            0,
-          );
-          Object.assign(requests.shoot, {
-            status: 'survey_pending',
-            stage: 3,
-            paymentState: 'confirmed',
-            revision: requests.shoot.revision + 1,
-          });
-          await page.getByRole('button', { name: '입금 확인 상태 새로고침' }).click();
           await page.getByRole('heading', { name: '결제가 확인됐어요' }).waitFor();
+          assert.equal(await page.getByRole('button', { name: '입금했어요' }).count(), 0);
           await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).click();
           await expectPath(page, '/user/existing-bank/survey/1');
+          assert.deepEqual(actions, []);
         },
       );
 
@@ -1299,34 +1277,11 @@ test(
       );
 
       await scenario(
-        'payment confirmation continues through all survey pages to the progress home',
+        'a prepaid booking continues through all survey pages to the progress home',
         async (page, requests) => {
-          Object.assign(requests.shoot, {
-            status: 'payment_pending',
-            stage: 2,
-            paymentState: 'pending',
-            holdExpiresAt: '2099-12-18T04:00:00Z',
-          });
-          await page.goto(`${appUrl}/user/demo-token/payment`);
+          requests.shoot.status = 'survey_pending';
+          await page.goto(`${appUrl}/user/demo-token`);
           await signIn(page);
-          await page.getByRole('button', { name: '입금했어요', exact: true }).click();
-          await page.getByRole('heading', { name: '입금 확인을 기다리고 있어요' }).waitFor();
-          assert.equal(requests.shoot.paymentState, 'pending');
-          assert.equal(
-            await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).count(),
-            0,
-          );
-          Object.assign(requests.shoot, {
-            paymentState: 'confirmed',
-            status: 'survey_pending',
-            revision: 2,
-            stage: 3,
-          });
-          await page.getByRole('button', { name: '입금 확인 상태 새로고침' }).click();
-          await page.getByRole('heading', { name: '결제가 확인됐어요' }).waitFor();
-          assert.equal(await page.getByRole('textbox', { name: '입금자명' }).count(), 0);
-          assert.equal(await page.getByText(/남음|기한이 지나면/).count(), 0);
-          await page.screenshot({ path: `${screenshots}/payment-confirmed.png`, fullPage: true });
           await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).click();
           for (let number = 1; number <= 4; number += 1) {
             await expectPath(page, `/user/demo-token/survey/${number}`);
@@ -1394,13 +1349,14 @@ test(
         'payment screen receives staff confirmation without a page reload',
         async (page, requests) => {
           Object.assign(requests.shoot, {
-            status: 'payment_pending',
+            status: 'calendar_selected',
             stage: 2,
             paymentState: 'pending',
+            payments: [{ kind: 'base', channel: 'pg', state: 'pending' }],
           });
           await page.goto(`${appUrl}/user/demo-token/payment`);
           await signIn(page);
-          await page.getByRole('textbox', { name: '입금자명' }).waitFor();
+          await page.getByRole('heading', { name: '결제 확인을 기다리고 있어요' }).waitFor();
           Object.assign(requests.shoot, {
             paymentState: 'confirmed',
             status: 'survey_pending',
@@ -1476,45 +1432,19 @@ test(
       );
 
       await scenario(
-        'bank transfer home shows the reserved time, account and deposit amount',
-        async (page, requests) => {
-          Object.assign(requests.shoot, {
-            status: 'payment_pending',
-            stage: 2,
-            paymentState: 'pending',
-            paymentInstructions: {
-              bankName: '테스트은행',
-              accountNumber: '000-123',
-              accountHolder: '테스트',
-            },
-          });
+        'prepaid platform customers can start their survey and view the receipt',
+        async (page, { shoot }) => {
+          shoot.status = 'survey_pending';
+          shoot.payments = [{ kind: 'base', channel: 'smartstore', state: 'confirmed' }];
           await page.goto(`${appUrl}/user/demo-token`);
           await signIn(page);
-          await page.getByRole('heading', { name: '테스트 고객님의 촬영' }).waitFor();
-          await page.getByText(/테스트은행 000-123 · 190,000원/).waitFor();
+          await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).waitFor();
           await page.getByText(/13:00 – 15:00/).waitFor();
-          await page.getByRole('button', { name: '입금 안내 보기' }).click();
-          await expectPath(page, '/user/demo-token/payment');
-          await page.getByRole('button', { name: '입금했어요' }).waitFor();
-        },
-      );
-
-      await scenario(
-        'prepaid platform customers see staff verification without a bank transfer request',
-        async (page, requests) => {
-          Object.assign(requests.shoot, {
-            status: 'payment_pending',
-            stage: 2,
-            paymentState: 'pending',
-            payments: [{ kind: 'base', channel: 'smartstore', state: 'pending' }],
-          });
-          await page.goto(`${appUrl}/user/demo-token`);
-          await signIn(page);
-          await page.getByText('스마트스토어에서 결제하신 내역을 확인하고 있어요.').waitFor();
-          await page.getByRole('button', { name: '확인 상태 보기' }).click();
-          await page.getByRole('heading', { name: '결제 확인을 기다리고 있어요' }).waitFor();
+          await page.getByRole('button', { name: '결제 내역' }).click();
+          await page.getByRole('heading', { name: '스마트스토어에서 결제한 예약이에요' }).waitFor();
           assert.equal(await page.getByRole('textbox', { name: '입금자명' }).count(), 0);
-          assert.equal(await page.getByRole('button', { name: '입금했어요' }).count(), 0);
+          await page.getByRole('button', { name: '내 정보 작성하기', exact: true }).click();
+          await expectPath(page, '/user/demo-token/survey/1');
         },
       );
 

@@ -10,29 +10,16 @@ const admin = { id: 'demo-admin', name: '대표', kind: 'staff', role: 'admin' }
 const employee = { id: 'demo-staff', name: '운영', kind: 'staff', role: 'staff' } as const;
 const customer = { id: 'demo-payment', name: '고객', kind: 'customer', role: 'customer' } as const;
 
-test('saving bank details reads only the old setting and returns the committed account', async (t) => {
+test('bank instructions are retired and operations settings require staff access', async (t) => {
   const { db, env } = setup();
   t.after(() => db.close());
-  const prepare = t.mock.method(env.DB, 'prepare');
-  const value = { bankName: '테스트 은행', accountNumber: '123', accountHolder: '예약팀' };
-  const body = { type: 'payment_instructions', value };
+  const body = { type: 'payment_instructions' };
   await assert.rejects(saveSettingsSection(env, customer, 'operations', body), {
     code: 'FORBIDDEN',
   });
-  await assert.rejects(saveSettingsSection(env, admin, 'catalog', body), {
+  await assert.rejects(saveSettingsSection(env, admin, 'operations', body), {
     code: 'UNKNOWN_ACTION',
   });
-  assert.deepEqual(await saveSettingsSection(env, employee, 'operations', body), {
-    paymentInstructions: value,
-  });
-  const reads = prepare.mock.calls
-    .map((c) => c.arguments[0])
-    .filter((sql) => /^\s*(SELECT|WITH)\b/i.test(sql));
-  assert.equal(reads.length, 1);
-  assert.match(reads[0]!, /FROM settings WHERE key/);
-  const operations = await readSettingsSection(env, admin, 'operations');
-  assert.ok('paymentInstructions' in operations);
-  assert.equal(operations.paymentInstructions?.accountNumber, '123');
 });
 
 test('catalog management, operations settings and operator campaigns return their own data', async (t) => {
@@ -41,7 +28,6 @@ test('catalog management, operations settings and operator campaigns return thei
   const operations = await readSettingsSection(env, admin, 'operations');
   assert.deepEqual(Object.keys(operations).sort(), [
     'neighborhoods',
-    'paymentInstructions',
     'policy',
     'preparationGuides',
   ]);

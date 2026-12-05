@@ -52,11 +52,7 @@ export function BoardCustomerCard({
   }
 
   return (
-    <article
-      aria-label={shoot.customerName}
-      className={styles.customerCard}
-      data-attention={shoot.pendingRequests > 0 || undefined}
-    >
+    <article aria-label={shoot.customerName} className={styles.customerCard}>
       {children}
       {(needsSchedule || needsReminder || (milestone && onRefresh)) && (
         <div className={styles.cardActions}>

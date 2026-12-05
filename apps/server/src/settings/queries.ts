@@ -11,11 +11,6 @@ import { operationsPolicy } from './operations-policy.ts';
 async function operationalSettings(env: Env): Promise<SettingsSectionsDTO['operations']> {
   return {
     policy: await operationsPolicy(env),
-    paymentInstructions: await settingValue<OperationsSettingsDTO['paymentInstructions']>(
-      env,
-      'payment_instructions',
-      null,
-    ),
     neighborhoods: await settingValue<OperationsSettingsDTO['neighborhoods']>(
       env,
       'neighborhoods',

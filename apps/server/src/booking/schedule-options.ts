@@ -2,7 +2,6 @@
 import {
   datePlusDays,
   DomainError,
-  holdExpiry,
   koreaDate,
   requiredSlots,
   statusInRange,
@@ -14,14 +13,8 @@ import { first, rows } from '../database/statements.ts';
 import { requiredText } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 import { directorSkillsCondition } from './directors.ts';
-import { reclaimableHold } from './holds.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
-import {
-  conflictingReservations,
-  lastOccupiedDate,
-  occupiedInterval,
-  overlapsOccupiedShoot,
-} from './reservations.ts';
+import { lastOccupiedDate, occupiedInterval, overlapsOccupiedShoot } from './reservations.ts';
 
 export function requestedTimes(body: Record<string, unknown>, now: Date, policy: OperationsPolicy) {
   const multiple = body.timeOptions !== undefined;
@@ -76,7 +69,6 @@ export function matchingSlots(
   slots: AssignmentSlot[],
   addonIds: string[],
   exceptShootId: string,
-  ignoreExpiredAt?: string,
 ) {
   const skills = directorSkillsCondition(slots[0]!.packageId, addonIds);
   const candidates = slots.map(({ date, slots: times, interval }) => ({
@@ -96,19 +88,12 @@ export function matchingSlots(
       AND (NOT EXISTS(SELECT 1 FROM director_availability WHERE director_id=a.director) OR
         EXISTS(SELECT 1 FROM director_availability WHERE director_id=a.director AND starts_at<=d.starts AND ends_at>=d.ends))
       AND NOT EXISTS(SELECT 1 FROM slots l JOIN shoots s ON s.id=l.shoot_id
-        WHERE l.director_id=a.director AND l.shoot_id!=a.booking AND l.date=d.day AND l.time IN (SELECT value FROM json_each(d.times))
-        ${ignoreExpiredAt ? `AND NOT ${reclaimableHold}` : ''})
+        WHERE l.director_id=a.director AND l.shoot_id!=a.booking AND l.date=d.day AND l.time IN (SELECT value FROM json_each(d.times)))
       AND NOT EXISTS(SELECT 1 FROM shoots s WHERE s.director_id=a.director AND s.status!='cancelled' AND s.id!=a.booking
-        AND ${overlapsOccupiedShoot('d.ends', 'd.starts')} ${ignoreExpiredAt ? `AND NOT ${reclaimableHold}` : ''})
+        AND ${overlapsOccupiedShoot('d.ends', 'd.starts')})
       AND NOT EXISTS(SELECT 1 FROM booking_confirmations c JOIN shoots s ON s.id=c.booking_id
         WHERE s.director_id=a.director AND s.status!='cancelled' AND c.booking_id!=a.booking AND c.occupancy_starts_at<d.ends AND c.occupancy_ends_at>d.starts)`,
-    values: [
-      directorId,
-      exceptShootId,
-      JSON.stringify(candidates),
-      ...skills.values,
-      ...(ignoreExpiredAt ? [ignoreExpiredAt, ignoreExpiredAt] : []),
-    ],
+    values: [directorId, exceptShootId, JSON.stringify(candidates), ...skills.values],
   };
 }
 
@@ -120,13 +105,6 @@ export function directorAvailability(
 ) {
   const check = matchingSlots(directorId, [option], addonIds, exceptShootId);
   return {
-    conflicts: conflictingReservations(
-      directorId,
-      option.date,
-      option.slots,
-      option.interval,
-      exceptShootId,
-    ),
     sql: `EXISTS(${check.sql})`,
     values: check.values,
   };
@@ -187,10 +165,9 @@ export async function availableSlots(
   slots: AssignmentSlot[],
   items: string[],
   shootId: string,
-  now: string,
 ) {
   if (!slots.length) return [];
-  const check = matchingSlots(directorId, slots, items, shootId, now);
+  const check = matchingSlots(directorId, slots, items, shootId);
   const open = new Set(
     (await rows<{ position: number }>(env, check.sql, ...check.values)).map((row) => row.position),
   );
@@ -206,7 +183,6 @@ export async function directorCalendar(
   items: string[],
   policy: OperationsPolicy,
   now: Date,
-  requireHold: boolean,
 ) {
   const today = koreaDate(now);
   const horizonWeeks = policy.bookingHorizonWeeks;
@@ -227,16 +203,14 @@ export async function directorCalendar(
           items.includes('shopping'),
           policy,
         );
-        if (requireHold) holdExpiry(now, new Date(slot.startsAt), policy);
         options.push(slot);
         cells.push(cell);
       } catch (error) {
-        if (!(error instanceof DomainError && ['INVALID_SLOT', 'TOO_LATE'].includes(error.code)))
-          throw error;
+        if (!(error instanceof DomainError && error.code === 'INVALID_SLOT')) throw error;
       }
     }
   }
-  const open = await availableSlots(env, directorId, options, items, shootId, now.toISOString());
+  const open = await availableSlots(env, directorId, options, items, shootId);
   cells.forEach((cell, index) => {
     cell.available = open[index];
   });
@@ -271,7 +245,6 @@ export async function bookingSchedule(env: Env, shootId: string, directorId?: st
     candidates.map((value) => value.slot),
     items,
     shootId,
-    now,
   );
   const ids = new Set(candidates.filter((_, index) => open[index]).map((value) => value.id));
   return {

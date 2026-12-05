@@ -1,7 +1,7 @@
 // 고객 정보와 선택한 주문의 상품·일정 및 운영 업무를 함께 보여줍니다.
 import { useState } from 'react';
 import { Badge, Button, Panel } from '@manspick/design-system/components';
-import { Icon, type IconName } from '@manspick/design-system/icons';
+import { Icon } from '@manspick/design-system/icons';
 import {
   Dialog,
   InfoRow,
@@ -10,12 +10,10 @@ import {
   TextField,
 } from '@manspick/design-system/patterns';
 import type { ShootDetail } from '@manspick/contracts';
-import type { ReactNode } from 'react';
 import { money } from '@manspick/web/format';
 import { ShootMessages } from './messages';
 import { ShootSurvey } from './survey';
 import { InternalMemo } from './internal-memo';
-import { ShootRequests } from './requests';
 import { AssignmentDialog } from './assignment-dialog';
 import { BookingHistory } from './booking-history';
 import { BookingProgress } from './booking-progress';
@@ -30,7 +28,7 @@ type Props = {
   shoot: ShootDetail;
   busy: boolean;
   perform: PerformAction;
-  onTabChange: (tab: string) => void;
+  onOpenPhotos: () => void;
 };
 type ActionProps = { shoot: ShootDetail; busy: boolean; perform: PerformAction };
 
@@ -38,19 +36,7 @@ function answer(value: unknown) {
   return (Array.isArray(value) ? value.join(' · ') : String(value ?? '')).trim() || '미입력';
 }
 
-function Heading({ icon, title, extra }: { icon: IconName; title: string; extra?: ReactNode }) {
-  return (
-    <div className={styles.sectionHeading}>
-      <h2 className={styles.panelTitle}>
-        <Icon name={icon} size={18} />
-        {title}
-      </h2>
-      {extra}
-    </div>
-  );
-}
-
-export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
+export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
   const [planOpen, setPlanOpen] = useState(false);
   const can = (capability: string) => shoot.capabilities.includes(capability);
   const answers = shoot.survey?.submittedAt ? shoot.survey.answers : {};
@@ -104,40 +90,21 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
                   .join(' · ') || '없음'
               }
             />
+            <InfoRow
+              label="안내 확인"
+              value={
+                guides.length
+                  ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
+                  : '등록된 안내 없음'
+              }
+            />
           </div>
-          {can('confirm_payment') &&
-            shoot.payments
-              .filter((payment) => payment.kind === 'base' && payment.state === 'pending')
-              .map((payment) => (
-                <div className={styles.paymentRow} key={payment.id}>
-                  <span>
-                    {money(payment.amount)} · {payment.depositor || '입금자 미입력'}
-                  </span>
-                  <Button
-                    size="sm"
-                    loading={busy}
-                    onClick={() => perform({ type: 'confirm_payment', paymentId: payment.id })}
-                  >
-                    입금 확인 · 확정
-                  </Button>
-                </div>
-              ))}
-          {can('release_hold') && shoot.holdExpiresAt && shoot.paymentState === 'pending' && (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => perform({ type: 'release_hold' })}
-            >
-              예약 잠금 해제
-            </Button>
-          )}
           <div className={styles.bookingTools}>
             <Button
               size="sm"
               variant="secondary"
               leadingIcon={<Icon name="image" size={16} />}
-              onClick={() => onTabChange('photos')}
+              onClick={onOpenPhotos}
             >
               예약 내부 사진
             </Button>
@@ -159,7 +126,12 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
         <div className={styles.profileColumn}>
           <Panel className={styles.profilePanel} aria-label="기본 정보와 유저 설문 조사">
             <div className={styles.profileSection}>
-              <Heading icon="people" title="기본 정보" />
+              <div className={styles.sectionHeading}>
+                <h2 className={styles.panelTitle}>
+                  <Icon name="people" size={18} />
+                  기본 정보
+                </h2>
+              </div>
               <InfoRow label="연락처" value={shoot.phone || '미입력'} />
               <InfoRow label="나이" value={/^\d+$/.test(age) ? `${age}세` : age} />
               <InfoRow label="직업" value={answer(answers.occupation)} />
@@ -170,35 +142,11 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
           <InternalMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
         </div>
         <div className={styles.overviewGrid}>
-          <div className={styles.stack}>
-            <Panel
-              className={`${styles.summaryPanel} ${shoot.pendingRequests > 0 ? styles.attentionPanel : ''}`}
-            >
-              <Heading
-                icon="solar/document-text-bold"
-                title="고객 요청"
-                extra={
-                  <Badge tone={shoot.pendingRequests > 0 ? 'amber' : 'neutral'}>
-                    {shoot.pendingRequests}건
-                  </Badge>
-                }
-              />
-              <InfoRow
-                label="안내 확인"
-                value={
-                  guides.length
-                    ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
-                    : '등록된 안내 없음'
-                }
-              />
-              {shoot.pendingRequests > 0 && (
-                <ShootRequests shoot={shoot} busy={busy} perform={perform} compact />
-              )}
-            </Panel>
-            {(can('add_task') || can('enter_campaign')) && (
+          {(can('add_task') || can('enter_campaign')) && (
+            <div className={styles.stack}>
               <BookingOperations shoot={shoot} busy={busy} perform={perform} />
-            )}
-          </div>
+            </div>
+          )}
           <div className={styles.stack}>
             <ShootMessages shootId={shoot.id} />
           </div>
