@@ -136,11 +136,14 @@ test(
             ? []
             : [{ id: 'outfit-photo', kind: 'outfit', url: '/api/files/outfit-photo' }],
           survey: past
-            ? null
+            ? { submittedAt: null, answers: { occupation: '초안 직업', motivation: '임시 답변' } }
             : {
                 submittedAt: '2026-12-01T03:00:00Z',
                 answers: {
                   occupation: '산업 디자이너',
+                  style: '캐주얼',
+                  budget: 500000,
+                  firstImpression: '삭제한 응답',
                   motivation: '이직용 프로필 사진이 필요합니다.',
                   bodyConcerns: '안경에 조명이 반사되지 않으면 좋겠습니다.',
                   marketingConsent: false,
@@ -420,6 +423,12 @@ test(
       assert.ok(await info.getByText('안경에 조명이 반사되지 않으면 좋겠습니다.').isVisible());
       assert.equal(await info.getByText('산업 디자이너', { exact: true }).count(), 1);
       assert.ok(await info.getByText('이전 설문에 남긴 답변', { exact: true }).isVisible());
+      assert.equal(await info.getByText(/첫인사 평가|firstImpression|삭제한 응답/).count(), 0);
+      const group = (name) => info.getByRole('heading', { name, exact: true }).locator('..');
+      assert.ok(await group('촬영 방향').getByText('캐주얼').isVisible());
+      assert.ok(await group('옵션').getByText('10만~50만 원').isVisible());
+      assert.ok(await group('동의').getByText('아니요').isVisible());
+      assert.ok(await group('신체 및 사이즈').getByText('미입력').first().isVisible());
       assert.equal(
         await info.getByRole('link', { name: /의상 사진/ }).getAttribute('href'),
         '/api/files/outfit-photo',
@@ -429,7 +438,7 @@ test(
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await detailNotice.count(), 0);
         assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
-        assert.ok(await page.getByText('설문 제출 완료', { exact: true }).isVisible());
+        assert.equal(await page.getByText('설문 제출 완료', { exact: true }).count(), 0);
         const profileBox = await info.boundingBox();
         const orderBox = await order.boundingBox();
         assert.ok(
@@ -444,15 +453,17 @@ test(
           0,
         );
       }
-      assert.equal(await page.getByText('예약 전용 메모', { exact: true }).isVisible(), false);
-      await page.getByRole('button', { name: '내부 메모 1개' }).click();
-      const memo = page.getByRole('dialog', { name: '내부 메모' });
-      await memo.getByText('예약 전용 메모', { exact: true }).waitFor();
+      const notes = page.getByRole('region', { name: '내부 메모', exact: true });
+      await notes.getByText('예약 전용 메모', { exact: true }).waitFor();
+      await notes.getByRole('button', { name: '메모 작성' }).click();
+      const memo = page.getByRole('dialog', { name: '메모 작성' });
       await memo.getByLabel('업무 메모').fill('추가한 예약 메모');
       await memo.getByRole('button', { name: '메모 남기기' }).click();
-      await memo.getByText('추가한 예약 메모', { exact: true }).waitFor();
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: '내부 메모 2개' }).waitFor();
+      await memo.waitFor({ state: 'hidden' });
+      await notes.getByText('추가한 예약 메모', { exact: true }).waitFor();
+      assert.equal(await notes.getByText('예약 전용 메모', { exact: true }).count(), 0);
+      await notes.getByRole('button', { name: '내부 메모 더보기' }).click();
+      await notes.getByText('예약 전용 메모', { exact: true }).waitFor();
       await order.getByRole('button', { name: '일정 변경' }).click();
       const dates = order.getByRole('combobox', { name: '촬영 가능 날짜' });
       await dates.waitFor();
@@ -470,9 +481,14 @@ test(
       await order.getByText('스튜디오', { exact: true }).waitFor();
       assert.equal(await page.getByText('이전 프로필', { exact: true }).count(), 0);
       assert.equal(await page.getByText('촬영 변경 1', { exact: true }).count(), 0);
-      await page.getByRole('button', { name: '변경 기록 더보기' }).click();
-      await page.getByText('촬영 변경 1', { exact: true }).waitFor();
-      assert.equal(await page.getByRole('button', { name: '변경 기록 더보기' }).count(), 0);
+      const history = page.getByRole('region', { name: '변경 기록', exact: true });
+      assert.equal(await history.getByRole('listitem').count(), 3);
+      await history.getByRole('button', { name: '변경 기록 더보기' }).click();
+      const archive = page.getByRole('dialog', { name: '전체 변경 기록' });
+      await archive.getByText('촬영 변경 1', { exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await archive.waitFor({ state: 'hidden' });
+      assert.equal(await history.getByRole('listitem').count(), 3);
       await page.getByRole('button', { name: '과거 촬영 더보기' }).click();
       const pastBooking = page.getByRole('link', { name: /이전 프로필/ });
       await pastBooking.waitFor();
@@ -490,6 +506,9 @@ test(
       await page.reload();
       await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('shoot'), 'past-shoot');
+      await info.getByText('아직 설문을 제출하지 않았습니다.').waitFor();
+      assert.equal(await info.getByRole('heading', { name: '촬영 방향' }).count(), 0);
+      assert.equal(await info.getByText(/초안 직업|임시 답변/).count(), 0);
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
       assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());

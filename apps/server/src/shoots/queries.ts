@@ -1,6 +1,7 @@
 // 촬영 목록과 상세 정보를 모으고 역할에 따라 개인정보와 업무 정보를 가립니다.
 import {
   BOARD_STAGE_LABELS,
+  currentSurveyAnswers,
   datePlusDays,
   koreaDate,
   statusInfo,
@@ -544,7 +545,7 @@ export async function shootDetail(
         ),
   ]);
   const allowedUploads = visibleAssets(actor, shootId, uploads);
-  const allAnswers = parseJSON<Record<string, unknown>>(survey?.answers_json, {});
+  const allAnswers = currentSurveyAnswers(parseJSON(survey?.answers_json, {}));
   const pack = parseJSON<PackageDTO>(shoot.package_snapshot, {} as PackageDTO);
   const schedule = await bookingSchedule(
     env,

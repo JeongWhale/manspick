@@ -75,7 +75,7 @@ WITH profiles(no,age,occupation,style,purpose,motivation,referral,concerns,done)
  ('10',29,'디자이너','기타','비즈니스','이직을 준비하고 있어요','지인 소개','측면보다 정면이 편해요.',1))
 INSERT INTO booking_surveys(booking_id,answers_json,page_done_json,submitted_at,updated_at)
 SELECT s.id,CASE WHEN p.done THEN
- json_object('firstImpression',4,'age',p.age,'occupation',p.occupation,'style',p.style,'purposes',json_array(p.purpose),
+ json_object('age',p.age,'occupation',p.occupation,'style',p.style,'purposes',json_array(p.purpose),
              'motivation',p.motivation,'referral',p.referral,'concerns',p.concerns,'safetyRead',json('true'))
  ELSE json_object('age',p.age,'occupation',p.occupation,'style',p.style) END,
  CASE WHEN p.done THEN '[1,2,3,4]' ELSE '[]' END,

@@ -288,27 +288,6 @@ export function Survey({
       >
         {page === 1 && (
           <>
-            <RadioPills
-              className={styles.starRating}
-              label="디렉터의 첫 인사 메시지, 어떠셨나요?"
-              hint="카카오톡으로 받으신 인사 메시지 기준이에요"
-              required
-              value={value('firstImpression')}
-              onValueChange={(next) => put('firstImpression', next)}
-              options={[1, 2, 3, 4, 5].map((number) => ({
-                value: String(number),
-                label: (
-                  <span
-                    role="img"
-                    aria-label={`${number}점`}
-                    className={styles.star}
-                    data-filled={Number(answers.firstImpression) >= number || undefined}
-                  >
-                    <Icon name="solar/star-bold" size={27} />
-                  </span>
-                ),
-              }))}
-            />
             {text('age', '나이', true, 'numeric')}
             <TextField
               className={styles.optionalField}

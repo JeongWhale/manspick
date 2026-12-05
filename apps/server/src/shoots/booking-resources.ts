@@ -1,5 +1,5 @@
 // 고객 홈과 설문, 직원 내부 메모에 필요한 예약 데이터만 조회합니다.
-import { DomainError } from '@manspick/domain';
+import { currentSurveyAnswers, DomainError } from '@manspick/domain';
 import type {
   Actor,
   BookingAssignmentDTO,
@@ -219,7 +219,7 @@ export async function bookingSurvey(
     status: row.status,
     bookingRevision: row.version,
     survey: {
-      answers: parseJSON(row.answers_json, {}),
+      answers: currentSurveyAnswers(parseJSON(row.answers_json, {})),
       pageDone: parseJSON(row.page_done_json, []),
       submittedAt: row.submitted_at,
       dueAt: row.survey_due_at,
@@ -246,7 +246,8 @@ export async function saveBookingSurvey(
   const latest = await bookingSurvey(env, actor, bookingId);
   if (
     (submit && !latest.survey.submittedAt) ||
-    JSON.stringify(latest.survey.answers) !== JSON.stringify(body.answers) ||
+    JSON.stringify(latest.survey.answers) !==
+      JSON.stringify(currentSurveyAnswers(body.answers as Record<string, unknown>)) ||
     JSON.stringify(latest.survey.pageDone) !==
       JSON.stringify([...new Set(body.pageDone as number[])])
   )

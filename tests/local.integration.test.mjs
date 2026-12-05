@@ -134,7 +134,6 @@ test('real order, deposit report, survey and director confirmation share one boo
         revision: survey.json.data.survey.revision,
         pageDone: [1, 2, 3, 4],
         answers: {
-          firstImpression: 4,
           age: 30,
           style: '캐주얼',
           motivation: '프로필',

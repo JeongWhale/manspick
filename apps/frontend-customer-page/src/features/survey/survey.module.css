@@ -124,25 +124,6 @@
 .pillLabel svg {
   color: var(--mp-color-text-accent);
 }
-.fields .starRating > div:has(input) {
-  gap: 0;
-}
-.fields .starRating label,
-.fields .starRating label:has(input:checked) {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--mp-radius-8);
-  background: transparent;
-}
-.star {
-  display: flex;
-  color: var(--mp-color-text-tertiary);
-}
-.star[data-filled] {
-  color: var(--mp-color-status-warning);
-}
 .purposePills {
   display: flex;
   flex-wrap: wrap;

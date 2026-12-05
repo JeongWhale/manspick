@@ -49,7 +49,7 @@ WHERE NOT EXISTS (SELECT 1 FROM shoots WHERE id=f.id);
 
 INSERT INTO booking_surveys(booking_id, answers_json, page_done_json, submitted_at) VALUES
   ('demo-page-survey', '{}', '[]', NULL),
-  ('demo-page-prep', '{"firstImpression":5,"age":29,"style":"캐주얼","motivation":"프로필 촬영","purposes":["비즈니스"],"referral":"검색","safetyRead":true}', '[1,2,3,4]', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ('demo-page-prep', '{"age":29,"style":"캐주얼","motivation":"프로필 촬영","purposes":["비즈니스"],"referral":"검색","safetyRead":true}', '[1,2,3,4]', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ON CONFLICT(booking_id) DO NOTHING;
 
 DELETE FROM mutation_guards WHERE id='seed-production-customer-pages';

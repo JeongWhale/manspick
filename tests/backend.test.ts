@@ -2507,7 +2507,6 @@ test('payment, survey and plan preserve independent customer progress', async ()
     200,
   );
   const answers = {
-    firstImpression: 3,
     age: 30,
     style: '캐주얼',
     motivation: '새 프로필',

@@ -121,3 +121,13 @@
     min-height: 44px;
   }
 }
+
+.historyScroll {
+  display: grid;
+  align-content: start;
+  gap: var(--mp-space-16);
+  max-height: min(32rem, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--mp-space-4);
+}

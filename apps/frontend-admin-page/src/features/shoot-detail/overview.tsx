@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { money } from '@manspick/web/format';
 import { ShootMessages } from './messages';
 import { ShootSurvey } from './survey';
+import { InternalMemo } from './internal-memo';
 import { ShootRequests } from './requests';
 import { ShootTimeline } from './timeline';
 import { AssignmentDialog } from './assignment-dialog';
@@ -52,7 +53,7 @@ function Heading({ icon, title, extra }: { icon: IconName; title: string; extra?
 export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
   const [planOpen, setPlanOpen] = useState(false);
   const can = (capability: string) => shoot.capabilities.includes(capability);
-  const answers = shoot.survey?.answers ?? {};
+  const answers = shoot.survey?.submittedAt ? shoot.survey.answers : {};
   const age = answer(answers.age);
   const guides = shoot.preparation?.guides ?? [];
   const basePayment = shoot.payments.find((payment) => payment.kind === 'base');
@@ -162,16 +163,19 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
             )}
           </div>
         </BookingHistory>
-        <Panel className={styles.profilePanel} aria-label="기본 정보와 유저 설문 조사">
-          <div className={styles.profileSection}>
-            <Heading icon="people" title="기본 정보" />
-            <InfoRow label="연락처" value={shoot.phoneMasked || '미입력'} />
-            <InfoRow label="나이" value={/^\d+$/.test(age) ? `${age}세` : age} />
-            <InfoRow label="직업" value={answer(answers.occupation)} />
-            <InfoRow label="유입 경로" value={answer(answers.referral)} />
-          </div>
-          <ShootSurvey shoot={shoot} />
-        </Panel>
+        <div className={styles.profileColumn}>
+          <Panel className={styles.profilePanel} aria-label="기본 정보와 유저 설문 조사">
+            <div className={styles.profileSection}>
+              <Heading icon="people" title="기본 정보" />
+              <InfoRow label="연락처" value={shoot.phoneMasked || '미입력'} />
+              <InfoRow label="나이" value={/^\d+$/.test(age) ? `${age}세` : age} />
+              <InfoRow label="직업" value={answer(answers.occupation)} />
+              <InfoRow label="유입 경로" value={answer(answers.referral)} />
+            </div>
+            <ShootSurvey shoot={shoot} />
+          </Panel>
+          <InternalMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
+        </div>
         <div className={styles.overviewGrid}>
           <div className={styles.stack}>
             <Panel

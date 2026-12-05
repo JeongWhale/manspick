@@ -172,8 +172,11 @@
 .overviewGrid > div {
   gap: var(--mp-space-16);
 }
-.profilePanel {
+.profileColumn {
   grid-area: profile;
+  display: grid;
+  min-width: 0;
+  gap: var(--mp-space-16);
 }
 .bookingPanel {
   grid-area: booking;

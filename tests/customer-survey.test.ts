@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { canEditSurvey, surveyIssues } from '../packages/domain/src/survey.ts';
 
 const answers = {
-  firstImpression: 5,
   age: 30,
   style: '캐주얼',
   motivation: '프로필 촬영',
@@ -23,8 +22,6 @@ test('final validation catches previously completed fields in their original pag
     ['style', '  ', 2],
     ['motivation', '', 3],
     ['purposes', [], 3],
-    ['firstImpression', 0, 1],
-    ['firstImpression', 6, 1],
     ['age', 121, 1],
     ['referral', '', 4],
     ['safetyRead', false, 4],

@@ -1,5 +1,11 @@
 // 고객 설문과 담당자의 촬영 설계를 검사하고 저장할 내용을 준비합니다.
-import { canEditSurvey, DomainError, statusInfo, surveyIssues } from '@manspick/domain';
+import {
+  canEditSurvey,
+  currentSurveyAnswers,
+  DomainError,
+  statusInfo,
+  surveyIssues,
+} from '@manspick/domain';
 import type { ShootStatus } from '@manspick/domain';
 import { notification } from '../../activity/records.ts';
 import { first, statement } from '../../database/statements.ts';
@@ -48,22 +54,21 @@ export async function preparePreparation(
           '설문 편집 기한이 지났습니다. 담당자에게 문의해주세요.',
           409,
         );
-      const answers = body.answers;
+      const input = body.answers;
       const pageDone = body.pageDone;
       if (
-        !answers ||
-        typeof answers !== 'object' ||
-        Array.isArray(answers) ||
+        !input ||
+        typeof input !== 'object' ||
+        Array.isArray(input) ||
         !Array.isArray(pageDone) ||
         pageDone.some((page) => !Number.isInteger(page) || Number(page) < 1 || Number(page) > 4)
       )
         throw new DomainError('INVALID_SURVEY', '설문 입력을 확인해주세요.');
+      const answers = currentSurveyAnswers(input as Record<string, unknown>);
       const pages = [...new Set(pageDone as number[])];
       if (body.submit === true) {
         if (pages.length !== 4)
           throw new DomainError('SURVEY_INCOMPLETE', '4개 페이지를 모두 작성해주세요.');
-        const answer = answers as Record<string, unknown>;
-
         const budgetNeeded = await first(
           env,
           "SELECT item_id FROM order_items WHERE order_id=(SELECT order_id FROM bookings WHERE id=?) AND item_id IN ('rental','outfit','shopping') AND quantity>0 LIMIT 1",
@@ -74,7 +79,7 @@ export async function preparePreparation(
           "SELECT id FROM uploads WHERE shoot_id=? AND kind='survey'",
           shootId,
         );
-        const issue = surveyIssues(answer, {
+        const issue = surveyIssues(answers, {
           wardrobe: Boolean(budgetNeeded),
           hasFacePhoto: Boolean(facePhoto),
         })[0];

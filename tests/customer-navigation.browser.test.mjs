@@ -33,7 +33,6 @@ function shootFixture() {
     survey: {
       revision: 0,
       answers: {
-        firstImpression: 5,
         age: 30,
         occupation: '개발자',
         style: '캐주얼',

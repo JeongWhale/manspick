@@ -3,6 +3,12 @@ import { statusInRange, type ShootStatus } from './status.ts';
 
 export type SurveyIssue = { page: number; field: string; message: string };
 
+export function currentSurveyAnswers(answers: Record<string, unknown>) {
+  const current = { ...answers };
+  delete current.firstImpression;
+  return current;
+}
+
 export function surveyIssues(
   answers: Record<string, unknown>,
   { wardrobe, hasFacePhoto }: { wardrobe: boolean; hasFacePhoto: boolean },
@@ -19,12 +25,6 @@ export function surveyIssues(
     if (!valid) issues.push({ page, field, message });
   };
 
-  addIssue(
-    numeric('firstImpression') && [1, 2, 3, 4, 5].includes(Number(answers.firstImpression)),
-    1,
-    'firstImpression',
-    '첫 인사 메시지의 별점을 선택해주세요.',
-  );
   addIssue(
     numeric('age') && Number(answers.age) > 0 && Number(answers.age) <= 120,
     1,

@@ -1,13 +1,12 @@
 // 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BOARD_STAGE_LABELS, type StaffRole } from '@manspick/domain';
+import { BOARD_STAGE_LABELS, statusInfo, type StaffRole } from '@manspick/domain';
 import { Badge, Button, Loading, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { BoardStageBadge } from '../board/board-stage-badge';
 import { CustomerManage, FieldChecklist } from '../director';
 import { customerHref, detailScreen } from '../workspace/model';
-import { InternalMemoButton } from './internal-memo';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
 import { ShootRequests } from './requests';
@@ -66,12 +65,12 @@ export function ShootDetailScreen({
               <Heading>{shoot.customerName}</Heading>
               <BoardStageBadge stage={shoot.boardStage ?? null} />
               {shoot.statusLabel &&
+                shoot.statusLabel !== statusInfo('survey_submitted').label &&
                 shoot.statusLabel.replace(/\s/g, '') !== boardLabel?.replace(/\s/g, '') && (
                   <Badge tone="blue">{shoot.statusLabel}</Badge>
                 )}
             </div>
             <div className={styles.headerActions}>
-              <InternalMemoButton key={shoot.id} shoot={shoot} busy={locked} perform={perform} />
               <a
                 className={styles.previewLink}
                 href={`/shoots/${encodeURIComponent(shoot.id)}/preview`}
