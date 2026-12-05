@@ -22,7 +22,7 @@
 
 ## 컴포넌트 사용 시 주의점
 
-- 짧은 예·아니오 질문에는 `Dialog`의 `presentation="confirmation"`을 쓴다. 제목에 질문을 넣고 버튼을 `actions`에 표시 순서대로 전달한다. 오른쪽 위 X 버튼의 접근성 이름은 `closeLabel`로 지정할 수 있다.
+- 짧은 예·아니오 질문에는 `Dialog`의 `presentation="confirmation"`을 쓴다. 제목에 질문을 넣고 `actions`에 ‘예’와 ‘아니오’ 버튼을 순서대로 전달한다. ‘아니오’와 Esc는 확인창을 닫는다.
 - `Button`의 기본 타입은 `button`이다. 폼 제출에는 `type="submit"`, 아이콘만 있는 버튼에는 접근 가능한 이름을 준다. `ButtonLink`는 보조 버튼과 같은 모양의 링크로, `href`와 `size`를 받는다. `Icon`은 기본적으로 장식용이며 정보를 전달할 때는 `label`을 준다.
 - `DateCell`은 날짜 한 칸을 표시한다. `todayLabel`은 오늘 날짜에 짧은 문구를 표시하고, `caption`은 일정 등 별도 상태를 표시한다. 달력 탐색과 예약 가능 여부는 앱에서 처리한다. `PhotoTile`에는 컷 번호가 포함된 이름과 선택 가능 여부를 넘긴다. `UploadDropzone`은 선택하거나 드롭한 파일을 앱에 전달한다. 접근 권한·장수 제한·서버 검증·재시도는 앱과 서버가 처리한다.
 - `StageBadge`의 `label`은 실제 업무 단계에서 매핑한다. `PriceCard`는 현재 상품의 가격을 받고, `TemplateBlock`의 복사와 수동 발송 완료 표시는 앱이 별도로 처리한다.

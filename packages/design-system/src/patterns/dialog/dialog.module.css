@@ -91,21 +91,6 @@
 .dialog[data-presentation='confirmation'] .dialogHeading {
   margin-bottom: 0;
 }
-.dialog[data-presentation='confirmation'] .dialogClose {
-  display: grid;
-  place-items: center;
-  margin-block: calc(-1 * var(--mp-space-8));
-  margin-inline-end: calc(-1 * var(--mp-space-8));
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--mp-color-text-secondary);
-}
-.dialog[data-presentation='confirmation'] .dialogClose:is(:hover, :focus-visible) {
-  background: var(--mp-color-bg-glass);
-  color: var(--mp-color-text-primary);
-}
 .dialog[data-presentation='confirmation'] .dialogBody:not(:empty) {
   margin-top: var(--mp-space-16);
 }
