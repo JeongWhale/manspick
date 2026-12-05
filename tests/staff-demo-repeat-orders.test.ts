@@ -66,6 +66,9 @@ test('반복 주문 고객을 검색하면 각 주문의 실제 촬영 단계와
     '직원이 편집한 내용',
   );
 
+  db.exec(
+    "INSERT INTO customers(id,name,phone) VALUES('demo-schedule-customer-2','일정 테스트','01000006202')",
+  );
   db.exec(fixture.replaceAll('staff_demo_', ''));
   const local = await customerBookingHistory(
     env,

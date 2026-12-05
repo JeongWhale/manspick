@@ -1,9 +1,9 @@
 -- 직원 체험 고객 세 명의 재주문 기록을 만듭니다. 재실행해도 기존 예약과 메모는 보존합니다.
 INSERT INTO staff_demo_customers(id,name,phone) VALUES
-  ('demo-repeat-customer-2','2번주문유저','01000006202'),
-  ('demo-repeat-customer-3','3번주문유저','01000006203'),
-  ('demo-repeat-customer-4','4번주문유저','01000006204'),
-  ('demo-repeat-contact-3-2','3번주문유저','01000006302')
+  ('demo-repeat-customer-2','2번주문유저','01000009202'),
+  ('demo-repeat-customer-3','3번주문유저','01000009203'),
+  ('demo-repeat-customer-4','4번주문유저','01000009204'),
+  ('demo-repeat-contact-3-2','3번주문유저','01000009302')
 ON CONFLICT(id) DO NOTHING;
 
 INSERT INTO staff_demo_customer_social_accounts(id,customer_id,provider,provider_subject,created_at)
@@ -29,7 +29,7 @@ WITH samples(total,sequence,status,package_id,ordered_days,shoot_days) AS (VALUE
          strftime('%Y-%m-%dT02:00:00.000Z',c.created_at,'+9 hours',s.ordered_days||' days') AS ordered_at,
          strftime('%Y-%m-%dT04:00:00.000Z',c.created_at,'+9 hours',s.shoot_days||' days') AS starts_at
   FROM samples s JOIN staff_demo_customers c
-    ON c.id='demo-repeat-customer-'||s.total AND c.phone='0100000620'||s.total
+    ON c.id='demo-repeat-customer-'||s.total AND c.phone IN ('0100000920'||s.total,'0100000620'||s.total)
 )
 INSERT INTO staff_demo_shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,
                               total_amount,director_id,starts_at,ends_at,created_at)

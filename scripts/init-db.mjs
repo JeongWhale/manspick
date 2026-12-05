@@ -35,7 +35,7 @@ function seedRepeatOrders() {
   const args = ['d1', 'execute', 'manspick-local', '--local'];
   runLocal([...args, '--file', file]);
   // 로컬 기본 직원은 독립 체험 세션과 달리 기본 테이블을 사용합니다.
-  runLocal([...args, '--command', sql.replaceAll('staff_demo_', '')]);
+  runLocal([...args, `--command=${sql.replaceAll('staff_demo_', '')}`]);
 }
 
 if (process.argv.includes('--repeat-orders-only')) {
