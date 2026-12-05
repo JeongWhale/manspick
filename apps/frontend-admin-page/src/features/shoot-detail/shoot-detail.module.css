@@ -123,7 +123,6 @@
   align-items: start;
 }
 .profileGrid {
-  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
   grid-template-areas: 'profile booking' 'profile operations';
   grid-template-rows: auto 1fr;
 }
@@ -166,7 +165,6 @@
   color: var(--mp-color-text-secondary);
 }
 .profileSection dl,
-.assignmentRow dl,
 .orderFacts dl,
 .summaryPanel > dl {
   display: grid;
@@ -179,7 +177,6 @@
   line-height: var(--mp-type-label-s-line-height);
 }
 .profileSection dd,
-.assignmentRow dd,
 .orderFacts dd,
 .summaryPanel > dl dd {
   text-align: start;
@@ -190,41 +187,17 @@
 .orderHeading {
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--mp-space-8) var(--mp-space-16);
-  padding-bottom: var(--mp-space-12);
-  border-bottom: 1px solid var(--mp-color-border-subtle);
 }
-.productName {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--mp-space-8);
-}
-.productName > span {
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-label-s-size);
-  line-height: var(--mp-type-label-s-line-height);
-}
-.orderHeading h3 {
+.orderHeading h3,
+.orderPrice strong {
   margin: 0;
   color: var(--mp-color-text-primary);
   font-size: var(--mp-type-h2-size);
   line-height: var(--mp-type-h2-line-height);
   font-weight: var(--mp-type-h2-weight);
+}
+.orderHeading h3 {
   overflow-wrap: anywhere;
-}
-.bookingTitle {
-  margin: 0;
-  color: var(--mp-color-text-primary);
-  font-size: var(--mp-type-h3-size);
-  font-weight: var(--mp-type-h3-weight);
-  line-height: var(--mp-type-h3-line-height);
-}
-.orderPrice strong {
-  font-size: var(--mp-type-h3-size);
-  font-weight: var(--mp-type-h3-weight);
-  line-height: var(--mp-type-h3-line-height);
-  font-variant-numeric: tabular-nums;
 }
 .orderHeading p,
 .scheduleText p {
@@ -246,20 +219,9 @@
   border-inline-start: 1px solid var(--mp-color-border-strong);
 }
 .orderPrice {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--mp-space-8);
-}
-.appointment {
-  padding: var(--mp-space-16);
-  background: var(--mp-color-bg-elevated);
-  border-radius: var(--mp-radius-12);
-}
-.appointment .scheduleCard {
-  padding: 0;
-  background: transparent;
-  border: 0;
+  display: grid;
+  justify-items: end;
+  gap: var(--mp-space-4);
 }
 .scheduleCard {
   display: grid;
@@ -339,9 +301,6 @@
 }
 .assignmentRow {
   flex-wrap: wrap;
-  margin-top: var(--mp-space-12);
-  padding-top: var(--mp-space-8);
-  border-top: 1px solid var(--mp-color-border-subtle);
 }
 .assignmentRow dl {
   flex: 1 1 12rem;
@@ -349,26 +308,13 @@
 .orderFacts {
   display: grid;
 }
-details.resources {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--mp-color-border-subtle);
-  border-radius: 0;
-}
-.resources > summary {
-  min-height: 44px;
-  padding: var(--mp-space-12) 0;
-  font-size: var(--mp-type-label-m-size);
-}
-.resources > summary + div {
-  padding: 0 0 var(--mp-space-4);
-}
 .bookingTools,
 .detailNav {
   flex-wrap: wrap;
 }
 .bookingTools {
   padding-top: var(--mp-space-12);
+  border-top: 1px solid var(--mp-color-border-subtle);
 }
 .bookingTools > button svg {
   color: var(--mp-color-text-secondary);
@@ -381,6 +327,8 @@ details.resources {
   .profileGrid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--mp-space-16);
+  }
+  .profileGrid {
     grid-template-areas: 'booking' 'profile' 'operations';
     grid-template-rows: auto;
   }

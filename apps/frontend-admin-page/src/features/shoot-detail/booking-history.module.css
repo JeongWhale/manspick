@@ -1,7 +1,6 @@
 /* 접힌 촬영 이력과 펼친 예약 목록의 정보 순서와 탐색 동작을 구분합니다. */
 .archive {
-  margin-top: calc(-1 * var(--mp-space-12));
-  padding-top: var(--mp-space-4);
+  padding-top: var(--mp-space-16);
   border-top: 1px solid var(--mp-color-border-subtle);
 }
 
@@ -22,12 +21,18 @@
   line-height: var(--mp-type-label-s-line-height);
 }
 
+.disclosure {
+  background: var(--mp-color-bg-glass);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-12);
+}
+
 .toggle[data-size] {
   width: 100%;
   min-height: 48px;
-  padding: var(--mp-space-12) 0;
+  padding: var(--mp-space-12) var(--mp-space-16);
   gap: var(--mp-space-8);
-  border-radius: var(--mp-radius-8);
+  border-radius: inherit;
 }
 
 .toggle[aria-expanded='true'] > svg {
@@ -54,7 +59,7 @@
 }
 
 .entries {
-  padding-bottom: var(--mp-space-8);
+  padding: 0 var(--mp-space-16) var(--mp-space-8);
 }
 
 .list {

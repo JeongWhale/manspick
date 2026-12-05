@@ -1,65 +1,28 @@
-/* 한 줄에 현재 단계를 표시하고 펼친 영역에 여섯 단계의 순서를 그립니다. */
+/* 한 주문의 촬영 정보 안에 여섯 단계와 결제 전 예정 상태를 표시합니다. */
 .progress {
-  min-width: 0;
-}
-
-details.disclosure {
-  border: 0;
-  border-radius: var(--mp-radius-8);
-  background: transparent;
-}
-
-.disclosure > summary {
-  gap: var(--mp-space-4);
-  padding: var(--mp-space-8) 0;
-  min-height: 44px;
-}
-
-.disclosure > summary + div {
-  padding: var(--mp-space-8) 0 var(--mp-space-12);
-}
-
-.summary,
-.current {
-  display: flex;
-  align-items: baseline;
+  display: grid;
   gap: var(--mp-space-8);
+  min-width: 0;
 }
 
 .summary {
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.current {
+  display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  row-gap: 0;
-}
-
-.current > span,
-.expand {
-  color: var(--mp-color-text-secondary);
+  gap: var(--mp-space-8);
+  margin: 0;
   font-size: var(--mp-type-label-s-size);
-  font-weight: var(--mp-type-body-m-weight);
   line-height: var(--mp-type-label-s-line-height);
 }
 
-.current strong {
+.summary strong {
   color: var(--mp-color-text-primary);
-  font-size: var(--mp-type-label-m-size);
-  font-weight: var(--mp-type-label-m-weight);
-  line-height: var(--mp-type-label-m-line-height);
-  word-break: keep-all;
+  font-weight: var(--mp-type-body-m-strong-weight);
 }
 
-.expand {
-  flex-shrink: 0;
-}
-
-.disclosure > summary:hover .expand {
-  text-decoration: underline;
+.summary span {
+  color: var(--mp-color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .progress[data-pending] li:first-child > span {

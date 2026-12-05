@@ -1,13 +1,6 @@
 // 고객 정보와 선택한 주문의 상품·일정 및 운영 업무를 함께 보여줍니다.
 import { useEffect, useState } from 'react';
-import {
-  Accordion,
-  Badge,
-  Button,
-  Loading,
-  Notice,
-  Panel,
-} from '@manspick/design-system/components';
+import { Badge, Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import {
   Dialog,
@@ -145,79 +138,72 @@ function BookingOrderDetails({ shoot, busy, perform, onOpenPhotos }: Props) {
     <>
       <div className={styles.orderHeading}>
         <div>
-          <div className={styles.productName}>
-            <span>상품명</span>
-            <h3>{shoot.packageName}</h3>
-          </div>
+          <h3>{shoot.packageName}</h3>
           <p className={styles.packageDetails}>
             {shoot.package.duration > 0 && <span>촬영 {shoot.package.duration}분</span>}
             <span>의상 {shoot.package.outfits}벌</span>
           </p>
         </div>
         <div className={styles.orderPrice}>
-          <strong>{money(shoot.totalAmount)}</strong>
           {shoot.paymentState === 'confirmed' && (
             <Badge tone="green">{externalPayment ? '외부 플랫폼 결제' : '결제 완료'}</Badge>
           )}
+          <strong>{money(shoot.totalAmount)}</strong>
         </div>
       </div>
       <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
-      <div className={styles.appointment}>
-        <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
+      <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
+      <div className={styles.orderFacts}>
         <div className={styles.assignmentRow}>
           <InfoRow label="담당 디렉터" value={shoot.directorName ?? '배정 대기'} />
           {can('assign_staff') && <AssignmentDialog shoot={shoot} busy={busy} perform={perform} />}
         </div>
+        {shoot.createdAt && (
+          <InfoRow
+            label="예약일"
+            value={<time dateTime={shoot.createdAt}>{koreaDate(new Date(shoot.createdAt))}</time>}
+          />
+        )}
+        <InfoRow
+          label="부가서비스"
+          value={
+            shoot.addons
+              .map((addon) => `${addon.name}${addon.quantity > 1 ? ` ×${addon.quantity}` : ''}`)
+              .join(' · ') || '없음'
+          }
+        />
+        <InfoRow
+          label="안내 확인"
+          value={
+            guides.length
+              ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
+              : '등록된 안내 없음'
+          }
+        />
       </div>
-      <Accordion className={styles.resources} title="예약 정보 · 촬영 자료">
-        <div className={styles.orderFacts}>
-          {shoot.createdAt && (
-            <InfoRow
-              label="예약일"
-              value={<time dateTime={shoot.createdAt}>{koreaDate(new Date(shoot.createdAt))}</time>}
-            />
-          )}
-          <InfoRow
-            label="부가서비스"
-            value={
-              shoot.addons
-                .map((addon) => `${addon.name}${addon.quantity > 1 ? ` ×${addon.quantity}` : ''}`)
-                .join(' · ') || '없음'
-            }
-          />
-          <InfoRow
-            label="안내 확인"
-            value={
-              guides.length
-                ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
-                : '등록된 안내 없음'
-            }
-          />
-        </div>
-        <div className={styles.bookingTools}>
+      <div className={styles.bookingTools}>
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<Icon name="image" size={16} />}
+          onClick={onOpenPhotos}
+        >
+          예약 내부 사진
+        </Button>
+        {can('save_preparation') && (
+          <PreparationEditor shoot={shoot} busy={busy} perform={perform} />
+        )}
+        {can('share_plan') && (
           <Button
             size="sm"
             variant="secondary"
-            leadingIcon={<Icon name="image" size={16} />}
-            onClick={onOpenPhotos}
+            leadingIcon={<Icon name="solar/document-text-bold" size={16} />}
+            onClick={() => setPlanOpen(true)}
           >
-            예약 내부 사진
+            촬영 설계 편집 · 공유
           </Button>
-          {can('save_preparation') && (
-            <PreparationEditor shoot={shoot} busy={busy} perform={perform} />
-          )}
-          {can('share_plan') && (
-            <Button
-              size="sm"
-              variant="secondary"
-              leadingIcon={<Icon name="solar/document-text-bold" size={16} />}
-              onClick={() => setPlanOpen(true)}
-            >
-              촬영 설계 편집 · 공유
-            </Button>
-          )}
-        </div>
-      </Accordion>
+        )}
+      </div>
       <Dialog open={planOpen} onOpenChange={setPlanOpen} title="고객 촬영 설계">
         <PlanEditor shoot={shoot} busy={busy} perform={perform} />
       </Dialog>

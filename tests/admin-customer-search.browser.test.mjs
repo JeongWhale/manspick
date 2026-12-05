@@ -5,20 +5,17 @@ import { fileURLToPath } from 'node:url';
 
 const appUrl = process.env.ADMIN_APP_URL;
 
-async function checkStageDisclosure(region, summaryText, activeStage) {
-  const toggle = region.locator('summary').filter({ hasText: '전체 단계' });
-  assert.ok(await toggle.getByText(summaryText).isVisible());
-  assert.equal(await region.getByRole('listitem').count(), 0);
-  await toggle.press('Enter');
+async function checkStageProgress(region, activeStage) {
   assert.equal(await region.getByRole('listitem').count(), 6);
   const active = region.locator('li[aria-current="step"]');
   if (activeStage) {
     assert.match(await active.innerText(), activeStage);
   } else {
     assert.equal(await active.count(), 0);
+    assert.ok(
+      await region.getByText('1단계 예정 · 결제 완료 후 시작', { exact: true }).isVisible(),
+    );
   }
-  await toggle.press('Enter');
-  assert.equal(await region.getByRole('listitem').count(), 0);
 }
 
 test(
@@ -499,21 +496,17 @@ test(
         '/api/files/outfit-photo',
       );
       assert.ok(await order.getByRole('button', { name: '담당자 변경' }).isVisible());
-      const resources = order.locator('summary', { hasText: '예약 정보 · 촬영 자료' });
-      const internalPhotos = order.getByRole('button', { name: '예약 내부 사진' });
-      assert.equal(await internalPhotos.isVisible(), false);
-      await resources.press('Enter');
-      assert.ok(await internalPhotos.isVisible());
+      assert.ok(await order.getByRole('button', { name: '예약 내부 사진' }).isVisible());
+      assert.ok(await order.getByText('예약일', { exact: true }).isVisible());
       assert.ok(await order.getByText('부가서비스', { exact: true }).isVisible());
-      await resources.press('Enter');
-      assert.equal(await internalPhotos.isVisible(), false);
+      assert.ok(await order.getByText('안내 확인', { exact: true }).isVisible());
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await detailNotice.count(), 0);
         const progress = order.getByRole('region', { name: '촬영 진행 단계' });
         assert.equal(await page.getByText(/6단계 중 \d단계/).count(), 0);
-        await checkStageDisclosure(progress, /촬영 준비중/, /촬영 준비중/);
+        await checkStageProgress(progress, /촬영 준비중/);
         assert.equal(await page.getByText('설문 제출 완료', { exact: true }).count(), 0);
         const profileBox = await info.boundingBox();
         const orderBox = await order.boundingBox();
@@ -602,7 +595,7 @@ test(
       const archivedProgress = pastBooking
         .locator('..')
         .getByRole('region', { name: '촬영 진행 단계' });
-      await checkStageDisclosure(archivedProgress, /결제 완료 후 시작/);
+      await checkStageProgress(archivedProgress);
       assert.equal(await order.getByRole('region', { name: '촬영 진행 단계' }).count(), 2);
       await order.getByRole('button', { name: '과거 촬영 1건 접기' }).click();
       assert.equal(await pastBooking.isVisible(), false);
@@ -666,7 +659,7 @@ test(
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
       const upcoming = order.getByRole('region', { name: '촬영 진행 단계' });
-      await checkStageDisclosure(upcoming, /결제 완료 후 시작/);
+      await checkStageProgress(upcoming);
       assert.equal(await page.getByText('결제 확인 대기', { exact: true }).count(), 0);
       await history.click();
       await archive.getByText('아직 변경 기록이 없습니다.').waitFor();
@@ -690,30 +683,31 @@ test(
 
       await page.goto(new URL(`/user/${selected.id}?shoot=${waitingOrder.id}`, appUrl).href);
       await order.getByRole('heading', { name: '원', exact: true }).waitFor();
-      assert.ok(await order.getByText('상품명', { exact: true }).isVisible());
       assert.match(await order.innerText(), /촬영 90분/);
       assert.match(await order.innerText(), /의상 1벌/);
       await order.getByText('95,000원', { exact: true }).waitFor();
       await order.getByText('결제 완료', { exact: true }).waitFor();
       await order.getByText('디렉터1', { exact: true }).waitFor();
-      const pending = order.getByText('고객 설문 제출 대기', { exact: true });
-      const guidance = order.getByText('설문을 제출해야 촬영 일정을 확정할 수 있습니다.', {
-        exact: true,
-      });
-      const proposal = order.locator('time[datetime="2026-12-05T13:00:00+09:00"]');
-      await order.getByText('현재 선택 불가', { exact: true }).waitFor();
+      await order.getByRole('heading', { name: '예약 일정', exact: true }).waitFor();
+      const pending = order.getByText('일정 확정 전', { exact: true });
+      const proposal = order
+        .getByRole('listitem')
+        .filter({ hasText: '2026-12-05 13:00 · 현재 선택 불가' });
+      const guidance = order.getByText(
+        '고객이 설문을 제출하면 담당 디렉터가 일정을 확정할 수 있습니다.',
+        { exact: true },
+      );
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        const [statusBox, guidanceBox, proposalBox] = await Promise.all(
-          [pending, guidance, proposal].map((item) => item.boundingBox()),
+        const [statusBox, proposalBox, guidanceBox] = await Promise.all(
+          [pending, proposal, guidance].map((item) => item.boundingBox()),
         );
         assert.ok(statusBox && guidanceBox && proposalBox);
-        assert.ok(statusBox.y < guidanceBox.y && guidanceBox.y < proposalBox.y);
+        assert.ok(statusBox.y < proposalBox.y && proposalBox.y < guidanceBox.y);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
-      await checkStageDisclosure(
+      await checkStageProgress(
         order.getByRole('region', { name: '촬영 진행 단계' }),
-        /예약 및 결제 완료/,
         /예약 및 결제 완료/,
       );
 
