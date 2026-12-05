@@ -14,6 +14,7 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
   t.after(() => browser.close());
   for (const role of ['director', 'staff']) {
     const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
+    await page.clock.setFixedTime(new Date('2026-12-01T16:00:00Z'));
     const listRequests = [];
     const unexpected = [];
     const unavailable = new Set();
@@ -112,12 +113,19 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       if (pathname === '/api/staff/inbox/unread-count') return respond({ unreadCount: 1 });
       if (pathname === '/api/staff/inbox') {
         return respond({
+          unreadCount: 1,
+          externalMessages: false,
           items: [
             {
               id: 'n',
+              bookingId: 'sample',
               kind: 'assignment',
               body: '담당 배정 알림',
+              customerName: '배정 고객',
+              startsAt: null,
+              readAt: null,
               status: 'pending',
+              deliveryQueued: 0,
               createdAt: '2026-11-30T01:00:00Z',
             },
           ],
@@ -195,6 +203,9 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
     const firstDay = calendar.getByRole('button').first();
     const bookedDay = calendar.getByRole('button').nth(1);
     const conflictDay = calendar.getByRole('button').nth(2);
+    await bookedDay.getByText('Today', { exact: true }).waitFor();
+    assert.equal(await bookedDay.getAttribute('aria-current'), 'date');
+    assert.equal(await calendar.getByText('Today', { exact: true }).count(), 1);
     assert.ok(await bookedDay.isDisabled());
     await bookedDay.getByText('일정 있음', { exact: true }).waitFor();
     await bookedDay.evaluate((button) => button.click());
@@ -207,10 +218,9 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       const bounds = await calendar.boundingBox();
       const summaryBounds = await summary.boundingBox();
       assert.ok(bounds && summaryBounds);
-      const captionFits = await bookedDay
-        .getByText('일정 있음', { exact: true })
-        .evaluate((caption) => {
-          const cell = caption.closest('button').getBoundingClientRect();
+      const captionsFit = await bookedDay.evaluate((button) => {
+        const cell = button.getBoundingClientRect();
+        return [...button.querySelectorAll('span')].every((caption) => {
           const range = document.createRange();
           range.selectNodeContents(caption);
           return [...range.getClientRects()].every(
@@ -223,7 +233,8 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
               text.bottom <= cell.bottom + 1,
           );
         });
-      assert.ok(captionFits, width + 'px 달력에서 일정 문구가 이웃 날짜를 가리지 않는다');
+      });
+      assert.ok(captionsFit, width + 'px 달력에서 Today와 일정 문구가 이웃 날짜를 가리지 않는다');
       if (width === 320) assert.ok(summaryBounds.y >= bounds.y + bounds.height);
       if (width === 1440) assert.ok(summaryBounds.x >= bounds.x + bounds.width);
     }
@@ -238,6 +249,7 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
     await page.getByRole('button', { name: '다음 달' }).click();
     const overlap = calendar.getByRole('button').nth(3);
     await summary.locator('time').filter({ hasText: /^4일$/ }).waitFor();
+    assert.equal(await calendar.getByText('Today', { exact: true }).count(), 0);
     assert.ok(await bookedDay.isEnabled(), '다른 달의 일정으로 두 번째 날짜를 막지 않는다');
     await overlap.getByText('일정 있음', { exact: true }).waitFor();
     assert.equal(await overlap.getAttribute('aria-pressed'), 'true');
@@ -258,7 +270,7 @@ test('내 스케줄에서 담당 촬영과 개인 업무를 확인한다', { ski
       ],
     );
     assert.equal(await summary.locator('time').count(), 0);
-    await page.getByRole('tab', { name: '내 알림' }).click();
+    await page.getByRole('tab', { name: '내 알림', exact: true }).click();
     await page.getByText(/담당 배정 알림/).waitFor();
     if (role === 'staff') assert.equal(listRequests.length, 0);
     assert.deepEqual(unexpected, []);

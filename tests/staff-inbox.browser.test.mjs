@@ -5,6 +5,10 @@ import test from 'node:test';
 
 const appUrl = process.env.ADMIN_APP_URL;
 
+function compareNotifications(a, b) {
+  return Number(!!a.readAt) - Number(!!b.readAt) || b.createdAt.localeCompare(a.createdAt);
+}
+
 test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !appUrl }, async (t) => {
   process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
     new URL('../.local/playwright', import.meta.url),
@@ -41,29 +45,11 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
         readAt: null,
       },
     ];
-    const workflowAlerts = [
-      [
-        'staff_schedule_updated',
-        '운영팀 일정 확정·변경',
-        '변경 전 강남 스튜디오 → 변경 후 성수 스튜디오',
-      ],
-      ['survey_submitted', '설문 제출 완료', '제출된 설문과 희망 일정을 확인해주세요.'],
-      [
-        'time_options_resubmitted',
-        '희망 일정 재제출',
-        '고객이 다시 제출한 희망 일정을 확인해주세요.',
-      ],
-    ];
-    for (const [kind, , body] of workflowAlerts) {
-      items.push({
-        ...items[0],
-        id: kind,
-        kind,
-        body,
-        customerName: '알림 확인 고객',
-        status: 'pending',
-        readAt: '2026-12-05T02:00:00Z',
-      });
+    for (const [id, customerName, createdAt] of [
+      ['three', '새로 받은 고객', '2026-12-06T01:00:00Z'],
+      ['four', '먼저 받은 고객', '2026-12-03T01:00:00Z'],
+    ]) {
+      items.push({ ...items[0], id, customerName, createdAt, readAt: '2026-12-07T01:00:00Z' });
     }
     const unreadCount = () => items.filter((item) => !item.readAt).length;
     let extraUnread = 100;
@@ -80,15 +66,17 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
         return respond({ unreadCount: unreadCount() + extraUnread });
       if (pathname === '/api/staff/inbox') {
         const cursor = searchParams.get('cursor');
-        const start = items.findIndex((item) => item.id === cursor) + 1;
+        const boundary = cursor && JSON.parse(cursor);
         const matches = items
-          .slice(start)
-          .filter((item) => searchParams.get('unread') !== '1' || !item.readAt);
+          .filter((item) => searchParams.get('unread') !== '1' || !item.readAt)
+          .filter((item) => !boundary || compareNotifications(item, boundary) > 0)
+          .sort(compareNotifications);
+        const visible = matches.slice(0, 2);
         return respond({
-          items: matches.slice(0, 1),
+          items: visible,
           unreadCount: unreadCount(),
           externalMessages: false,
-          ...(matches.length > 1 && { nextCursor: matches[0].id }),
+          ...(matches.length > visible.length && { nextCursor: JSON.stringify(visible.at(-1)) }),
         });
       }
       const read = pathname.match(/^\/api\/staff\/inbox\/(one|two)\/read$/);
@@ -107,7 +95,7 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
       route.fulfill({ contentType: 'text/html', body: '<main>shoot-two</main>' }),
     );
     const bell = (n) => page.getByRole('link', { name: `내 알림, 미확인 ${n}개`, exact: true });
-    await page.goto(new URL('/?view=profile', appUrl).href);
+    await page.goto(new URL('/?view=profile', appUrl).href, { waitUntil: 'commit' });
     for (const [count, label] of [
       [102, '99+'],
       [2, '2'],
@@ -138,33 +126,82 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
       }
     }
     await bell(2).click();
-    await page.getByRole('heading', { name: '내 알림' }).waitFor();
-    const customer = page.getByRole('heading', { name: items[0].customerName, exact: true });
-    const assigned = page.getByRole('listitem').filter({ has: customer });
-    await assigned.getByText('촬영 배정', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: '내 알림', exact: true }).waitFor();
+    const help = page.getByRole('button', { name: '알림 종류 보기' });
+    const guide = page.getByRole('dialog', { name: '알림 종류' });
+    const helpTarget = await help.boundingBox();
+    assert.ok(helpTarget && helpTarget.width >= 44 && helpTarget.height >= 44);
+    await help.focus();
+    await page.keyboard.press('Enter');
+    await guide.waitFor();
+    assert.deepEqual(await guide.getByRole('term').allTextContents(), [
+      '촬영 배정',
+      '촬영 일정 확정',
+      '운영팀 일정 확정·변경',
+      '설문 제출 완료',
+      '희망 일정 재제출',
+    ]);
+    assert.ok(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await page.keyboard.press('Escape');
+    await guide.waitFor({ state: 'hidden' });
+    assert.equal(await help.evaluate((el) => el === document.activeElement), true);
+    await help.click();
+    await guide.getByRole('button', { name: '닫기' }).click();
+    await guide.waitFor({ state: 'hidden' });
+    const customer = page.getByText(items[0].customerName, { exact: true });
+    const rows = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('heading', { level: 3 }) });
+    const assigned = rows.filter({ has: customer });
+    const schedule = rows.filter({ hasText: items[1].customerName });
+    const more = page.getByRole('button', { name: '더 보기' });
+    async function checkOrder(...ids) {
+      const texts = await rows.allTextContents();
+      assert.deepEqual(
+        texts.map((text) => items.find((item) => text.includes(item.customerName))?.id),
+        ids,
+      );
+    }
+
+    await assigned.getByRole('heading', { level: 3, name: '촬영 배정', exact: true }).waitFor();
+    await schedule
+      .getByRole('heading', { level: 3, name: '촬영 일정 확정', exact: true })
+      .waitFor();
+    await checkOrder('one', 'two');
     await assigned.getByText('촬영 일시 미정', { exact: true }).waitFor();
     await assigned.getByText('카카오 발송 확인 필요', { exact: true }).waitFor();
     await assigned.getByText('미확인', { exact: true }).waitFor();
+    const detail = assigned.getByRole('button', { name: '촬영 상세 보기', exact: true });
+    const markRead = assigned.getByRole('button', { name: '읽음', exact: true });
+    assert.equal(await detail.getAttribute('data-variant'), 'secondary');
+    assert.equal(await markRead.getAttribute('data-variant'), 'secondary');
+    assert.equal(await markRead.getAttribute('data-size'), await detail.getAttribute('data-size'));
     if (width < 400) {
       const nameFits = await customer.evaluate(
         (element) => element.scrollWidth <= element.clientWidth,
       );
-      assert.ok(nameFits, `${width}px에서 고객명이 제목 너비를 벗어남`);
-      for (const name of ['촬영 상세 보기', '읽음으로 표시']) {
+      assert.ok(nameFits, `${width}px에서 고객명이 행 너비를 벗어남`);
+      for (const name of ['촬영 상세 보기', '읽음']) {
         const box = await assigned.getByRole('button', { name }).boundingBox();
         assert.ok(box && box.width >= 44 && box.height >= 44, `${width}px에서 ${name} 터치 영역`);
         assert.ok(box.x >= 0 && box.x + box.width <= width, `${width}px에서 ${name} 가로 배치`);
       }
     }
-    await assigned.getByRole('button', { name: '읽음으로 표시' }).click();
+    await markRead.click();
     await assigned.getByRole('alert').filter({ hasText: '읽음 저장 실패' }).waitFor();
     await bell(2).waitFor();
-    await assigned.getByRole('button', { name: '읽음으로 표시' }).click();
-    await assigned.getByText('읽음', { exact: true }).waitFor();
+    await checkOrder('one', 'two');
+    await markRead.click();
+    await markRead.waitFor({ state: 'detached' });
     await bell(1).getByText('1', { exact: true }).waitFor();
-    const schedule = page.getByRole('listitem').filter({
-      has: page.getByRole('heading', { name: items[1].customerName, exact: true }),
-    });
+    await checkOrder('two', 'one');
+    // 다음 페이지에 방금 읽은 one이 다시 나타나도 같은 알림을 두 번 표시하지 않습니다.
+    await more.click();
+    await rows.filter({ hasText: items[2].customerName }).waitFor();
+    await checkOrder('two', 'three', 'one');
+    await more.click();
+    await rows.filter({ hasText: items[3].customerName }).waitFor();
+    await checkOrder('two', 'three', 'one', 'four');
     const unreadOnly = page.getByRole('switch', { name: '미확인만 보기' });
     await Promise.all([
       page.waitForRequest((request) => {
@@ -180,28 +217,67 @@ test('알림종에서 읽은 알림과 촬영 상세를 확인한다', { skip: !
     await schedule.waitFor();
     assert.equal(await assigned.count(), 0);
     await unreadOnly.click();
-    await assigned.getByText('읽음', { exact: true }).waitFor();
-    await page.getByRole('button', { name: '더 보기' }).click();
+    await rows.filter({ hasText: items[2].customerName }).waitFor();
+    await checkOrder('two', 'three');
+    await more.click();
+    await assigned.waitFor();
+    await checkOrder('two', 'three', 'one', 'four');
     await schedule.getByText('촬영 일정 확정', { exact: true }).waitFor();
     await schedule.locator(`time[datetime="${items[1].startsAt}"]`).waitFor();
     await schedule.getByText('카카오 발송 접수', { exact: true }).waitFor();
-    for (const [, label, body] of workflowAlerts) {
-      await page.getByRole('button', { name: '더 보기' }).click();
-      const row = page
-        .getByRole('listitem')
-        .filter({ has: page.getByText(label, { exact: true }) });
-      await row.getByText(body, { exact: true }).waitFor();
-      assert.equal(await row.getByText(/카카오 발송/).count(), 0);
-    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await schedule.getByRole('button', { name: '촬영 상세 보기' }).click();
     await page.waitForURL('**/shoots/shoot-two');
     assert.ok(items[1].readAt);
-    await page.goto(new URL('/?view=my-schedule&section=inbox', appUrl).href);
+    await page.goto(new URL('/?view=my-schedule&section=inbox', appUrl).href, {
+      waitUntil: 'commit',
+    });
     await bell(0).waitFor();
     assert.equal((await bell(0).innerText()).trim(), '');
     await assigned.getByText('읽음', { exact: true }).waitFor();
-    assert.equal(await assigned.getByRole('button', { name: '읽음으로 표시' }).count(), 0);
+    assert.equal(await markRead.count(), 0);
+    const workflowAlerts = [
+      [
+        'staff_schedule_updated',
+        '운영팀 일정 확정·변경',
+        '변경 전 강남 스튜디오 → 변경 후 성수 스튜디오',
+      ],
+      ['survey_submitted', '설문 제출 완료', '제출된 설문과 희망 일정을 확인해주세요.'],
+      [
+        'time_options_resubmitted',
+        '희망 일정 재제출',
+        '고객이 다시 제출한 희망 일정을 확인해주세요.',
+      ],
+    ];
+
+    items.splice(
+      0,
+      items.length,
+      ...workflowAlerts.map(([kind, , body], index) => ({
+        ...items[0],
+        id: kind,
+        kind,
+        body,
+        createdAt: '2026-12-0' + (index + 1) + 'T01:00:00Z',
+        status: 'pending',
+        readAt: '2026-12-05T02:00:00Z',
+      })),
+    );
+    await page.reload({ waitUntil: 'commit' });
+    await more.click();
+    for (const [, label, body] of workflowAlerts) {
+      const row = rows.filter({ has: page.getByRole('heading', { name: label, exact: true }) });
+      await row.getByText(body, { exact: true }).waitFor();
+      assert.equal(await row.getByText(/카카오 발송/).count(), 0);
+    }
+    if (width === 320) {
+      items.length = 0;
+      await page.reload({ waitUntil: 'commit' });
+      await page.getByText('아직 받은 알림이 없습니다', { exact: true }).waitFor();
+      await help.click();
+      await guide.waitFor();
+      assert.equal(await guide.getByRole('term').count(), 5);
+    }
     await page.close();
   }
 });

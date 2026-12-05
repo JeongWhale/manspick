@@ -45,37 +45,50 @@ if (process.argv.includes('--repeat-orders-only')) {
 
 runLocal(['d1', 'migrations', 'apply', 'manspick-local', '--local']);
 const resetDemoPasswords = process.argv.includes('--reset-demo-passwords');
-if (!resetDemoPasswords && !process.argv.includes('--staff-credentials')) {
-  for (const file of ['infra/seed.sql', 'infra/seed-customer-pages.sql'])
-    runLocal(['d1', 'execute', 'manspick-local', '--local', '--file', file]);
+const credentialsOnly = resetDemoPasswords || process.argv.includes('--staff-credentials');
+const seed = (file) => runLocal(['d1', 'execute', 'manspick-local', '--local', '--file', file]);
+if (!credentialsOnly && !process.argv.includes('--demo-data')) seed('infra/seed.sql');
+if (!credentialsOnly) {
+  seed('infra/seed-customer-pages.sql');
+  seed('infra/fixtures/board-customers.sql');
+  seed('infra/fixtures/local-director-schedules.sql');
   seedRepeatOrders();
 }
 
 const fixtureLogins = {
   'demo-admin': 'ceo',
   'demo-staff': 'staff',
-  'demo-director': 'director',
+  'demo-director': 'director1',
+  'demo-board-director-2': 'director2',
 };
 const execute = ['d1', 'execute', 'manspick-local', '--local', '--command'];
 const accounts = runLocal(
   [
     ...execute,
-    "SELECT id, name, password_hash IS NULL AS needsPassword FROM staff WHERE id IN ('demo-admin','demo-staff','demo-director') ORDER BY id",
+    "SELECT id, name, username, password_hash IS NULL AS needsPassword FROM staff WHERE id IN ('demo-admin','demo-staff','demo-director','demo-board-director-2') ORDER BY id",
     '--json',
   ],
   true,
 );
-if (accounts.length !== Object.keys(fixtureLogins).length)
+if (
+  !['demo-admin', 'demo-staff', 'demo-director'].every((id) =>
+    accounts.some((row) => row.id === id),
+  )
+)
   throw new Error('대표, 운영 직원, 디렉터 기본 시드를 먼저 적용해주세요.');
 const updates = [];
 const credentials = [];
-for (const { id, name, needsPassword } of accounts) {
+for (const { id, name, username: previous, needsPassword } of accounts) {
   const username = fixtureLogins[id];
+  const sharedDirector = id === 'demo-director' && previous?.toLowerCase() === 'director';
+  if (previous && previous.toLowerCase() !== username && !sharedDirector)
+    throw new Error(name + '의 기존 개인 아이디를 확인해주세요.');
   credentials.push({ id, name, username, password: username });
-  if (!resetDemoPasswords && !needsPassword) continue;
+  if (!resetDemoPasswords && !needsPassword && !sharedDirector) continue;
   const encoded = await hashStaffPassword(username);
-  const condition = resetDemoPasswords ? '' : ' AND password_hash IS NULL';
-  const target = `id='${id}'${condition}`;
+  const condition = resetDemoPasswords || sharedDirector ? '' : ' AND password_hash IS NULL';
+  const expectedLogin = sharedDirector ? "'director'" : previous ? "'" + username + "'" : 'NULL';
+  const target = `id='${id}' AND username IS ${expectedLogin}${condition}`;
   updates.push(
     `DELETE FROM sessions WHERE staff_id IN (SELECT id FROM staff WHERE ${target})`,
     `DELETE FROM staff_login_tokens WHERE staff_id IN (SELECT id FROM staff WHERE ${target})`,
@@ -88,4 +101,4 @@ mkdirSync(new URL('.', output), { recursive: true });
 const temp = new URL(`staff-credentials-${randomUUID()}.tmp`, output);
 writeFileSync(temp, JSON.stringify(credentials, null, 2) + '\n', { mode: 0o600 });
 renameSync(temp, output);
-console.log('로컬 테스트 계정: ceo, staff, director (초기 비밀번호는 아이디와 동일)');
+console.log('로컬 테스트 계정: ' + credentials.map(({ username }) => username).join(', '));

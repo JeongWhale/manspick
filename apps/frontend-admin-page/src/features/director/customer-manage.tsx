@@ -109,7 +109,7 @@ export function CustomerManage({
           {shoot.plan?.sharedAt && <span>✓ 고객 공개됨</span>}
         </div>
       </Panel>
-      <ShootMessages shootId={shoot.id} />
+      <ShootMessages key={shoot.id} shoot={shoot} />
       <ShootMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
       <div className={styles.sticky}>
         {shoot.capabilities.includes('save_field_checklist') && (

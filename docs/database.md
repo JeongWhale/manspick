@@ -65,3 +65,5 @@ erDiagram
 기존 SQL에서 사용하는 `addons`, `surveys`, `shoot_plans`, `notes`, `timeline`, `director_skills`는 현재 테이블을 가리키는 호환 뷰다. 뷰와 트리거를 변경할 때는 기존 촬영과 업로드가 새 경로에서도 조회·저장되는지 확인한다. [예약 DB 테스트](../tests/booking-operations.test.ts)
 
 외부 알림을 처음 시도할 때 대기열의 `delivery_provider`를 고정한다. 솔라피에 보내는 건은 `solapi_deliveries.delivery_key`로 한 번만 선점하고, 요청 내용의 해시와 접수 결과·메시지 ID를 기록한다. 전화번호와 템플릿 변수의 원문은 이 테이블에 저장하지 않는다. [솔라피 마이그레이션](../infra/migrations/0030_solapi_deliveries.sql)
+
+서비스 매뉴얼의 문구는 `message_templates`에 저장하고 노출 단계와 사용 조건은 `template_settings`에서 관리한다. 승인된 정보성 문구에 `solapi_template_id`를 연결하면 직원이 고객 상세에서 발송할 수 있다. `shoot_kakao_messages`는 촬영·템플릿 조합별 발송 시도와 담당자, 미리보기 확인값 및 접수 시각을 보관한다. 발송 결과는 같은 키의 `solapi_deliveries`와 연결된다. 채널로 직접 보낸 문구는 기존 `notifications`의 수동 확인 이력에 남는다. [서비스 카카오톡 마이그레이션](../infra/migrations/0033_service_kakao_templates.sql)

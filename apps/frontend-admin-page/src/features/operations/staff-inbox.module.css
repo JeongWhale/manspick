@@ -1,4 +1,4 @@
-/* 고객과 촬영 일시를 중심으로 담당 알림의 위계와 화면별 동작 배치를 정합니다. */
+/* 알림 제목, 고객과 촬영 정보, 두 동작을 화면 너비에 맞춰 배치합니다. */
 .inbox {
   --inbox-gutter: clamp(var(--mp-space-16), 3vw, var(--mp-space-32));
   container-type: inline-size;
@@ -22,15 +22,44 @@
 }
 .headingTitle {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--mp-space-4) var(--mp-space-12);
+}
+.titleWithHelp {
+  display: inline-flex;
+  align-items: center;
+}
+.titleWithHelp .helpButton {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--mp-radius-full);
+}
+.guideList {
+  display: grid;
+  gap: var(--mp-space-16);
+  margin: 0;
+}
+.guideList > div + div {
+  border-top: 1px solid var(--mp-color-border-subtle);
+  padding-top: var(--mp-space-16);
+}
+.guideList dt {
+  font-size: var(--mp-type-body-m-size);
+  font-weight: var(--mp-type-body-m-strong-weight);
+}
+.guideList dd {
+  margin: var(--mp-space-4) 0 0;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
 }
 .filter {
   min-height: 44px;
 }
 .summary,
-.kind,
+.readState,
 .meta {
   font-size: var(--mp-type-caption-size);
   line-height: var(--mp-type-caption-line-height);
@@ -76,17 +105,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.kind,
+.titleRow,
 .schedule,
-.meta,
-.actions {
+.meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--mp-space-8);
-}
-.kind {
-  font-weight: var(--mp-type-label-s-weight);
 }
 .readState {
   display: inline-flex;
@@ -104,10 +129,16 @@
   color: var(--mp-color-text-accent);
 }
 .content h3 {
-  margin: var(--mp-space-4) 0;
+  margin: 0;
   font-size: var(--mp-type-h2-size);
   line-height: var(--mp-type-h2-line-height);
   font-weight: var(--mp-type-h2-weight);
+}
+.customer {
+  margin: var(--mp-space-4) 0;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
 }
 .schedule {
   gap: var(--mp-space-4);
@@ -132,12 +163,14 @@
   margin-top: var(--mp-space-8);
 }
 .actions {
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(7.25rem, 1fr);
   align-self: center;
-  gap: var(--mp-space-4);
+  gap: var(--mp-space-8);
 }
 .actions > button[data-size] {
   min-height: 44px;
+  padding-inline: var(--mp-space-8);
 }
 .error {
   grid-column: 1 / -1;
@@ -148,7 +181,7 @@
 }
 @container (min-width: 47rem) {
   .item {
-    grid-template-columns: auto minmax(0, 1fr) 8rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     padding-block: var(--mp-space-16);
   }
@@ -162,7 +195,7 @@
     grid-column: 1 / -1;
   }
   .actions {
-    align-items: end;
+    grid-template-columns: repeat(2, 7.25rem);
   }
 }
 @container (max-width: 36rem) {
@@ -184,7 +217,10 @@
   }
   .typeIcon {
     position: absolute;
-    inset: var(--mp-space-16) auto auto var(--inbox-gutter);
+    inset-inline-start: var(--inbox-gutter);
+    inset-block-start: calc(
+      var(--mp-space-16) + (var(--mp-type-h2-line-height) - var(--mp-space-20)) / 2
+    );
     width: var(--mp-space-20);
     height: var(--mp-space-20);
   }
@@ -192,12 +228,11 @@
     width: var(--mp-space-12);
     height: var(--mp-space-12);
   }
-  .kind {
-    min-height: var(--mp-space-20);
+  .titleRow {
     padding-inline-start: calc(var(--mp-space-20) + var(--mp-space-8));
   }
   .actions {
-    flex-direction: row;
-    gap: var(--mp-space-8);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 15rem);
   }
 }

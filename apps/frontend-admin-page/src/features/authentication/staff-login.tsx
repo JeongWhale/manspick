@@ -1,6 +1,7 @@
 // 직원 아이디와 비밀번호로 로그인하고 설정된 환경에서 이메일 링크와 시연 계정을 지원합니다.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { StaffRole } from '@manspick/domain';
+import type { StaffLoginOptionsDTO } from '@manspick/contracts';
 import { Button, Notice } from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { api } from '@manspick/web/client';
@@ -16,15 +17,13 @@ type Props = {
   notice?: string;
 };
 
-type LoginOptions = {
-  demo: boolean;
-  email: boolean;
-  fixtureAccounts?: boolean;
-  staffWorkspace?: 'demo';
-};
-
 const showTestAccounts =
   process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SHOW_TEST_ACCOUNTS !== 'false';
+
+const publicAccounts = roles.map(({ id, label }) => ({
+  name: label,
+  username: id === 'admin' ? 'ceo' : id,
+}));
 
 function subscribeToLink(notify: () => void) {
   window.addEventListener('hashchange', notify);
@@ -43,14 +42,17 @@ export function StaffLogin({ busy, error, onLogin, onDemoLogin, token, notice }:
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [emailLogin, setEmailLogin] = useState(false);
-  const [options, setOptions] = useState<LoginOptions>();
+  const [options, setOptions] = useState<StaffLoginOptionsDTO>();
+  const accounts = options?.fixtureAccounts
+    ? publicAccounts
+    : showTestAccounts && options?.localTestAccounts;
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [message, setMessage] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    api<LoginOptions>('/auth/staff/options', { signal: controller.signal })
+    api<StaffLoginOptionsDTO>('/auth/staff/options', { signal: controller.signal })
       .then(setOptions)
       .catch(() => {
         if (!controller.signal.aborted) setOptions({ demo: false, email: false });
@@ -116,7 +118,7 @@ export function StaffLogin({ busy, error, onLogin, onDemoLogin, token, notice }:
           <Button type="submit" loading={busy} disabled={busy}>
             로그인
           </Button>
-          {options?.fixtureAccounts || showTestAccounts ? (
+          {accounts && accounts.length > 0 ? (
             <table className={styles.testAccounts}>
               <caption>
                 {options?.staffWorkspace === 'demo'
@@ -127,22 +129,19 @@ export function StaffLogin({ busy, error, onLogin, onDemoLogin, token, notice }:
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">역할</th>
+                  <th scope="col">{options?.fixtureAccounts ? '역할' : '직원'}</th>
                   <th scope="col">아이디</th>
                   <th scope="col">{options?.fixtureAccounts ? '비밀번호' : '초기 비밀번호'}</th>
                 </tr>
               </thead>
               <tbody>
-                {roles.map(({ id: role, label }) => {
-                  const username = role === 'admin' ? 'ceo' : role;
-                  return (
-                    <tr key={role}>
-                      <th scope="row">{label}</th>
-                      <td>{username}</td>
-                      <td>{username}</td>
-                    </tr>
-                  );
-                })}
+                {accounts.map(({ name, username }) => (
+                  <tr key={username}>
+                    <th scope="row">{name}</th>
+                    <td>{username}</td>
+                    <td>{username}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           ) : (

@@ -27,8 +27,10 @@ export const States: Story = {
       backgroundColor: 'rgb(45, 118, 246)',
       color: 'rgb(255, 255, 255)',
     });
-    const booked = within(canvasElement).getByRole('button', { name: /17 일정 있음/ });
+    const booked = within(canvasElement).getByRole('button', { name: /17 Today 일정 있음/ });
     await expect(booked).toBeDisabled();
+    await expect(booked).toHaveAttribute('aria-current', 'date');
+    await expect(within(booked).getByText('Today')).toBeVisible();
     await expect(within(booked).getByText('일정 있음')).toBeVisible();
   },
 
@@ -37,7 +39,14 @@ export const States: Story = {
       <DateCell day={14} aria-label="11월 14일" />
       <DateCell day={15} selected marker aria-label="11월 15일" />
       <DateCell day={16} today aria-label="11월 16일" />
-      <DateCell day={17} disabled caption="일정 있음" aria-label="11월 17일" />
+      <DateCell
+        day={17}
+        today
+        todayLabel="Today"
+        disabled
+        caption="일정 있음"
+        aria-label="11월 17일"
+      />
     </Stack>
   ),
 };

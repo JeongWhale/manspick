@@ -2,7 +2,19 @@
 import { BOARD_STAGE_LABELS, DomainError } from '@manspick/domain';
 import type { StaffRole } from '@manspick/domain';
 import type { Actor, ShootDetail, TemplateRules } from '@manspick/contracts';
-import { objectValue } from '../settings/values.ts';
+import { objectValue, safeUrl } from '../settings/values.ts';
+
+const staffFields = new Set(['예약링크', '다운로드링크', '다운로드비밀번호', '인스타그램']);
+
+export interface TransferAccount {
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
+export function manualChannelOnly(key: string) {
+  return key === 'manual-kmong-review' || key === 'manual-partner-intro';
+}
 
 export function templateRules(value: unknown): TemplateRules {
   const data = objectValue(value);
@@ -46,10 +58,19 @@ export function matchesTemplate(
   );
 }
 
-export function renderTemplate(body: string, shoot: ShootDetail) {
+export function prepareTemplate(
+  body: string,
+  shoot: ShootDetail,
+  approved: boolean,
+  transferAccount: TransferAccount | null,
+  input?: unknown,
+) {
   const date = shoot.startsAt ? new Date(shoot.startsAt) : null;
   const values: Record<string, string | undefined> = {
     고객명: shoot.customerName,
+    입금은행: transferAccount?.bankName,
+    입금계좌: transferAccount?.accountNumber,
+    예금주: transferAccount?.accountHolder,
     촬영일: date
       ? new Intl.DateTimeFormat('ko-KR', {
           month: 'numeric',
@@ -65,7 +86,7 @@ export function renderTemplate(body: string, shoot: ShootDetail) {
           timeZone: 'Asia/Seoul',
         }).format(date)
       : undefined,
-    장소: shoot.preparation?.location.meetingPlace,
+    장소: shoot.confirmedSchedule?.location || shoot.preparation?.location.meetingPlace,
     디렉터: shoot.directorName ?? undefined,
     패키지: shoot.packageName,
     의상벌수: String(shoot.package.outfits),
@@ -73,9 +94,53 @@ export function renderTemplate(body: string, shoot: ShootDetail) {
       .map((addon) => `${addon.name}${addon.quantity > 1 ? ` ${addon.quantity}개` : ''}`)
       .join(' · '),
   };
-  return body
-    .split('\n')
-    .filter((line) => !line.includes('{부가서비스}') || Boolean(values.부가서비스))
-    .join('\n')
-    .replace(/\{([^{}]+)\}/g, (match, name: string) => values[name] ?? match);
+  const variables: Record<string, string> = {};
+  const missing = new Set<string>();
+  const manualVariables = [
+    ...new Set(
+      Array.from(body.matchAll(/#?\{([^{}\r\n]+)\}/g), ([, name]) => name!).filter((name) =>
+        staffFields.has(name),
+      ),
+    ),
+  ];
+  for (const [name, value] of Object.entries(input === undefined ? {} : objectValue(input))) {
+    if (
+      !manualVariables.includes(name) ||
+      typeof value !== 'string' ||
+      /[\r\n]/.test(value) ||
+      value.length > (name.includes('링크') ? 2000 : 200)
+    )
+      throw new DomainError(
+        'INVALID_VARIABLES',
+        '이 안내에서 입력할 수 있는 고객별 값과 형식을 확인해주세요.',
+      );
+    const text = value.trim();
+    if (text && (name.includes('링크') || (name === '인스타그램' && text.includes('://'))))
+      safeUrl(text);
+    values[name] = text;
+  }
+  const source =
+    approved || values.부가서비스
+      ? body
+      : body
+          .split('\n')
+          .filter((line) => !line.includes('{부가서비스}'))
+          .join('\n');
+
+  function substitute(match: string, name: string) {
+    const value = Object.hasOwn(values, name) && values[name];
+    if (!value) {
+      missing.add(name);
+      return match;
+    }
+    variables['#{' + name + '}'] = value;
+    return value;
+  }
+
+  const fields = /#?\{([^{}\r\n]+)\}/g;
+  const renderedBody = source.replace(fields, substitute);
+  const historyBody = source.replace(fields, (match, name: string) =>
+    staffFields.has(name) ? '[' + name + ' 비공개]' : substitute(match, name),
+  );
+  return { renderedBody, historyBody, variables, manualVariables, missing: [...missing] };
 }

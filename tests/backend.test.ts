@@ -23,6 +23,7 @@ import type {
   ShootDetail,
   SettingsHistoryEntryDTO,
   StaffAccountDTO,
+  StaffLoginOptionsDTO,
 } from '@manspick/contracts';
 
 test('staff roles manage accounts, revoke credentials and write audit history', async () => {
@@ -193,6 +194,25 @@ test('revoking an administrator session also blocks its pending account mutation
     resume();
   }
   await expectError(await pending, 409, 'CONFLICT');
+});
+
+test('local admin login hints show only active test accounts with their configured test usernames', async () => {
+  const { api, db } = setup();
+  await ceoLogin(api, db);
+  db.database.exec(`
+    UPDATE staff SET username='private-login',password_hash='configured' WHERE id='demo-director';
+    UPDATE staff SET username='staff',password_hash='configured',active=0 WHERE id='demo-staff';
+  `);
+  const path = '/api/auth/staff/options';
+  const options = async (surface: string) => {
+    const response = await api(path, { surface });
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { data: StaffLoginOptionsDTO }).data;
+  };
+  assert.deepEqual((await options('admin')).localTestAccounts, [
+    { name: '데모 대표', username: 'ceo' },
+  ]);
+  assert.equal((await options('user')).localTestAccounts, undefined);
 });
 
 test('staff email links require an active allowlisted employee and can only be used once', async () => {
@@ -1381,10 +1401,30 @@ test('manual templates filter by persisted conditions and allow staff to access 
   const data = (await response.json()) as {
     data: { templates: { key: string; renderedBody: string; sent: boolean }[] };
   };
-  assert.equal(data.data.templates.length, 1);
-  assert.equal(data.data.templates[0]?.key, '06-preparation');
-  assert.ok(data.data.templates[0]?.renderedBody.includes('박test님'));
-  assert.ok(data.data.templates[0]?.renderedBody.includes('의상 2벌'));
+  const preparation = data.data.templates.find(({ key }) => key === '06-preparation');
+  assert.ok(preparation?.renderedBody.includes('박test님'));
+  assert.ok(preparation?.renderedBody.includes('의상 2벌'));
+  assert.ok(data.data.templates.some(({ key }) => key === 'manual-photo-reminder'));
+  const preview = await api(`${path}/manual-photo-welcome/preview`, {
+    method: 'POST',
+    cookie: director,
+    body: { variables: { 인스타그램: '@manspick' } },
+  });
+  assert.equal(preview.status, 200);
+  const { data: previewData } = (await preview.json()) as {
+    data: { renderedBody: string; sendUnavailableReason: string | null };
+  };
+  assert.ok(previewData.renderedBody.includes('@manspick'));
+  assert.ok(previewData.sendUnavailableReason);
+  await expectError(
+    await api(`${path}/manual-photo-welcome/send`, {
+      method: 'POST',
+      cookie: customer,
+      body: { previewToken: 'invalid' },
+    }),
+    403,
+    'FORBIDDEN',
+  );
   const complete = () =>
     api(`${path}/06-preparation/complete`, { method: 'POST', cookie: director, body: {} });
   assert.equal((await complete()).status, 200);
@@ -1414,9 +1454,9 @@ test('manual templates filter by persisted conditions and allow staff to access 
     200,
   );
   const filtered = (await (await api(path, { cookie: director })).json()) as {
-    data: { templates: unknown[] };
+    data: { templates: { key: string }[] };
   };
-  assert.equal(filtered.data.templates.length, 0);
+  assert.ok(!filtered.data.templates.some(({ key }) => key === '06-preparation'));
   const history = (await (await api('/api/settings/history', { cookie: admin })).json()) as {
     data: { items: SettingsHistoryEntryDTO[] };
   };

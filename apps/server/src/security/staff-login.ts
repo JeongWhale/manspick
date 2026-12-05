@@ -1,8 +1,8 @@
 // 사전에 등록된 활성 직원에게 이메일 로그인 링크를 보내고 한 번만 사용하게 합니다.
 import { DomainError, isStaffRole } from '@manspick/domain';
 import type { StaffRole } from '@manspick/domain';
-import type { Actor } from '@manspick/contracts';
-import { batch, first, statement } from '../database/statements.ts';
+import type { Actor, StaffLoginOptionsDTO } from '@manspick/contracts';
+import { batch, first, rows, statement } from '../database/statements.ts';
 import { staffDemoReady } from '../database/staff-demo-storage.ts';
 import { appOrigin, isAdminTestRequest, localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
@@ -39,14 +39,25 @@ function emailConfig(env: Env) {
   return { origin, email: env.EMAIL, from, domain };
 }
 
-export async function staffLoginOptions(request: Request, env: Env) {
+export async function staffLoginOptions(request: Request, env: Env): Promise<StaffLoginOptionsDTO> {
   const config = emailConfig(env);
   const fixtures = await staffFixturesReady(request, env);
+  const local = localDemo(request, env);
   return {
+    ...(local &&
+      request.headers.get('X-Manspick-Surface') === 'admin' && {
+        localTestAccounts: await rows<{ name: string; username: string }>(
+          env,
+          `SELECT name,username FROM staff WHERE active=1 AND password_hash IS NOT NULL
+           AND (id,username) IN (('demo-admin','ceo'),('demo-staff','staff'),
+             ('demo-director','director1'),('demo-board-director-2','director2'))
+           ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'staff' THEN 2 ELSE 3 END, username`,
+        ),
+      }),
     ...(fixtures && { fixtureAccounts: true }),
     ...(fixtures && (await staffDemoReady(env)) && { staffWorkspace: 'demo' as const }),
     demo: Boolean(
-      (localDemo(request, env) || isAdminTestRequest(request, env)) &&
+      (local || isAdminTestRequest(request, env)) &&
       (await first(env, `SELECT 1 FROM staff WHERE id='demo-'||role AND ${demoAccount} LIMIT 1`)),
     ),
     email: Boolean(config && config.origin === new URL(request.url).origin),

@@ -40,8 +40,11 @@ test('template condition chips and customer selects preserve draft and save beha
           import { createRoot } from 'react-dom/client';
           import '@manspick/design-system/styles';
           import { Templates } from '/apps/frontend-admin-page/src/features/operations/templates.tsx';
+          import { ShootMessages } from '/apps/frontend-admin-page/src/features/shoot-detail/messages.tsx';
           const role = new URLSearchParams(location.search).get('role') ?? 'admin';
-          createRoot(document.getElementById('root')).render(React.createElement(Templates, { role }));`;
+          createRoot(document.getElementById('root')).render(location.search === '?messages'
+            ? React.createElement(ShootMessages, { shoot: { id: 'demo', stage: 4 } })
+            : React.createElement(Templates, { role }));`;
         },
       },
     ],
@@ -50,7 +53,8 @@ test('template condition chips and customer selects preserve draft and save beha
     server: {
       host: '127.0.0.1',
       port: 0,
-      watch: { ignored: ['**/.next/**', '**/.local/**', '**/.open-next/**', '**/.wrangler/**'] },
+      hmr: false,
+      watch: null,
     },
   });
   let browser;
@@ -134,10 +138,12 @@ test('template condition chips and customer selects preserve draft and save beha
       await route.fulfill({ json: { data } });
     });
     await page.goto(`${server.resolvedUrls.local[0]}template-test`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 30_000,
+      waitUntil: 'commit',
+      timeout: 120_000,
     });
-    await page.getByRole('textbox', { name: '템플릿 제목', exact: true }).waitFor();
+    await page
+      .getByRole('textbox', { name: '템플릿 제목', exact: true })
+      .waitFor({ timeout: 120_000 });
     const picker = page.getByRole('button', { name: '패키지 조건 선택', exact: true });
     const dialog = page.getByRole('dialog', { name: '패키지 노출 조건', exact: true });
     const legacy = page.getByRole('button', { name: /패키지.*legacy.*제거/ });
@@ -250,6 +256,129 @@ test('template condition chips and customer selects preserve draft and save beha
       assert.ok(await picker.isEnabled());
       assert.ok(await page.getByRole('button', { name: '+ 템플릿 추가', exact: true }).isVisible());
     }
+    let accepted = false;
+    let manuallyConfirmed = false;
+    const sendRequests = [];
+    const body = '테스트 고객님, 촬영 장소를 확인해 주세요.';
+    await page.route(/\/api\/shoots\/demo\/messages(?:\/|$)/, async (route) => {
+      if (route.request().url().endsWith('/legacy/complete')) {
+        manuallyConfirmed = true;
+        return route.fulfill({
+          json: { data: { id: 'demo-manual', state: 'manually_confirmed' } },
+        });
+      }
+      if (route.request().url().endsWith('/manual-download/preview')) {
+        const { variables } = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            data: {
+              renderedBody: `고객님, 보정본을 확인해 주세요. ${variables.다운로드링크}`,
+              previewToken: 'preview-of-download',
+              sendUnavailableReason: null,
+              missingVariables: [],
+              recipient: { name: '테스트 고객', phoneMasked: '010-****-0000' },
+            },
+          },
+        });
+      }
+      if (route.request().method() === 'POST') {
+        assert.ok(route.request().url().endsWith('/approved/send'));
+        sendRequests.push(route.request().postDataJSON());
+        accepted = true;
+        return route.fulfill({ json: { data: { id: 'demo-message', state: 'accepted' } } });
+      }
+      const available = {
+        key: 'approved',
+        title: '장소 안내',
+        renderedBody: body,
+        sent: accepted,
+        condition: '촬영 전',
+        deliveryState: accepted ? 'accepted' : null,
+        sendUnavailableReason: null,
+        previewToken: accepted ? null : 'preview-of-demo',
+        manualVariables: [],
+      };
+      return route.fulfill({
+        json: {
+          data: {
+            recipient: { name: '테스트 고객', phoneMasked: '010-****-0000' },
+            templates: [
+              available,
+              {
+                ...available,
+                key: 'legacy',
+                title: '기존 수동 안내',
+                renderedBody: '설문 주소 {OS링크}',
+                missingVariables: ['OS링크'],
+                previewToken: null,
+                sent: manuallyConfirmed,
+                deliveryState: manuallyConfirmed ? 'manually_confirmed' : null,
+              },
+              {
+                ...available,
+                key: 'unapproved',
+                title: '새 안내',
+                sendUnavailableReason: '승인된 템플릿 ID를 연결해주세요.',
+                previewToken: null,
+              },
+              {
+                ...available,
+                key: 'manual-download',
+                title: '보정본 전달',
+                manualVariables: ['다운로드링크'],
+                previewToken: null,
+              },
+            ],
+            items: accepted
+              ? [
+                  {
+                    id: 'demo-message',
+                    kind: 'kakao:approved',
+                    body,
+                    state: 'accepted',
+                    sendAt: '2026-12-05T03:00:00Z',
+                  },
+                ]
+              : [],
+          },
+        },
+      });
+    });
+    await page.goto(`${server.resolvedUrls.local[0]}template-test?messages`);
+    await page.getByRole('button', { name: '카카오톡 안내 보기' }).click();
+    const messages = page.getByRole('dialog', { name: '고객 안내 메시지' });
+    const selection = messages.getByLabel('보낼 안내');
+    await selection.selectOption('legacy');
+    await messages.getByText('설문 주소 {OS링크}').waitFor();
+    await messages.getByRole('checkbox', { name: '카카오채널 발송 완료' }).click();
+    await messages.getByText('카카오채널에서 직접 보낸 내역을 기록했습니다.').waitFor();
+    assert.equal(manuallyConfirmed, true);
+    await selection.selectOption('unapproved');
+    const send = messages.getByRole('button', { name: '카카오 알림톡 발송' });
+    assert.ok(await send.isDisabled());
+    await messages.getByText('승인된 템플릿 ID를 연결해주세요.').waitFor();
+    await selection.selectOption('manual-download');
+    const field = messages.getByLabel('다운로드링크');
+    const prepare = messages.getByRole('button', { name: '입력한 값으로 미리보기' });
+    assert.ok(await prepare.isDisabled());
+    await field.fill('https://example.com/customer-file');
+    await prepare.click();
+    await messages
+      .getByText('고객님, 보정본을 확인해 주세요. https://example.com/customer-file')
+      .waitFor();
+    assert.ok(await send.isEnabled());
+    await field.fill('https://example.com/next-file');
+    assert.equal(await send.count(), 0);
+    await selection.selectOption('approved');
+    await messages.getByText('받는 고객 · 테스트 고객 · 010-****-0000').waitFor();
+    await messages.getByText(body, { exact: true }).waitFor();
+    assert.equal(sendRequests.length, 0);
+    await send.click();
+    await messages.getByText('솔라피가 알림톡 발송 요청을 접수했습니다.').waitFor();
+    await messages.getByRole('heading', { name: '알림 기록' }).waitFor();
+    assert.equal(await send.count(), 0);
+    assert.equal(sendRequests.length, 1);
+    assert.equal(sendRequests[0].previewToken, 'preview-of-demo');
   } finally {
     releaseSave?.();
     await browser?.close();

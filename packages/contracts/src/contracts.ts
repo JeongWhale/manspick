@@ -23,6 +23,14 @@ export interface SessionDTO {
   shootId?: string;
 }
 
+export interface StaffLoginOptionsDTO {
+  demo: boolean;
+  email: boolean;
+  fixtureAccounts?: boolean;
+  staffWorkspace?: 'demo';
+  localTestAccounts?: { name: string; username: string }[];
+}
+
 export interface BookingResultDTO {
   accepted: boolean;
   message: string;
@@ -168,7 +176,6 @@ export interface TimelineDTO {
   reason: string;
   createdAt: string;
 }
-
 export interface ShootTimelinePageDTO {
   items: TimelineDTO[];
   nextCursor?: string;
@@ -246,7 +253,26 @@ export interface MessageTemplateDTO {
   active: boolean;
   condition: string;
   auto: boolean;
+  solapiTemplateId?: string | null;
   rules?: TemplateRules;
+}
+
+export type KakaoDeliveryState =
+  'accepted' | 'manually_confirmed' | 'submitting' | 'unknown' | 'retryable' | 'rejected';
+
+export interface ShootMessagesDTO {
+  recipient: { name: string; phoneMasked: string };
+  items: { id: string; kind: string; body: string; state: string; sendAt: string }[];
+  templates: (MessageTemplateDTO & {
+    renderedBody: string;
+    notificationId: string | null;
+    sent: boolean;
+    deliveryState: KakaoDeliveryState | null;
+    sendUnavailableReason: string | null;
+    previewToken: string | null;
+    manualVariables: string[];
+    missingVariables: string[];
+  })[];
 }
 
 export interface TemplateRules {

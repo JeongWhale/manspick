@@ -70,7 +70,7 @@ export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
       </section>
       <div className={styles.overviewGrid}>
         <BookingCampaign shoot={shoot} busy={busy} perform={perform} />
-        <ShootMessages shootId={shoot.id} />
+        <ShootMessages key={shoot.id} shoot={shoot} />
       </div>
     </div>
   );

@@ -137,6 +137,7 @@ export function MyDaysOff() {
                   caption={booked ? '일정 있음' : undefined}
                   data-booked={booked || undefined}
                   today={date === today}
+                  todayLabel="Today"
                   selected={selected}
                   disabled={saving || (booked && !selected)}
                   aria-label={`${monthNumber}월 ${day}일 · ${booked && !selected ? '근무 불가일 등록 불가' : action}`}

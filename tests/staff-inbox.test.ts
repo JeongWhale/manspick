@@ -58,11 +58,19 @@ test('personal inbox counts all visible unread notifications and reads one witho
   assert.equal(first.unreadCount, 100);
   assert.equal(new Date(first.readAt).toISOString(), first.readAt);
   assert.deepEqual(delivery(), before);
-  assert.equal((await staffInbox(env, staff, null)).items[0]?.readAt, first.readAt);
+  assert.ok((await staffInbox(env, staff, null)).items.every((item) => item.readAt === null));
   assert.ok(firstPage.nextCursor);
+  // 첫 페이지의 마지막 알림을 확인한 후에도 가장 오래된 미확인 건이 다음에 나옵니다.
+  await readStaffInboxItem(env, staff, 'notice-002');
   const secondPage = await staffInbox(env, staff, firstPage.nextCursor);
   assert.deepEqual(
     secondPage.items.map(({ id }) => id),
+    ['notice-001', 'notice-101', 'notice-002'],
+  );
+  assert.equal(secondPage.items[1]?.readAt, first.readAt);
+  const legacyPage = await staffInbox(env, staff, 'notice-002');
+  assert.deepEqual(
+    legacyPage.items.map(({ id }) => id),
     ['notice-001'],
   );
   assert.equal(secondPage.nextCursor, undefined);
@@ -96,8 +104,8 @@ test('unread inbox paginates only the current employee’s unread notifications 
     firstPage.items.map(({ id }) => id),
     Array.from({ length: 100 }, (_, i) => `filtered-${String(201 - 2 * i).padStart(3, '0')}`),
   );
-  assert.equal(firstPage.nextCursor, 'filtered-003');
-  await readStaffInboxItem(env, staff, firstPage.nextCursor);
+  assert.ok(firstPage.nextCursor);
+  await readStaffInboxItem(env, staff, 'filtered-003');
   const lastPage = await staffInbox(env, staff, firstPage.nextCursor, true);
   assert.deepEqual(
     lastPage.items.map(({ id }) => id),
@@ -105,6 +113,21 @@ test('unread inbox paginates only the current employee’s unread notifications 
   );
   assert.equal(lastPage.unreadCount, 100);
   assert.equal(lastPage.nextCursor, undefined);
+});
+
+test('unread and read groups each sort by receipt time, including after a read', async (t) => {
+  const { db, env } = setup();
+  t.after(() => db.close());
+  db.exec(`DELETE FROM staff_notifications WHERE staff_id='demo-staff';
+    INSERT INTO staff_notifications(id,booking_id,staff_id,kind,body,created_at,read_at) VALUES
+    ('a-new','demo-preparation','demo-staff','assignment','알림','2026-12-03 09:00:00',NULL),
+    ('z-old','demo-preparation','demo-staff','assignment','알림','2026-12-01 09:00:00',NULL),
+    ('a-read','demo-preparation','demo-staff','assignment','알림','2026-12-04 09:00:00','2026-12-04 10:00:00'),
+    ('z-read','demo-preparation','demo-staff','assignment','알림','2026-12-02 09:00:00','2026-12-05 10:00:00')`);
+  const ids = async () => (await staffInbox(env, staff, null)).items.map(({ id }) => id);
+  assert.deepEqual(await ids(), ['a-new', 'z-old', 'a-read', 'z-read']);
+  await readStaffInboxItem(env, staff, 'a-new');
+  assert.deepEqual(await ids(), ['z-old', 'a-read', 'a-new', 'z-read']);
 });
 
 test('demo and operational inboxes keep independent read states for the same staff and notification IDs', async (t) => {

@@ -1,4 +1,4 @@
-// 안내 템플릿을 저장하고 실제 외부 발송 없이 알림의 수동 처리 이력을 남깁니다.
+// 안내 본문과 승인된 알림톡 ID를 저장하고 수동 처리한 알림을 기록합니다.
 import { DomainError } from '@manspick/domain';
 import type { Actor, MessageTemplateDTO, TemplateRules } from '@manspick/contracts';
 import { batch, first, rows, statement } from '../database/statements.ts';
@@ -10,7 +10,7 @@ import { optionalText } from '../settings/values.ts';
 import { parseJSON } from '../shared/json.ts';
 import { auditStatement } from './audit.ts';
 import { timelineStatement } from './records.ts';
-import { templateRules } from './template-rules.ts';
+import { manualChannelOnly, templateRules } from './template-rules.ts';
 
 export async function templates(env: Env, actor: Actor) {
   director(actor);
@@ -21,10 +21,11 @@ export async function templates(env: Env, actor: Actor) {
     active: number;
     condition: string;
     auto: number;
+    solapiTemplateId: string | null;
     rulesJson: string | null;
   }>(
     env,
-    "SELECT m.key,m.title,m.body,m.auto,t.rules_json AS rulesJson,COALESCE(t.active,1) AS active,COALESCE(t.condition_text,'') AS condition FROM message_templates m LEFT JOIN template_settings t ON t.template_key=m.key ORDER BY m.key",
+    "SELECT m.key,m.title,m.body,m.auto,m.solapi_template_id AS solapiTemplateId,t.rules_json AS rulesJson,COALESCE(t.active,1) AS active,COALESCE(t.condition_text,'') AS condition FROM message_templates m LEFT JOIN template_settings t ON t.template_key=m.key ORDER BY m.key",
   );
   return {
     items: items.map(({ rulesJson, ...item }): MessageTemplateDTO => ({
@@ -51,14 +52,39 @@ export async function saveTemplate(
     throw new DomainError('INVALID_INPUT', '활성 여부를 확인해주세요.');
   const condition = optionalText(body.condition, 1000);
   const rules = body.rules === undefined ? undefined : templateRules(body.rules);
-  const previous = await first(env, 'SELECT title,body FROM message_templates WHERE key=?', key);
+  const previous = await first<{ title: string; body: string; solapiTemplateId: string | null }>(
+    env,
+    'SELECT title,body,solapi_template_id AS solapiTemplateId FROM message_templates WHERE key=?',
+    key,
+  );
+  const requestedId = optionalText(body.solapiTemplateId, 100) || null;
+  if (requestedId && manualChannelOnly(key))
+    throw new DomainError('MANUAL_ONLY', '이벤트·제휴 안내는 카카오톡 채널에서 직접 보내주세요.');
+  if (requestedId && !/^[a-zA-Z0-9_-]+$/.test(requestedId))
+    throw new DomainError('INVALID_INPUT', '솔라피에서 승인된 템플릿 ID를 확인해주세요.');
+  if (
+    previous &&
+    previous.body !== text &&
+    requestedId &&
+    requestedId === previous.solapiTemplateId
+  )
+    throw new DomainError(
+      'TEMPLATE_CHANGED',
+      '본문이 변경되었습니다. 변경된 문구의 승인 ID를 입력하거나 기존 ID를 비워주세요.',
+      409,
+    );
+  const solapiTemplateId =
+    body.solapiTemplateId === undefined && previous?.body === text
+      ? previous.solapiTemplateId
+      : requestedId;
   await batch(env, [
     statement(
       env,
-      'INSERT INTO message_templates(key,title,body) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET title=excluded.title,body=excluded.body',
+      'INSERT INTO message_templates(key,title,body,solapi_template_id) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET title=excluded.title,body=excluded.body,solapi_template_id=excluded.solapi_template_id',
       key,
       title,
       text,
+      solapiTemplateId,
     ),
     statement(
       env,
@@ -73,7 +99,7 @@ export async function saveTemplate(
       targetType: 'template',
       targetId: key,
       previous,
-      next: { title, body: text, active: body.active, condition, rules },
+      next: { title, body: text, active: body.active, condition, rules, solapiTemplateId },
     }),
   ]);
   return templates(env, actor);

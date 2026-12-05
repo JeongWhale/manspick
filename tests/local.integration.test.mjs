@@ -49,18 +49,39 @@ async function request(base, path, { cookie, body, method = 'GET', origin, heade
   };
 }
 
+test('local directors log in separately and see their own assigned fixture shoot', async () => {
+  const legacy = await request(admin, '/auth/staff/login', {
+    method: 'POST',
+    origin: 'http://localhost:3002',
+    body: { username: 'director', password: 'director' },
+  });
+  assert.equal(legacy.response.status, 401);
+  for (const [staffId, booking] of [
+    ['demo-director', 'demo-schedule-1'],
+    ['demo-board-director-2', 'demo-schedule-2'],
+  ]) {
+    const login = await staffLogin(staffId);
+    assert.equal(login.response.status, 200);
+    assert.equal(login.json.data.actor.id, staffId);
+    const mine = await request(admin, '/shoots?mine=true', { cookie: login.cookie });
+    assert.equal(mine.response.status, 200);
+    assert.deepEqual(
+      mine.json.data.shoots.filter(({ id }) => id.startsWith('demo-schedule-')).map(({ id }) => id),
+      [booking],
+    );
+  }
+});
+
 test('prepaid order, survey and director confirmation share one booking across customer and admin', async () => {
   const customerPost = (path, body, cookie) =>
     request(user, path, { method: 'POST', body, cookie, origin: 'http://localhost:3001' });
   const staffPost = (path, body, cookie) =>
     request(admin, path, { method: 'POST', body, cookie, origin: 'http://localhost:3002' });
-  const [manager, director, calendar] = await Promise.all([
+  const [manager, calendar] = await Promise.all([
     staffLogin('demo-admin'),
-    staffLogin('demo-director'),
     request(user, '/availability?packageId=one'),
   ]);
   assert.equal(manager.response.status, 200);
-  assert.equal(director.response.status, 200);
   assert.equal(calendar.response.status, 200);
   const options = calendar.json.data.days
     .flatMap(({ date, slots }) =>
@@ -109,6 +130,8 @@ test('prepaid order, survey and director confirmation share one booking across c
     const base = initial.json.data.payments.find((p) => p.kind === 'base');
     assert.equal(base.state, 'confirmed');
     const staffAct = (body, cookie = manager.cookie) => staffPost(route + '/actions', body, cookie);
+    const director = await staffLogin(initial.json.data.directorId);
+    assert.equal(director.response.status, 200);
     const form = new FormData();
     form.set('kind', 'survey');
     form.set('shootId', shootId);

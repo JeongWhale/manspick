@@ -27,6 +27,7 @@ import { api } from '@manspick/web/client';
 import { PageHeading } from '../workspace/page-heading';
 import { useShootList } from '../workspace/use-shoot-list';
 import { ShootListControls } from '../workspace/shoot-list-controls';
+import { shootHref } from '../workspace/model';
 import { templateMatches } from './template-model';
 import styles from './management.module.css';
 import templateStyles from './template-conditions.module.css';
@@ -41,6 +42,13 @@ const variables = [
   '의상벌수',
   '부가서비스',
   'OS링크',
+  '입금은행',
+  '입금계좌',
+  '예금주',
+  '예약링크',
+  '인스타그램',
+  '다운로드링크',
+  '다운로드비밀번호',
 ];
 const emptyRules: TemplateRules = { stages: [], packageIds: [], addonIds: [], roles: [] };
 const roleOptions = [
@@ -145,6 +153,10 @@ export function Templates({ role }: { role: StaffRole }) {
   function edit(next: MessageTemplateDTO) {
     setDraft(next);
     setSuccess('');
+  }
+
+  function editBody(body: string) {
+    if (draft) edit({ ...draft, body, solapiTemplateId: null });
   }
 
   async function save() {
@@ -326,7 +338,7 @@ export function Templates({ role }: { role: StaffRole }) {
                     size="sm"
                     variant="secondary"
                     key={variable}
-                    onClick={() => edit({ ...draft, body: `${draft.body}{${variable}}` })}
+                    onClick={() => editBody(`${draft.body}{${variable}}`)}
                   >{`{${variable}}`}</Button>
                 ))}
               </div>
@@ -334,8 +346,17 @@ export function Templates({ role }: { role: StaffRole }) {
                 label="안내 본문"
                 className={styles.templateBody}
                 value={draft.body}
-                onValueChange={(body) => edit({ ...draft, body })}
+                onValueChange={editBody}
                 rows={10}
+              />
+              <TextField
+                label="솔라피 승인 템플릿 ID"
+                hint="본문과 변수가 일치하는 승인 템플릿 ID를 입력하세요. ID가 없어도 문구를 복사해 카카오채널에서 보낼 수 있습니다."
+                value={draft.solapiTemplateId ?? ''}
+                disabled={busy}
+                onValueChange={(value) =>
+                  edit({ ...draft, solapiTemplateId: value.trim() || null })
+                }
               />
               <div className={styles.cardHeading}>
                 <span className={styles.muted}>변경 내용은 저장 후 적용됩니다.</span>
@@ -391,9 +412,16 @@ export function Templates({ role }: { role: StaffRole }) {
               </div>
             )}
             <p>
-              선택한 부가서비스가 없으면 해당 변수는 빈 값입니다. 고객 링크 등 없는 값은 중괄호
-              그대로 남습니다. 저장 전 미리보기이며 실제 발송은 하지 않습니다.
+              예약·다운로드 링크, 인스타그램, 다운로드 비밀번호는 고객 안내에서 입력합니다. 입금
+              정보는 발송 전 운영 설정값으로 채워집니다.
             </p>
+            {previewCustomer && applicable && draft && (
+              <a
+                href={`${shootHref(previewCustomer.id)}?messageTemplate=${encodeURIComponent(draft.key)}#customer-messages`}
+              >
+                {previewCustomer.customerName} 고객의 발송 화면 열기
+              </a>
+            )}
           </aside>
         </div>
       )}

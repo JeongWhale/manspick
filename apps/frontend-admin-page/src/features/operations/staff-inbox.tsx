@@ -1,5 +1,5 @@
 // 직원이 내 알림에서 담당 촬영의 배정, 일정과 설문 소식을 확인합니다.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StaffInboxDTO, StaffInboxItemDTO, StaffInboxReadDTO } from '@manspick/contracts';
 import {
   Badge,
@@ -11,6 +11,7 @@ import {
   Switch,
 } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
+import { Dialog } from '@manspick/design-system/patterns';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
 import { staffInboxChanged } from '../shell/inbox-bell';
@@ -19,27 +20,67 @@ import styles from './staff-inbox.module.css';
 
 const notificationTypes: Record<
   StaffInboxItemDTO['kind'],
-  { label: string; icon: IconName; defaultBody?: string }
+  { label: string; icon: IconName; guide: string; defaultBody?: string }
 > = {
-  assignment: { label: '촬영 배정', icon: 'camera', defaultBody: '새 촬영이 배정되었습니다.' },
+  assignment: {
+    label: '촬영 배정',
+    icon: 'camera',
+    guide: '촬영의 디렉터나 CS 담당자로 새로 배정된 직원이 받습니다.',
+    defaultBody: '새 촬영이 배정되었습니다.',
+  },
   schedule_confirmed: {
     label: '촬영 일정 확정',
     icon: 'calendar',
+    guide: '담당 디렉터가 일시와 장소를 확정하면 해당 촬영의 디렉터와 CS 담당자가 받습니다.',
     defaultBody: '담당 촬영 일정이 확정되었습니다.',
   },
-  staff_schedule_updated: { label: '운영팀 일정 확정·변경', icon: 'calendar' },
-  survey_submitted: { label: '설문 제출 완료', icon: 'solar/document-text-bold' },
-  time_options_resubmitted: { label: '희망 일정 재제출', icon: 'clock' },
+  staff_schedule_updated: {
+    label: '운영팀 일정 확정·변경',
+    icon: 'calendar',
+    guide:
+      '대표나 운영 직원이 촬영 일시·장소를 확정하거나 변경하면 담당 디렉터와 CS 담당자가 받습니다.',
+  },
+  survey_submitted: {
+    label: '설문 제출 완료',
+    icon: 'solar/document-text-bold',
+    guide:
+      '디렉터 배정 후, 촬영 일정이 확정되기 전에 고객이 설문을 처음 제출하면 그 디렉터에게 알립니다.',
+  },
+  time_options_resubmitted: {
+    label: '희망 일정 재제출',
+    icon: 'clock',
+    guide: '고객이 기존 희망 일정을 새 후보로 바꿔 제출하면 담당 디렉터가 받습니다.',
+  },
 };
 
+function inboxOrder(a: StaffInboxItemDTO, b: StaffInboxItemDTO) {
+  const group = Number(Boolean(a.readAt)) - Number(Boolean(b.readAt));
+  if (group) return group;
+  const byTime = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  if (byTime) return byTime;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+function appendInboxPage(current: StaffInboxItemDTO[], incoming: StaffInboxItemDTO[]) {
+  const byId = new Map(current.map((item) => [item.id, item]));
+  for (const item of incoming) {
+    const readAt = item.readAt ?? byId.get(item.id)?.readAt ?? null;
+    byId.set(item.id, { ...item, readAt });
+  }
+  return [...byId.values()];
+}
+
 export function StaffInbox() {
+  const [guideOpen, setGuideOpen] = useState(false);
   const [page, setPage] = useState<StaffInboxDTO>();
   const [request, setRequest] = useState({ cursor: '', unreadOnly: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const readRevision = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    const revision = readRevision.current;
     const query = new URLSearchParams();
     if (request.cursor) query.set('cursor', request.cursor);
     if (request.unreadOnly) query.set('unread', '1');
@@ -50,7 +91,12 @@ export function StaffInbox() {
         if (controller.signal.aborted) return;
         setPage((previous) =>
           previous && request.cursor
-            ? { ...next, items: [...previous.items, ...next.items] }
+            ? {
+                ...next,
+                items: appendInboxPage(previous.items, next.items),
+                unreadCount:
+                  revision === readRevision.current ? next.unreadCount : previous.unreadCount,
+              }
             : next,
         );
       })
@@ -71,27 +117,43 @@ export function StaffInbox() {
   }
 
   function confirmRead(id: string, result: StaffInboxReadDTO) {
+    readRevision.current += 1;
     setPage(
       (previous) =>
         previous && {
           ...previous,
           unreadCount: result.unreadCount,
-          items: request.unreadOnly
-            ? previous.items.filter((item) => item.id !== id)
-            : previous.items.map((item) =>
-                item.id === id ? { ...item, readAt: result.readAt } : item,
-              ),
+          items: previous.items.map((item) =>
+            item.id === id ? { ...item, readAt: result.readAt } : item,
+          ),
         },
     );
     window.dispatchEvent(new Event(staffInboxChanged));
   }
 
   const nextCursor = page?.nextCursor;
+  const messages = useMemo(() => {
+    const visible = (page?.items ?? []).filter((item) => !request.unreadOnly || !item.readAt);
+    return visible.sort(inboxOrder);
+  }, [page?.items, request.unreadOnly]);
   return (
     <Panel className={styles.inbox} aria-labelledby="staff-inbox-title">
       <header className={styles.heading}>
         <div className={styles.headingTitle}>
-          <h2 id="staff-inbox-title">내 알림</h2>
+          <div className={styles.titleWithHelp}>
+            <h2 id="staff-inbox-title">내 알림</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={styles.helpButton}
+              aria-label="알림 종류 보기"
+              title="알림 종류 보기"
+              aria-haspopup="dialog"
+              onClick={() => setGuideOpen(true)}
+            >
+              <Icon name="solar/question-circle-bold" size={20} />
+            </Button>
+          </div>
           {page && page.items.length > 0 && (
             <span className={styles.summary} role="status">
               {page.unreadCount > 0 ? (
@@ -111,10 +173,20 @@ export function StaffInbox() {
           onCheckedChange={(checked) => loadPage('', checked)}
         />
       </header>
+      <Dialog open={guideOpen} onOpenChange={setGuideOpen} title="알림 종류">
+        <dl className={styles.guideList}>
+          {Object.entries(notificationTypes).map(([kind, { label, guide }]) => (
+            <div key={kind}>
+              <dt>{label}</dt>
+              <dd>{guide}</dd>
+            </div>
+          ))}
+        </dl>
+      </Dialog>
       {page &&
-        (page.items.length ? (
+        (messages.length ? (
           <ul className={styles.list}>
-            {page.items.map((message) => (
+            {messages.map((message) => (
               <InboxItem key={message.id} message={message} onRead={confirmRead} />
             ))}
           </ul>
@@ -197,11 +269,13 @@ function InboxItem({
       </span>
       <div className={styles.content}>
         <div>
-          <div className={styles.kind}>
-            <span>{type.label}</span>
+          <div className={styles.titleRow}>
+            <h3>{type.label}</h3>
             <span className={styles.readState}>{readAt ? '읽음' : '미확인'}</span>
           </div>
-          <h3>{customerName}</h3>
+          <p className={styles.customer}>
+            고객 <span>{customerName}</span>
+          </p>
         </div>
         <div>
           <p className={styles.schedule}>
@@ -242,8 +316,14 @@ function InboxItem({
           </Button>
         )}
         {!readAt && (
-          <Button size="sm" variant="ghost" disabled={saving} onClick={() => void confirm(false)}>
-            읽음으로 표시
+          <Button
+            size="sm"
+            variant="secondary"
+            trailingIcon={<Icon name="check" size={15} />}
+            disabled={saving}
+            onClick={() => void confirm(false)}
+          >
+            읽음
           </Button>
         )}
       </div>

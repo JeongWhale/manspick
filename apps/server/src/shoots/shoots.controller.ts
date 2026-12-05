@@ -1,6 +1,11 @@
 // 로그인한 사용자의 촬영 조회·안내·업무 명령을 해당 업무 함수에 연결합니다.
 import { Controller, Get, Param, Post } from '@nestjs/common';
-import { completeShootMessage, shootMessages } from '../activity/shoot-messages.ts';
+import {
+  completeShootMessage,
+  previewShootMessage,
+  sendShootMessage,
+  shootMessages,
+} from '../activity/shoot-messages.ts';
 import { RequireRole } from '../http/access.ts';
 import { ApiContext } from '../http/context.ts';
 import type { RequestContext } from '../http/context.ts';
@@ -45,7 +50,41 @@ export class ShootsController {
     @Param('shootId') shootId: string,
     @Param('templateKey') templateKey: string,
   ) {
-    return success(await completeShootMessage(context.env, context.actor, shootId, templateKey));
+    const body = context.request.body ? await jsonBody(context.request) : {};
+    return success(
+      await completeShootMessage(context.env, context.actor, shootId, templateKey, body.variables),
+    );
+  }
+
+  @RequireRole('operator')
+  @Post(':shootId/messages/:templateKey/preview')
+  async previewMessage(
+    @ApiContext() context: RequestContext,
+    @Param('shootId') shootId: string,
+    @Param('templateKey') key: string,
+  ) {
+    const body = await jsonBody(context.request);
+    return success(
+      await previewShootMessage(context.env, context.actor, shootId, key, body.variables),
+    );
+  }
+
+  @RequireRole('operator')
+  @Post(':shootId/messages/:templateKey/send')
+  async sendMessage(
+    @ApiContext() context: RequestContext,
+    @Param('shootId') shootId: string,
+    @Param('templateKey') key: string,
+  ) {
+    return success(
+      await sendShootMessage(
+        context.env,
+        context.actor,
+        shootId,
+        key,
+        await jsonBody(context.request),
+      ),
+    );
   }
 
   @Get()
