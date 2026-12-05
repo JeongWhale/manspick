@@ -2152,6 +2152,38 @@ test('booking uses saved intervals and allows an adjacent appointment at the exa
   );
 });
 
+test('customer availability closes a booked slot when the only other director takes the day off', async () => {
+  const { api, db } = setup();
+  const date = futureBookingDate();
+  const time = '11:00';
+  const reservation = bookingInput(date, time, '01000002405');
+  assert.equal((await api('/api/start', { method: 'POST', body: reservation })).status, 201);
+  db.database.exec(`
+    INSERT INTO staff(id,name,email,role) VALUES('relief','대체 디렉터','relief@example.test','director');
+    INSERT INTO director_package_skills SELECT 'relief',package_id FROM director_package_skills WHERE director_id='demo-director';
+    INSERT INTO director_item_skills SELECT 'relief',item_id FROM director_item_skills WHERE director_id='demo-director';
+  `);
+  async function available() {
+    const day = await bookingCalendarDay(await api('/api/availability?packageId=one'), date);
+    return day.slots.find((slot) => slot.time === time)?.available;
+  }
+  assert.equal(await available(), true);
+  db.database
+    .prepare("INSERT INTO director_days_off(director_id,date) VALUES('relief',?)")
+    .run(date);
+  assert.equal(await available(), false);
+  const response = await api('/api/bookings', {
+    method: 'POST',
+    body: {
+      ...reservation,
+      phone: '01000002406',
+      platformNickname: '예약 고객',
+      timeOptions: [{ date, time }],
+    },
+  });
+  await expectError(response, 409, 'SLOT_UNAVAILABLE');
+});
+
 test('booking cannot commit when a director holiday wins the race', async () => {
   const { api, db } = setup();
   const date = futureBookingDate();

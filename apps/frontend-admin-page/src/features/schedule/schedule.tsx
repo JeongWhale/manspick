@@ -67,6 +67,7 @@ export function Schedule() {
   const [error, setError] = useState('');
   const [list, setList] = useState('attention');
   const [selected, setSelected] = useState<string>();
+  const [guideOpen, setGuideOpen] = useState(false);
   const [holiday, setHoliday] = useState(false);
   const [holidayError, setHolidayError] = useState('');
   const [selectedDay, setSelectedDay] = useState('');
@@ -118,10 +119,52 @@ export function Schedule() {
 
   return (
     <div className={styles.screen}>
-      <PageHeading
-        title="디렉터 배정"
-        description="일정 확인이 필요한 예약을 오래 기다린 순서로 확인하세요."
-      />
+      <div className={styles.pageTitle}>
+        <PageHeading title="디렉터 배정" />
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="디렉터 배정 안내"
+          title="디렉터 배정 안내"
+          aria-haspopup="dialog"
+          onClick={() => setGuideOpen(true)}
+        >
+          <Icon name="solar/question-circle-bold" size={22} />
+        </Button>
+      </div>
+      <Dialog open={guideOpen} onOpenChange={setGuideOpen} title="디렉터 배정 안내">
+        <dl className={styles.guide}>
+          <div>
+            <dt>담당 디렉터는 언제 정해지나요?</dt>
+            <dd>
+              예약을 접수할 때 패키지와 담당 자격이 필요한 옵션을 모두 맡을 수 있고, 고객의 희망
+              시간 중 하나 이상에 촬영할 수 있는 디렉터를 찾습니다. 여러 명이면 입사일이 빠른 순으로
+              배정합니다. 촬영 일시는 이후에 별도로 확정합니다.
+            </dd>
+          </div>
+          <div>
+            <dt>가능한 디렉터가 없으면 어떻게 되나요?</dt>
+            <dd>
+              고객은 해당 시간을 선택할 수 없습니다. 선택한 뒤 일정이 바뀌어 희망 시간이 모두
+              마감되면 예약을 접수하기 전에 다시 시간을 선택해야 합니다.
+            </dd>
+          </div>
+          <div>
+            <dt>‘일정 확인 필요’에서는 무엇을 확인하나요?</dt>
+            <dd>
+              결제와 담당자 배정을 마쳤지만 촬영 일시가 미확정인 예약 중, 희망 시간이 모두 지났거나
+              고객이 설문을 제출한 건이 표시됩니다. 고객 이름을 눌러 상세에서 일정을 확인하세요.
+            </dd>
+          </div>
+          <div>
+            <dt>담당자를 직접 바꾸려면?</dt>
+            <dd>
+              예약의 ‘후보 비교’에서 각 디렉터의 자격과 일정을 확인하세요. ‘담당자 변경’에서 가능한
+              디렉터를 선택하고 변경 사유를 입력하면 됩니다.
+            </dd>
+          </div>
+        </dl>
+      </Dialog>
       {error && (
         <Notice tone="error">
           {error}
@@ -146,9 +189,9 @@ export function Schedule() {
               items={[
                 {
                   value: 'attention',
-                  label: `확인 필요 ${attention.length}건`,
+                  label: `일정 확인 필요 ${attention.length}건`,
                   shoots: attention,
-                  empty: '확인이 필요한 예약이 없습니다',
+                  empty: '일정 확인이 필요한 예약이 없습니다',
                 },
                 {
                   value: 'recent',
@@ -201,18 +244,18 @@ export function Schedule() {
                   <div className={styles.weekNav}>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="secondary"
                       aria-label="이전 주"
                       onClick={() => setWeek(datePlusDays(week, -7))}
                     >
                       <Icon name="back" size={16} />
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setWeek(koreaDate())}>
+                    <Button size="sm" variant="secondary" onClick={() => setWeek(koreaDate())}>
                       이번 주
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="secondary"
                       aria-label="다음 주"
                       onClick={() => setWeek(datePlusDays(week, 7))}
                     >

@@ -11,6 +11,31 @@
   container: schedule-page / inline-size;
   gap: var(--mp-space-24);
 }
+.pageTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-4);
+}
+.pageTitle > button[data-size] {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--mp-color-text-primary);
+}
+.guide {
+  display: grid;
+  gap: var(--mp-space-16);
+  margin: 0;
+}
+.guide dt {
+  color: var(--mp-color-text-primary);
+  font-weight: var(--mp-type-body-m-strong-weight);
+}
+.guide dd {
+  margin: var(--mp-space-4) 0 0;
+  color: var(--mp-color-text-secondary);
+  line-height: var(--mp-type-body-m-line-height);
+}
 .layout {
   display: grid;
   grid-template-columns: clamp(224px, 26.5%, 300px) minmax(0, 1fr);
@@ -158,8 +183,7 @@
   font-variant-numeric: tabular-nums;
 }
 .weekNav {
-  border: 1px solid var(--mp-color-border-subtle);
-  border-radius: var(--mp-radius-12);
+  gap: var(--mp-space-4);
 }
 .weekNav button {
   min-width: 36px;
@@ -255,8 +279,9 @@
 .legend {
   flex-wrap: wrap;
   gap: var(--mp-space-4) var(--mp-space-12);
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-caption-size);
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
 }
 .legend > span {
   gap: var(--mp-space-4);
@@ -264,6 +289,7 @@
 .legend i {
   width: 10px;
   height: 10px;
+  border: 1px solid var(--mp-color-border-strong);
   border-radius: 3px;
 }
 .matrix {
