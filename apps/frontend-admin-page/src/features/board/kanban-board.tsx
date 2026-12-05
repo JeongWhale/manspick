@@ -4,6 +4,7 @@ import { KanbanCard } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
 import { FixtureAssignment } from '../workspace/fixture-assignment';
+import { shootHref } from '../workspace/model';
 import { BoardCustomerCard } from './board-customer-card';
 import { BoardStageBadge } from './board-stage-badge';
 import styles from './customer-board.module.css';
@@ -76,7 +77,7 @@ export function KanbanBoard({
                     onRefresh={refreshFixture ? undefined : onRefresh}
                   >
                     <KanbanCard
-                      href={refreshFixture ? undefined : `/shoots/${encodeURIComponent(shoot.id)}`}
+                      href={refreshFixture ? undefined : shootHref(shoot)}
                       title={shoot.customerName}
                       packageLabel={shoot.packageName}
                       status={

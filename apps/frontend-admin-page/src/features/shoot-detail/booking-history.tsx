@@ -10,7 +10,15 @@ import { shootHref } from '../workspace/model';
 import styles from './shoot-detail.module.css';
 import historyStyles from './booking-history.module.css';
 
-export function BookingHistory({ shootId, children }: { shootId: string; children: ReactNode }) {
+export function BookingHistory({
+  shootId,
+  customerId,
+  children,
+}: {
+  shootId: string;
+  customerId?: string;
+  children: ReactNode;
+}) {
   const path = `/shoots/${encodeURIComponent(shootId)}/customer-bookings`;
   const [history, setHistory] = useState<CustomerBookingHistoryPageDTO>();
   const [loading, setLoading] = useState(false);
@@ -108,7 +116,7 @@ export function BookingHistory({ shootId, children }: { shootId: string; childre
                     <li key={booking.id}>
                       <Link
                         className={historyStyles.booking}
-                        href={shootHref(booking.id)}
+                        href={shootHref({ id: booking.id, customerId })}
                         prefetch={false}
                       >
                         <span className={historyStyles.bookingTitle}>

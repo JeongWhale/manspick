@@ -47,14 +47,14 @@ export function FieldChecklist({
 
   async function finish() {
     if ((await save()) && (await perform({ type: 'complete_field' })))
-      window.location.assign(shootHref(shoot.id, 'manage'));
+      window.location.assign(shootHref(shoot, 'manage'));
   }
 
   return (
     <div className={styles.mobile}>
       <MobileHeader
         title="촬영 당일"
-        back={shootHref(shoot.id, 'manage')}
+        back={shootHref(shoot, 'manage')}
         actions={<BoardStageBadge stage={shoot.boardStage ?? null} />}
       />
       <Panel className={styles.summary}>

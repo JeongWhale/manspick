@@ -67,7 +67,7 @@ function BookingRow({
           <FixtureAssignment shoot={shoot} director refresh={refresh} />
         </>
       ) : (
-        <Link className={styles.bookingRow} href={shootHref(shoot.id, 'manage')}>
+        <Link className={styles.bookingRow} href={shootHref(shoot, 'manage')}>
           {content}
         </Link>
       )}

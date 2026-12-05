@@ -10,7 +10,7 @@ import { first, rows } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
-import { scheduledStart, scope, type ShootRow } from './access.ts';
+import { bookingCustomerId, scheduledStart, scope, type ShootRow } from './access.ts';
 
 const bookingSource = `FROM shoots s LEFT JOIN bookings b ON b.id=s.id
   LEFT JOIN orders o ON o.id=b.order_id`;
@@ -42,10 +42,9 @@ export async function customerBookingHistory(
 ): Promise<CustomerBookingHistoryPageDTO> {
   operator(actor);
   const access = scope(actor);
-  const customerId = 'COALESCE(o.customer_id,s.customer_id)';
   const anchor = await first<{ customerId: string }>(
     env,
-    `SELECT ${customerId} AS customerId ${bookingSource} WHERE s.id=? AND ${access.sql}`,
+    `SELECT ${bookingCustomerId} AS customerId ${bookingSource} WHERE s.id=? AND ${access.sql}`,
     shootId,
     ...access.values,
   );
@@ -57,7 +56,7 @@ export async function customerBookingHistory(
     env,
     `SELECT s.id,s.status,${bookingCreatedAt} AS createdAt,${scheduledStart} AS startsAt,
        COALESCE(o.package_name,CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS packageName
-     ${bookingSource} WHERE ${customerId}=? AND ${access.sql}
+     ${bookingSource} WHERE ${bookingCustomerId}=? AND ${access.sql}
        ${after.length ? `AND (${bookingCreatedAt},s.id)<(?,?)` : ''}
      ORDER BY createdAt DESC,s.id DESC LIMIT ?`,
     anchor.customerId,

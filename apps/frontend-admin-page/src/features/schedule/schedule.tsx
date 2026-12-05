@@ -449,7 +449,7 @@ function AssignmentResult({
             }}
             operators={operators}
           />
-          <Link href={shootHref(shoot.id)} className="button button-primary">
+          <Link href={shootHref(shoot)} className="button button-primary">
             고객 상세 열기
           </Link>
         </div>

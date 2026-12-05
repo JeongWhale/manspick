@@ -124,6 +124,19 @@ export function detailScreen(requested: string | null, role: StaffRole): DetailS
   return 'overview';
 }
 
-export function shootHref(id: string, screen?: DetailScreen): string {
+export function shootHref(
+  shoot: string | { id: string; customerId?: string },
+  screen?: DetailScreen,
+): string {
+  if (typeof shoot !== 'string' && shoot.customerId)
+    return customerHref(shoot.customerId, shoot.id, screen);
+  const id = typeof shoot === 'string' ? shoot : shoot.id;
   return `/shoots/${encodeURIComponent(id)}${screen ? `?screen=${screen}` : ''}`;
+}
+
+export function customerHref(customerId: string, shootId?: string, screen?: DetailScreen): string {
+  const query = new URLSearchParams();
+  if (shootId) query.set('shoot', shootId);
+  if (screen) query.set('screen', screen);
+  return `/user/${encodeURIComponent(customerId)}${query.size ? `?${query}` : ''}`;
 }

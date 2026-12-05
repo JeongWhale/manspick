@@ -24,6 +24,7 @@ test(
       );
       const recentAssignments = ['서준', '지호'].map((name, index) => ({
         id: `recent-${index}`,
+        customerId: `customer-${index}`,
         customerName: name,
         packageName: '프로필',
         stage: 2,
@@ -124,7 +125,7 @@ test(
       await comparison.waitFor({ state: 'detached' });
       await page.getByRole('tab', { name: '최근 배정' }).click();
       const customer = page.getByRole('link', { name: '지호', exact: true });
-      assert.equal(await customer.getAttribute('href'), '/shoots/recent-1');
+      assert.equal(await customer.getAttribute('href'), '/user/customer-1?shoot=recent-1');
       await page.getByRole('button', { name: '지호 배정 후보 비교' }).click();
       await page.getByRole('heading', { name: '지호 · 자동 배정 결과' }).waitFor();
       const candidates = page.getByRole('table', { name: '자동 배정 후보' }).locator('tbody tr');

@@ -71,6 +71,7 @@ export interface ShootSummary {
   createdAt?: string;
   fixtureAssignment?: StaffFixtureAssignmentDTO;
   id: string;
+  customerId?: string;
   customerName: string;
   phoneMasked: string;
   status: ShootStatus;
@@ -95,14 +96,15 @@ export interface ShootListPageDTO {
   packages?: { id: string; name: string }[];
   groupCounts?: Record<Exclude<ShootListGroup, 'all'>, number>;
 }
+export interface CustomerDirectoryEntryDTO {
+  id: string;
+  name: string;
+  phoneMasked: string;
+  joinedAt: string | null;
+  shoot: Pick<ShootSummary, 'id' | 'packageName' | 'startsAt'> | null;
+}
 export interface CustomerListPageDTO {
-  customers: {
-    id: string;
-    name: string;
-    phoneMasked: string;
-    joinedAt: string | null;
-    shoot: Pick<ShootSummary, 'id' | 'packageName' | 'startsAt'> | null;
-  }[];
+  customers: CustomerDirectoryEntryDTO[];
   nextCursor?: string;
   packages?: Pick<PackageDTO, 'id' | 'name'>[];
 }

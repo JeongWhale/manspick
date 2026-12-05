@@ -1,12 +1,13 @@
 // 첫 소셜 가입일로 고객을 정렬하고 각 고객의 검색 조건에 맞는 마지막 예약을 연결합니다.
-import type { Actor, CustomerListPageDTO } from '@manspick/contracts';
-import { rows, type SqlValue } from '../database/statements.ts';
+import type { Actor, CustomerDirectoryEntryDTO, CustomerListPageDTO } from '@manspick/contracts';
+import { DomainError } from '@manspick/domain';
+import { first, rows, type SqlValue } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import { maskPhone } from '../security/phone.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { parseJSON } from '../shared/json.ts';
-import { bookingCustomerName, scheduledStart } from './access.ts';
+import { bookingCustomerId, bookingCustomerName, scheduledStart } from './access.ts';
 import { bookingCreatedAt } from './history.ts';
 
 type CustomerRow = {
@@ -39,13 +40,47 @@ function directorySource(actor: Actor) {
         SELECT customer_id,MIN(strftime('%Y-%m-%dT%H:%M:%fZ',created_at)) AS joined_at
         FROM customer_social_accounts GROUP BY customer_id
       ) a ON a.customer_id=c.id`,
-    shoots: `SELECT s.id,COALESCE(o.customer_id,s.customer_id) AS customer_id,
+    shoots: `SELECT s.id,${bookingCustomerId} AS customer_id,
         ${bookingCustomerName} AS customer_name,c.phone,s.status,s.created_at,${bookingCreatedAt} AS booked_at,s.package_id,
         COALESCE(o.package_name,CASE WHEN json_valid(s.package_snapshot) THEN json_extract(s.package_snapshot,'$.name') END,s.package_id) AS package_name,
         ${scheduledStart} AS starts_at
       FROM shoots s JOIN customers c ON c.id=s.customer_id
       LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id`,
   };
+}
+
+function customerEntry(row: CustomerRow): CustomerDirectoryEntryDTO {
+  return {
+    id: row.id,
+    name: row.name,
+    phoneMasked: maskPhone(row.phone),
+    joinedAt: row.joined_at,
+    shoot: row.shoot_id
+      ? { id: row.shoot_id, packageName: row.package_name, startsAt: row.starts_at }
+      : null,
+  };
+}
+
+export async function getCustomer(
+  env: Env,
+  actor: Actor,
+  customerId: string,
+  shootId: string | null,
+) {
+  operator(actor);
+  const source = directorySource(actor);
+  const row = await first<CustomerRow>(
+    env,
+    `SELECT c.id,c.name,c.phone,c.joined_at,s.id AS shoot_id,s.package_name,s.starts_at
+     FROM (${source.customers}) c LEFT JOIN (${source.shoots}) s ON s.customer_id=c.id
+     WHERE c.id=? AND (c.joined_at IS NOT NULL OR s.id IS NOT NULL OR c.without_booking)
+     ${shootId === null ? '' : 'AND s.id=?'}
+     ORDER BY s.booked_at DESC,s.id DESC LIMIT 1`,
+    customerId,
+    ...(shootId === null ? [] : [shootId]),
+  );
+  if (!row) throw new DomainError('NOT_FOUND', '고객 정보를 찾을 수 없습니다.', 404);
+  return customerEntry(row);
 }
 
 export async function listCustomers(
@@ -118,15 +153,7 @@ export async function listCustomers(
         )
       : undefined,
   ]);
-  const customers = result.slice(0, limit).map((row) => ({
-    id: row.id,
-    name: row.name,
-    phoneMasked: maskPhone(row.phone),
-    joinedAt: row.joined_at,
-    shoot: row.shoot_id
-      ? { id: row.shoot_id, packageName: row.package_name, startsAt: row.starts_at }
-      : null,
-  }));
+  const customers = result.slice(0, limit).map(customerEntry);
   const last = customers.at(-1);
   return {
     customers,

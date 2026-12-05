@@ -1,11 +1,90 @@
 // 가입 순서와 페이지 경계, 미가입 고객과 검색 조건에 맞는 예약의 연결을 검사합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { listCustomers } from '../apps/server/src/shoots/customers.ts';
+import type { CustomerDirectoryEntryDTO } from '@manspick/contracts';
+import { createSession } from '../apps/server/src/security/sessions.ts';
+import { staffDemoEnvironment } from '../apps/server/src/security/staff-fixtures.ts';
+import { getCustomer, listCustomers } from '../apps/server/src/shoots/customers.ts';
 import { customerBookingHistory } from '../apps/server/src/shoots/history.ts';
+import { listBoardShoots, listShoots, shootDetail } from '../apps/server/src/shoots/queries.ts';
 import { setup } from './helpers/booking-db.ts';
+import { handleRequest } from './helpers/server.ts';
 
 const staff = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+
+test('staff customer URLs resolve only that customer’s latest or selected booking', async (t) => {
+  const { db, env } = setup();
+  t.after(() => db.close());
+  db.exec(`
+    UPDATE orders SET customer_id='demo-customer-1' WHERE id='demo-preparation';
+    UPDATE bookings SET created_at='2099-01-01' WHERE id='demo-payment';
+    UPDATE shoots SET status='cancelled' WHERE id='demo-payment';
+    INSERT INTO customers(id,name,phone) VALUES('no-booking','새 회원','01055551234');
+  `);
+  const url = 'http://localhost/api/customers/';
+  const customer = {
+    kind: 'customer',
+    role: 'customer',
+    id: 'demo-payment',
+    name: '고객',
+  } as const;
+  const cookie = async (actor: typeof staff | typeof customer, version: number) => {
+    const session = await createSession(new Request(url), env, actor, version);
+    assert.ok(session);
+    return session.cookie.split(';')[0]!;
+  };
+  const staffCookie = await cookie(staff, 0);
+  const request = (path: string, value = staffCookie) =>
+    handleRequest(new Request(url + path, { headers: { Cookie: value } }), env);
+  async function readCustomer(path: string) {
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { data: CustomerDirectoryEntryDTO }).data;
+  }
+
+  assert.equal((await readCustomer('demo-customer-1')).shoot?.id, 'demo-payment');
+  assert.equal(
+    (await readCustomer('demo-customer-1?shoot=demo-preparation')).shoot?.id,
+    'demo-preparation',
+  );
+  assert.deepEqual(await readCustomer('no-booking'), {
+    id: 'no-booking',
+    name: '새 회원',
+    phoneMasked: '010-****-1234',
+    joinedAt: null,
+    shoot: null,
+  });
+  for (const path of [
+    'missing-customer',
+    'demo-customer-2?shoot=demo-preparation',
+    'no-booking?shoot=demo-payment',
+    'demo-customer-1?shoot=',
+  ]) {
+    assert.equal((await request(path)).status, 404);
+  }
+  assert.equal((await request('demo-customer-1', '')).status, 401);
+  assert.equal((await request('demo-customer-1', await cookie(customer, 1))).status, 403);
+  for (const list of [
+    await listShoots(env, staff),
+    await listBoardShoots(env, staff, new URLSearchParams()),
+  ]) {
+    assert.equal(
+      list.shoots.find(({ id }) => id === 'demo-preparation')?.customerId,
+      'demo-customer-1',
+    );
+  }
+  assert.equal(
+    (await shootDetail(env, staff, 'demo-preparation', false)).customerId,
+    'demo-customer-1',
+  );
+  assert.equal((await shootDetail(env, customer, 'demo-payment', false)).customerId, undefined);
+  const workspace = staffDemoEnvironment(env);
+  assert.equal(
+    (await getCustomer(workspace, staff, 'demo-page-survey-customer', null)).shoot?.id,
+    'demo-page-survey',
+  );
+  await assert.rejects(getCustomer(workspace, staff, 'no-booking', null), { code: 'NOT_FOUND' });
+});
 
 test('first signup determines customer order, including members without bookings and guests after members', async (t) => {
   const { db, env } = setup();

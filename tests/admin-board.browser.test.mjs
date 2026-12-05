@@ -149,7 +149,7 @@ test(
         });
         await page.goto(new URL('/shoots/private-id', appUrl).href);
         await page.getByText('가상 고객', { exact: true }).waitFor();
-        assert.equal(await page.locator('a[href^="/shoots/"]').count(), 0);
+        assert.equal(await page.locator('a[href^="/shoots/"], a[href^="/user/"]').count(), 0);
         assert.equal(await page.locator('a[href="/metrics"]').count(), 0);
         assert.equal(await page.getByRole('button', { name: '수동 등록' }).count(), 0);
         const action = page.getByRole('group', { name: '가상 고객 디렉터 배정' });
@@ -209,6 +209,7 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     ];
     const shoots = labels.map((_, index) => ({
       id: `sample-${index}`,
+      customerId: `customer-${index}`,
       customerName: index === 0 ? '긴이름테스트고객입니다' : `고객 ${index + 1}`,
       directorName: index < 2 ? null : '정디렉터',
       packageName: index % 2 === 0 ? '하이브리드' : '원',
@@ -365,7 +366,10 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
             return range.getClientRects().length;
           });
         assert.equal(packageLines, 1);
-        assert.equal(await card.getAttribute('href'), `/shoots/sample-${index}`);
+        assert.equal(
+          await card.getAttribute('href'),
+          `/user/customer-${index}?shoot=sample-${index}`,
+        );
         const icons = card.locator('svg[data-icon]');
         if (index >= 3) {
           assert.doesNotMatch(await card.innerText(), /설문(?:입력)? (?:완료|미완료)/);
@@ -447,7 +451,7 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         .first()
         .evaluate((node) => getComputedStyle(node).color);
       for (const shoot of shoots) {
-        const card = board.locator(`a[href="/shoots/${shoot.id}"]`);
+        const card = board.locator(`a[href="/user/${shoot.customerId}?shoot=${shoot.id}"]`);
         const director = card.getByText(shoot.directorName ?? '디렉터 미정', { exact: true });
         if (!shoot.startsAt) {
           assert.equal(await director.count(), 0);
@@ -571,6 +575,7 @@ test(
     const page = await openStaffPage(browser);
     const shoots = ['김test', '이test', '박test', '최test'].map((customerName, index) => ({
       id: `pending-sample-${index}`,
+      customerId: `pending-customer-${index}`,
       customerName,
       packageName: '원',
       boardStage: index === 0 ? 1 : null,

@@ -52,7 +52,7 @@ import {
 function listSource(actor: Actor, mine = false) {
   if (!(staffFixtureActor in actor)) return { select: SHOOT_SELECT, access: scope(actor, mine) };
   return {
-    select: "SELECT s.*,s.id||'-customer' AS customer_id FROM staff_fixture_board s",
+    select: "SELECT s.*,s.id||'-customer' AS booking_customer_id FROM staff_fixture_board s",
     access: {
       sql: `s.id IN (SELECT id FROM staff_fixture_board${mine ? ' WHERE director_id=?' : ''})`,
       values: mine ? [actor.id] : [],
@@ -77,6 +77,7 @@ export function summary(
         } satisfies StaffFixtureAssignmentDTO,
       }),
     id: shoot.id,
+    ...(actor.kind === 'staff' && { customerId: shoot.booking_customer_id }),
     customerName: shoot.customer_name,
     phoneMasked: maskPhone(shoot.phone),
     status: shoot.status,
@@ -202,7 +203,7 @@ export async function listShoots(
   if (distinctCustomers) {
     // 검색 조건을 만족하는 최신 예약을 먼저 골라야 다음 페이지에 같은 고객이 다시 나오지 않습니다.
     const ranked = `SELECT s.id,s.created_at,
-      ROW_NUMBER() OVER (PARTITION BY s.customer_id ${order}) AS customer_rank ${matches}`;
+      ROW_NUMBER() OVER (PARTITION BY s.booking_customer_id ${order}) AS customer_rank ${matches}`;
     const customerPage = `SELECT s.id FROM (${ranked}) s WHERE s.customer_rank=1 ${page}`;
     pageQuery = `${listSelect} WHERE s.id IN (${customerPage}) ${order}`;
   }

@@ -70,7 +70,7 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
   return (
     <div className={styles.stack}>
       <div className={styles.profileGrid}>
-        <BookingHistory key={shoot.id} shootId={shoot.id}>
+        <BookingHistory key={shoot.id} shootId={shoot.id} customerId={shoot.customerId}>
           <div className={styles.orderHeading}>
             <div>
               <h3>{shoot.packageName}</h3>

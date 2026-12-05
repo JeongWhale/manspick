@@ -1,4 +1,4 @@
-// 최근 가입 회원과 예약 고객을 검색하고 연결된 예약의 상세를 엽니다.
+// 고객을 검색하고 고객별 상세 주소로 이동하며 검색에 맞는 촬영을 선택합니다.
 'use client';
 
 import { useEffect, useId, useState } from 'react';
@@ -10,7 +10,7 @@ import { SelectField, TextField } from '@manspick/design-system/patterns';
 import { koreaDate } from '@manspick/domain';
 import { api } from '@manspick/web/client';
 import { dateTime } from '@manspick/web/format';
-import { shootHref } from '../workspace/model';
+import { customerHref } from '../workspace/model';
 import { PageHeading } from '../workspace/page-heading';
 import styles from './customer-search.module.css';
 
@@ -154,7 +154,7 @@ function SearchResults({
             <ul className={styles.list}>
               {page.customers.map((customer) => (
                 <li key={customer.id}>
-                  <CustomerRow customer={customer} />
+                  <CustomerRow customer={customer} filtered={filtered} />
                 </li>
               ))}
             </ul>
@@ -182,10 +182,20 @@ function SearchResults({
   );
 }
 
-function CustomerRow({ customer }: { customer: CustomerListPageDTO['customers'][number] }) {
+function CustomerRow({
+  customer,
+  filtered,
+}: {
+  customer: CustomerListPageDTO['customers'][number];
+  filtered: boolean;
+}) {
   const { name, phoneMasked, joinedAt, shoot } = customer;
-  const cells = (
-    <>
+  return (
+    <Link
+      href={customerHref(customer.id, filtered ? shoot?.id : undefined)}
+      prefetch={false}
+      className={styles.row}
+    >
       <span className={styles.identity}>
         <span className={styles.nameAndPhone}>
           <strong>{name}</strong>
@@ -198,28 +208,19 @@ function CustomerRow({ customer }: { customer: CustomerListPageDTO['customers'][
         )}
       </span>
       <span className={styles.packageName}>{shoot?.packageName ?? '예약 내역 없음'}</span>
-      {shoot && (
-        <>
-          <span className={styles.schedule}>
-            {shoot.startsAt ? (
-              <time dateTime={shoot.startsAt}>{dateTime(shoot.startsAt, 'compact')}</time>
-            ) : (
-              '일정 미정'
-            )}
-          </span>
-          <span className={styles.detail}>
-            <span>상세</span>
-            <Icon name="arrow" size={16} />
-          </span>
-        </>
-      )}
-    </>
-  );
-  return shoot ? (
-    <Link href={shootHref(shoot.id)} prefetch={false} className={styles.row}>
-      {cells}
+      <span className={styles.schedule}>
+        {shoot?.startsAt ? (
+          <time dateTime={shoot.startsAt}>{dateTime(shoot.startsAt, 'compact')}</time>
+        ) : shoot ? (
+          '일정 미정'
+        ) : (
+          ''
+        )}
+      </span>
+      <span className={styles.detail}>
+        <span>상세</span>
+        <Icon name="arrow" size={16} />
+      </span>
     </Link>
-  ) : (
-    <div className={styles.row}>{cells}</div>
   );
 }

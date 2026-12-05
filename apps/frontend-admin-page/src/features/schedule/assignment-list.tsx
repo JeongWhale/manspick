@@ -48,7 +48,7 @@ export function AssignmentList({
         return (
           <article key={shoot.id} data-active={expanded}>
             <div>
-              <Link href={shootHref(shoot.id)} className={styles.customerLink}>
+              <Link href={shootHref(shoot)} className={styles.customerLink}>
                 {shoot.customerName}
                 <Icon name="chevron" size={12} />
               </Link>

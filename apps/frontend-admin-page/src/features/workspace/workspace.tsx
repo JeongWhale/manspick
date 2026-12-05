@@ -13,14 +13,17 @@ import { Settings } from '../operations';
 import { Schedule } from '../schedule';
 import { AdminShell } from '../shell';
 import { ShootDetailScreen } from '../shoot-detail';
+import { CustomerDetail } from '../shoot-detail/customer-detail';
 import { useWorkspace } from './use-workspace';
 import { roles } from './model';
 import styles from './workspace.module.css';
 
 export function AdminApp({
+  customerId,
   initialShootId,
   metrics,
 }: {
+  customerId?: string;
   initialShootId?: string;
   metrics?: ReactNode;
 }) {
@@ -30,13 +33,14 @@ export function AdminApp({
   const [loginNotice, setLoginNotice] = useState('');
   const fixture = session?.fixture === true;
   const demo = session?.staffWorkspace === 'demo';
-  const showShoot = Boolean(initialShootId) && !fixture;
+  const detailRoute = Boolean(customerId || initialShootId);
+  const showShoot = detailRoute && !fixture;
   const metricsRoute = metrics != null;
   useEffect(() => {
     if (!fixture) return;
     if (metricsRoute) window.location.replace('/');
-    else if (initialShootId) window.history.replaceState(null, '', '/');
-  }, [fixture, initialShootId, metricsRoute]);
+    else if (detailRoute) window.history.replaceState(null, '', '/');
+  }, [fixture, detailRoute, metricsRoute]);
   if (!checked || (metricsRoute && fixture))
     return (
       <main id="main" aria-label="직원 로그인 확인 중">
@@ -69,8 +73,10 @@ export function AdminApp({
       onNavigate={showShoot || metricsRoute ? undefined : navigate}
       onLogout={workspace.logout}
     >
-      {initialShootId && showShoot ? (
-        <ShootDetailScreen key={initialShootId} shootId={initialShootId} role={role} />
+      {customerId && showShoot ? (
+        <CustomerDetail key={customerId} customerId={customerId} role={role} />
+      ) : initialShootId && showShoot ? (
+        <ShootDetailScreen key={initialShootId} shootId={initialShootId} role={role} legacyRoute />
       ) : (
         <div className={styles.workspace}>
           {error && (

@@ -1,12 +1,12 @@
 // 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { BOARD_STAGE_LABELS, type StaffRole } from '@manspick/domain';
 import { Badge, Button, Loading, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { BoardStageBadge } from '../board/board-stage-badge';
 import { CustomerManage, FieldChecklist } from '../director';
-import { detailScreen } from '../workspace/model';
+import { customerHref, detailScreen } from '../workspace/model';
 import { InternalMemoButton } from './internal-memo';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
@@ -18,16 +18,24 @@ import styles from './shoot-detail.module.css';
 export function ShootDetailScreen({
   shootId,
   role,
+  legacyRoute = false,
   heading: Heading = 'h1',
 }: {
   shootId: string;
   role: StaffRole;
+  legacyRoute?: boolean;
   heading?: 'h1' | 'h2';
 }) {
   const { shoot, busy, loading, error, success, perform, reload, refresh } =
     useShootDetail(shootId);
   const [tab, setTab] = useState('overview');
   const screen = detailScreen(useSearchParams().get('screen'), role);
+  const router = useRouter();
+  const customerId = shoot?.customerId;
+  useEffect(() => {
+    if (legacyRoute && customerId)
+      router.replace(customerHref(customerId, shootId, screen === 'overview' ? undefined : screen));
+  }, [legacyRoute, customerId, shootId, screen, router]);
   const [uploading, setUploading] = useState(false);
   const locked = busy || uploading;
   const boardLabel = shoot?.boardStage

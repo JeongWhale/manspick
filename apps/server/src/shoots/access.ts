@@ -10,6 +10,7 @@ import { customerFixtureSession } from '../security/customer-fixture.ts';
 export interface ShootRow {
   id: string;
   customer_id: string;
+  booking_customer_id: string;
   customer_name: string;
   phone: string;
   status: ShootStatus;
@@ -42,6 +43,9 @@ export function customerJourneyPaymentState(actor: Actor, shoot: ShootRow) {
 export const bookingCustomerName = `COALESCE((SELECT json_extract(w.profile_json,'$.bookingName')
   FROM shoot_workspace w WHERE w.shoot_id=s.id AND json_valid(w.profile_json)),c.name)`;
 
+// 로그인한 회원과 예약 연락처가 다르면 주문에 연결된 회원의 상세 주소를 사용합니다.
+export const bookingCustomerId = 'COALESCE(o.customer_id,s.customer_id)';
+
 // 후보제 예약은 확정한 후보 시각을, 이전 고정 일정 예약은 촬영에 저장된 시각을 사용합니다.
 export const scheduledStart = `COALESCE(
   (SELECT t.starts_at FROM booking_confirmations c JOIN booking_time_options t ON t.id=c.option_id
@@ -50,13 +54,14 @@ export const scheduledStart = `COALESCE(
        THEN s.starts_at END
 )`;
 
-export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,
+export const SHOOT_SELECT = `SELECT s.*,${bookingCustomerId} AS booking_customer_id,${bookingCustomerName} AS customer_name,c.phone,d.name AS director_name,
 COALESCE((SELECT state FROM payments WHERE shoot_id=s.id AND kind='base' LIMIT 1),'pending') AS payment_state,
 (SELECT COUNT(*) FROM requests WHERE shoot_id=s.id AND type='deposit' AND state IN ('new','processing')) AS pending_requests,
 (SELECT COUNT(*) FROM notifications WHERE shoot_id=s.id AND state='local_pending') AS pending_notifications,
 (SELECT json_group_array(json_object('id',addon_id,'name',name)) FROM
   (SELECT addon_id,name FROM shoot_addons WHERE shoot_id=s.id ORDER BY addon_id)) AS addons_json
-FROM shoots s JOIN customers c ON c.id=s.customer_id LEFT JOIN staff d ON d.id=s.director_id`;
+FROM shoots s JOIN customers c ON c.id=s.customer_id LEFT JOIN staff d ON d.id=s.director_id
+LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id`;
 
 export function scope(actor: Actor, mine = false) {
   if (actor.kind === 'customer') return { sql: 's.id=?', values: [actor.shootId ?? actor.id] };

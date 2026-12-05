@@ -136,7 +136,7 @@ export function CustomerManage({
       </Panel>
       <div className={styles.sticky}>
         {shoot.capabilities.includes('save_field_checklist') && (
-          <Link className={styles.primaryLink} href={shootHref(shoot.id, 'field')}>
+          <Link className={styles.primaryLink} href={shootHref(shoot, 'field')}>
             촬영 당일 체크리스트 시작
           </Link>
         )}

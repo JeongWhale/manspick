@@ -89,6 +89,29 @@ test(
         createdAt: '2026-12-01T03:00:00Z',
       });
       let bookingDetail;
+      await page.route(/\/api\/customers\/[^/?]+(?:\?.*)?$/, (route) => {
+        const url = new URL(route.request().url());
+        const id = decodeURIComponent(url.pathname.split('/').at(-1));
+        const customer = customers.find((row) => row.id === id);
+        const shootId = url.searchParams.get('shoot');
+        const isPast = id === selected.id && shootId === 'past-shoot';
+        if (!customer || (shootId && shootId !== customer.shoot?.id && !isPast)) {
+          return route.fulfill({
+            status: 404,
+            json: { error: { message: '고객을 찾을 수 없습니다.' } },
+          });
+        }
+        return route.fulfill({
+          json: {
+            data: {
+              ...customer,
+              shoot: isPast
+                ? { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }
+                : customer.shoot,
+            },
+          },
+        });
+      });
       await page.route('**/api/files/outfit-photo', (route) =>
         route.fulfill({
           contentType: 'image/svg+xml',
@@ -102,6 +125,7 @@ test(
           assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.shoot.id}`);
         bookingDetail = {
           ...selected.shoot,
+          customerId: selected.id,
           ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
           customerName: selected.name,
           phoneMasked: selected.phoneMasked,
@@ -261,7 +285,7 @@ test(
       assert.ok(await rows.first().getByText(newest.name, { exact: true }).isVisible());
       assert.ok(await rows.first().getByText('예약 내역 없음', { exact: true }).isVisible());
       assert.ok(await rows.first().locator(`time[datetime="${newest.joinedAt}"]`).isVisible());
-      assert.equal(await rows.first().getByRole('link').count(), 0);
+      assert.equal(await rows.first().getByRole('link').getAttribute('href'), `/user/${newest.id}`);
       assert.ok(await rows.last().getByText(temporary.name, { exact: true }).isVisible());
       assert.equal(await reset.isVisible(), false);
       const backgrounds = await Promise.all(
@@ -286,13 +310,13 @@ test(
           assert.doesNotMatch(displayed[index], /가입일/);
         }
       }
-      assert.equal(await rows.last().getByRole('link').getAttribute('href'), '/shoots/booking-21');
-      assert.equal(await shootLinks.first().getAttribute('href'), '/shoots/booking-0');
+      assert.equal(await rows.last().getByRole('link').getAttribute('href'), '/user/customer-21');
+      assert.equal(await shootLinks.nth(1).getAttribute('href'), '/user/customer-0');
       assert.equal(await more.count(), 0);
       for (const width of [1440, 320, 390]) {
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        const [customer, pack, date, detail] = await shootLinks.first().evaluate((row) => {
+        const [customer, pack, date, detail] = await shootLinks.nth(1).evaluate((row) => {
           const bounds = row.getBoundingClientRect();
           return Array.from(row.children, (cell) => {
             const rect = cell.getBoundingClientRect();
@@ -304,7 +328,7 @@ test(
           assert.ok(pack.left > 0.2 && pack.left < 0.42);
           assert.ok(date.left > 0.5 && date.left < detail.left);
           assert.equal(pack.top, date.top);
-          assert.ok(await shootLinks.first().getByText('상세', { exact: true }).isVisible());
+          assert.ok(await shootLinks.nth(1).getByText('상세', { exact: true }).isVisible());
         } else {
           assert.equal(pack.left, date.left);
           assert.ok(pack.top < date.top);
@@ -333,14 +357,20 @@ test(
       await page.getByText('21명 표시').waitFor();
       await search.fill('김민준');
       await page.getByText('1명 표시', { exact: true }).waitFor();
-      assert.equal(await shootLinks.first().getAttribute('href'), `/shoots/${selected.shoot.id}`);
+      assert.equal(
+        await shootLinks.first().getAttribute('href'),
+        `/user/${selected.id}?shoot=${selected.shoot.id}`,
+      );
       await date.fill('');
       await page.getByText('2명 표시').waitFor();
       assert.equal(await rows.count(), 2);
       assert.ok(await reset.isVisible());
       await pack.selectOption('hybrid');
       await page.getByText('1명 표시').waitFor();
-      assert.equal(await shootLinks.first().getAttribute('href'), `/shoots/${selected.shoot.id}`);
+      assert.equal(
+        await shootLinks.first().getAttribute('href'),
+        `/user/${selected.id}?shoot=${selected.shoot.id}`,
+      );
       await date.fill('2026-12-07');
       await page.getByText('검색 결과가 없습니다').waitFor();
       await reset.click();
@@ -357,12 +387,17 @@ test(
       await search.fill('9999');
       await page.getByText('1명 표시', { exact: true }).waitFor();
       assert.ok(await rows.first().getByText(newest.name, { exact: true }).isVisible());
-      assert.equal(await shootLinks.count(), 0);
+      assert.equal(await shootLinks.first().getAttribute('href'), `/user/${newest.id}`);
       await search.fill('8888');
       await rows.first().getByText(temporary.name, { exact: true }).waitFor();
-      assert.equal(await shootLinks.count(), 0);
+      assert.equal(await shootLinks.first().getAttribute('href'), `/user/${temporary.id}`);
       assert.doesNotMatch(await rows.first().innerText(), /가입일|미가입|customer-temp/);
-      await reset.click();
+      await shootLinks.first().click();
+      await page.getByRole('heading', { name: temporary.name, exact: true }).waitFor();
+      assert.equal(new URL(page.url()).pathname, `/user/${temporary.id}`);
+      await page.reload();
+      await page.getByRole('heading', { name: temporary.name, exact: true }).waitFor();
+      await page.getByRole('link', { name: '고객 검색', exact: true }).click();
       await date.fill('2026-12-06');
       await rows.first().waitFor();
       await search.fill('1020');
@@ -445,12 +480,16 @@ test(
       assert.equal(await pastBooking.isVisible(), false);
       await order.getByRole('button', { name: '과거 촬영 더보기' }).press('Enter');
       await pastBooking.waitFor();
-      assert.equal(await pastBooking.getAttribute('href'), '/shoots/past-shoot');
-      assert.equal(new URL(page.url()).pathname, `/shoots/${selected.shoot.id}`);
+      assert.equal(await pastBooking.getAttribute('href'), `/user/${selected.id}?shoot=past-shoot`);
+      assert.equal(new URL(page.url()).pathname, `/user/${selected.id}`);
+      assert.equal(new URL(page.url()).searchParams.get('shoot'), selected.shoot.id);
       assert.ok(detailRequests > 0);
       assert.equal(await page.getByRole('searchbox').count(), 0);
       await pastBooking.click();
       await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
+      await page.reload();
+      await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('shoot'), 'past-shoot');
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
       assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
@@ -462,6 +501,14 @@ test(
         '/shoots/past-shoot/preview',
       );
       assert.equal(await page.getByText('촬영 변경 1', { exact: true }).count(), 0);
+
+      await page.goto(new URL(`/shoots/${selected.shoot.id}`, appUrl).href);
+      await page.waitForURL(
+        (url) =>
+          url.pathname === `/user/${selected.id}` &&
+          url.searchParams.get('shoot') === selected.shoot.id,
+      );
+      await page.getByRole('heading', { name: selected.name, exact: true }).waitFor();
 
       await page.route('**/api/customers?*', (route) =>
         route.fulfill({ json: { data: { customers: [], packages: [] } } }),

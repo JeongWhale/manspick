@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  customerHref,
   detailScreen,
   menuParent,
   resolveView,
@@ -58,6 +59,11 @@ test('personal routes preserve director filters and only expose assigned shoots 
       view,
     );
   assert.equal(shootHref('a/b', 'field'), '/shoots/a%2Fb?screen=field');
+  assert.equal(customerHref('고객/a'), '/user/%EA%B3%A0%EA%B0%9D%2Fa');
+  assert.equal(
+    shootHref({ id: 'a/b', customerId: 'one' }, 'field'),
+    '/user/one?shoot=a%2Fb&screen=field',
+  );
   assert.equal(detailScreen('field', 'director'), 'field');
   assert.equal(detailScreen('manage', 'director'), 'manage');
   assert.equal(detailScreen(null, 'director'), 'overview');
