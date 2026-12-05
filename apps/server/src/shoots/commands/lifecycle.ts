@@ -70,7 +70,7 @@ export async function prepareLifecycle(
           actor.id,
         ),
       );
-      reason = '내부 메모 추가';
+      reason = '촬영 메모 추가';
       break;
     }
     case 'cancel': {

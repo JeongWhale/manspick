@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Actor } from '@manspick/contracts';
 import { setup } from './helpers/booking-db.ts';
+import { staffDemoEnvironment } from '../apps/server/src/security/staff-fixtures.ts';
+import { shootDetail } from '../apps/server/src/shoots/queries.ts';
 import {
   bookingOverview,
   saveBookingSurvey,
@@ -120,11 +122,67 @@ test('a survey edit between validation and commit preserves the newer draft', as
   );
 });
 
-test('an internal note retry returns its own row without another timeline entry', async () => {
+test('staff see notes and existing tasks together for this booking in each workspace', async (t) => {
+  const { env, db } = setup();
+  t.after(() => db.close());
+  for (const prefix of ['', 'staff_demo_']) {
+    const workspace = prefix ? staffDemoEnvironment(env) : env;
+    const author = db.prepare(`SELECT name FROM ${prefix}staff WHERE id=?`).get(staff.id)?.name;
+    const noteText = prefix + '촬영 전 요청';
+    db.prepare(
+      `INSERT INTO ${prefix}booking_notes(id,booking_id,text,author_staff_id,created_at)
+       VALUES('same-id',?,?,?,'2099-01-01T12:00:00Z'),
+             (':task:same-id',?,'예전 메모',?,'2098-12-31')`,
+    ).run(booking, noteText, staff.id, booking, staff.id);
+    db.exec(`INSERT INTO ${prefix}booking_tasks(id,booking_id,title,assigned_to_staff_id,created_at,completed_at) VALUES
+      ('same-id','demo-preparation','배경 확인','demo-staff','2099-01-01 13:00:00','2099-01-01T14:00:00Z'),
+      ('pending','demo-preparation','의상 확인',NULL,'2099-01-01 11:00:00',NULL),
+      ('other','demo-payment','다른 예약 작업',NULL,'2099-01-02',NULL)`);
+
+    const detail = await shootDetail(workspace, staff, booking, false);
+    const [completed, note, pending] = detail.notes;
+    assert.deepEqual(
+      detail.notes.slice(0, 3).map((entry) => entry.text),
+      ['배경 확인', noteText, '의상 확인'],
+    );
+    assert.equal(new Set(detail.notes.map((entry) => entry.id)).size, detail.notes.length);
+    assert.equal(note.id, 'same-id');
+    assert.equal(note.authorName, author);
+    assert.ok(!('taskCompletedAt' in note));
+    assert.equal(completed.authorName, author);
+    assert.equal(completed.createdAt, '2099-01-01T13:00:00.000Z');
+    assert.equal(completed.taskCompletedAt, '2099-01-01T14:00:00.000Z');
+    assert.equal(pending.authorName, '담당자 미지정');
+    assert.equal(pending.taskCompletedAt, null);
+    assert.ok(!detail.notes.some((entry) => entry.text === '다른 예약 작업'));
+    assert.deepEqual(
+      detail.tasks?.find((task) => task.id === 'same-id'),
+      {
+        id: 'same-id',
+        title: '배경 확인',
+        assignee: author,
+        completedAt: '2099-01-01T14:00:00Z',
+      },
+    );
+    const customerDetail = await shootDetail(workspace, customer, booking, false);
+    assert.deepEqual(customerDetail.notes, []);
+    assert.deepEqual(customerDetail.tasks, []);
+    await assert.rejects(shootDetail(workspace, customer, 'demo-payment', false), {
+      code: 'NOT_FOUND',
+    });
+  }
+});
+
+test('a shoot note retry returns its own row without another timeline entry', async () => {
   const { env, db } = setup();
   const key = crypto.randomUUID();
   const first = await saveBookingNote(env, staff, booking, key, { text: '확인 완료' });
   assert.equal(first.note.text, '확인 완료');
+  assert.match(first.note.createdAt, /Z$/);
+  assert.deepEqual(
+    (await shootDetail(env, staff, booking, false)).notes.find((note) => note.id === first.note.id),
+    first.note,
+  );
   assert.deepEqual(await saveBookingNote(env, staff, booking, key, { text: '확인 완료' }), first);
   await assert.rejects(saveBookingNote(env, staff, booking, key, { text: '다른 메모' }), {
     status: 409,
@@ -134,7 +192,7 @@ test('an internal note retry returns its own row without another timeline entry'
   });
   assert.equal(
     db
-      .prepare("SELECT COUNT(*) n FROM timeline WHERE shoot_id=? AND reason='내부 메모 추가'")
+      .prepare("SELECT COUNT(*) n FROM timeline WHERE shoot_id=? AND reason='촬영 메모 추가'")
       .get(booking)?.n,
     1,
   );

@@ -399,6 +399,49 @@ export async function listBoardShoots(
   };
 }
 
+async function bookingMemos(env: Env, shootId: string) {
+  const entries = await rows<
+    { id: string; text: string; createdAt: string; taskCompletedAt: string | null } & (
+      | { isTask: 0; staffName: string; completedAt: null }
+      | { isTask: 1; staffName: string | null; completedAt: string | null }
+    )
+  >(
+    env,
+    `SELECT id,text,strftime('%Y-%m-%dT%H:%M:%fZ',created_at) AS createdAt,
+      staffName,isTask,completedAt,strftime('%Y-%m-%dT%H:%M:%fZ',completedAt) AS taskCompletedAt FROM (
+      SELECT n.id,n.text,n.created_at,s.name AS staffName,0 AS isTask,NULL AS completedAt
+      FROM booking_notes n JOIN staff s ON s.id=n.author_staff_id WHERE n.booking_id=?
+      UNION ALL
+      SELECT t.id,t.title,t.created_at,s.name,1,t.completed_at
+      FROM booking_tasks t LEFT JOIN staff s ON s.id=t.assigned_to_staff_id WHERE t.booking_id=?
+    ) ORDER BY createdAt DESC,id DESC,isTask`,
+    shootId,
+    shootId,
+  );
+  const notes: ShootDetail['notes'] = [];
+  const tasks: NonNullable<ShootDetail['tasks']> = [];
+  for (const { id, text, createdAt, staffName, isTask, completedAt, taskCompletedAt } of entries) {
+    if (isTask) {
+      notes.push({
+        id: ':task:' + id,
+        text,
+        createdAt,
+        authorName: staffName ?? '담당자 미지정',
+        taskCompletedAt,
+      });
+      tasks.push({ id, title: text, assignee: staffName, completedAt });
+    } else {
+      notes.push({
+        id: id.startsWith(':') ? ':' + id : id,
+        text,
+        createdAt,
+        authorName: staffName,
+      });
+    }
+  }
+  return { notes, tasks: tasks.reverse() };
+}
+
 export async function shootDetail(
   env: Env,
   actor: Actor,
@@ -415,8 +458,7 @@ export async function shootDetail(
     payments,
     timelinePage,
     booking,
-    notes,
-    tasks,
+    { notes, tasks },
     notices,
     campaigns,
   ] = await Promise.all([
@@ -465,20 +507,7 @@ export async function shootDetail(
       shoot.payment_state,
       shootId,
     ),
-    customer
-      ? Promise.resolve([])
-      : rows<{ id: string; text: string; createdAt: string; authorName: string }>(
-          env,
-          'SELECT n.id,n.text,n.created_at AS createdAt,s.name AS authorName FROM notes n JOIN staff s ON s.id=n.author_id WHERE n.shoot_id=? ORDER BY n.created_at DESC',
-          shootId,
-        ),
-    customer
-      ? []
-      : rows<NonNullable<ShootDetail['tasks']>[number]>(
-          env,
-          'SELECT t.id,t.title,s.name AS assignee,t.completed_at AS completedAt FROM booking_tasks t LEFT JOIN staff s ON s.id=t.assigned_to_staff_id WHERE t.booking_id=? ORDER BY t.created_at,t.id',
-          shootId,
-        ),
+    customer ? { notes: [], tasks: [] } : bookingMemos(env, shootId),
     rows<NonNullable<ShootDetail['notices']>[number]>(
       env,
       'SELECT id,body,created_at AS createdAt FROM booking_notices WHERE booking_id=? ORDER BY created_at DESC,id DESC',

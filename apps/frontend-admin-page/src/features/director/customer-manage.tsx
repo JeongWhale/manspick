@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, Panel } from '@manspick/design-system/components';
-import { Dialog, TextArea } from '@manspick/design-system/patterns';
+import { Dialog } from '@manspick/design-system/patterns';
 import type { ShootDetail } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
 import { PlanEditor } from '../shoot-detail/overview';
@@ -11,7 +11,8 @@ import { PreparationEditor } from '../shoot-detail/preparation-editor';
 import { ShootMessages } from '../shoot-detail/messages';
 import type { PerformAction } from '../shoot-detail/use-shoot-detail';
 import { shootHref, viewHref } from '../workspace/model';
-import { BookingOperations } from '../shoot-detail/booking-operations';
+import { ShootMemo } from '../shoot-detail/internal-memo';
+import { BookingCampaign } from '../shoot-detail/booking-operations';
 import { BookingSchedule } from '../shoot-detail/booking-schedule';
 import { MobileHeader } from './mobile-header';
 import styles from './director.module.css';
@@ -30,7 +31,6 @@ export function CustomerManage({
   perform: PerformAction;
 }) {
   const [editor, setEditor] = useState(false);
-  const [note, setNote] = useState('');
   const answers = shoot.survey?.answers ?? {};
   return (
     <div className={styles.mobile}>
@@ -64,9 +64,7 @@ export function CustomerManage({
         </div>
       </Panel>
       <BookingSchedule shoot={shoot} busy={busy} perform={perform} />
-      {shoot.capabilities.includes('add_task') && (
-        <BookingOperations shoot={shoot} busy={busy} perform={perform} />
-      )}
+      <BookingCampaign shoot={shoot} busy={busy} perform={perform} />
       <h2 className={styles.sectionTitle}>
         촬영 설계
         <span>
@@ -112,28 +110,7 @@ export function CustomerManage({
         </div>
       </Panel>
       <ShootMessages shootId={shoot.id} />
-      <Panel className={styles.summary}>
-        <h2>카카오 응대 메모</h2>
-        {shoot.notes.slice(0, 2).map((entry) => (
-          <p key={entry.id}>{entry.text}</p>
-        ))}
-        <TextArea
-          label="내부 메모"
-          value={note}
-          onValueChange={setNote}
-          placeholder="고객 응대 메모를 남겨주세요"
-        />
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!note.trim() || busy || !shoot.capabilities.includes('note')}
-          onClick={async () => {
-            if (await perform({ type: 'note', text: note })) setNote('');
-          }}
-        >
-          메모 저장
-        </Button>
-      </Panel>
+      <ShootMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
       <div className={styles.sticky}>
         {shoot.capabilities.includes('save_field_checklist') && (
           <Link className={styles.primaryLink} href={shootHref(shoot, 'field')}>

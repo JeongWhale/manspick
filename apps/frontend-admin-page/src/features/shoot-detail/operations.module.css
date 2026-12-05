@@ -1,4 +1,4 @@
-/* 촬영 운영 카드의 목록, 접힌 입력, 발송 현황과 변경 기록을 배치합니다. */
+/* 촬영 운영 카드의 목록, 발송 현황과 변경 기록을 배치합니다. */
 .heading,
 .item {
   display: flex;
@@ -55,17 +55,6 @@
 
 .item small {
   display: block;
-}
-
-.taskForm:not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--mp-space-8);
-}
-
-.taskForm button {
-  min-height: 44px;
 }
 
 .counts,

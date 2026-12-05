@@ -281,7 +281,7 @@ export async function saveBookingNote(
       }
     >(
       env,
-      `SELECT n.id,n.text,n.created_at AS createdAt,s.name AS authorName,t.from_status AS "from",t.to_status AS "to",
+      `SELECT n.id,n.text,strftime('%Y-%m-%dT%H:%M:%fZ',n.created_at) AS createdAt,s.name AS authorName,t.from_status AS "from",t.to_status AS "to",
     t.created_at AS eventAt,t.actor_name AS actorName,t.reason FROM notes n JOIN staff s ON s.id=n.author_id JOIN timeline t ON t.id=n.id
     WHERE n.id=? AND n.shoot_id=? AND n.author_id=?`,
       noteId,

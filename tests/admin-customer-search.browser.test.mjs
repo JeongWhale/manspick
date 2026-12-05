@@ -166,10 +166,17 @@ test(
                   authorName: '운영자',
                   createdAt: '2026-12-01T03:00:00Z',
                 },
+                {
+                  id: 'previous-task',
+                  text: '의상 최종 확인',
+                  authorName: '운영자',
+                  createdAt: '2026-11-30T02:00:00Z',
+                  taskCompletedAt: '2026-11-30T05:00:00Z',
+                },
               ],
           capabilities: past
             ? ['note', 'add_task', 'enter_campaign']
-            : ['assign_staff', 'note', 'set_staff_schedule'],
+            : ['assign_staff', 'note', 'set_staff_schedule', 'add_task', 'enter_campaign'],
           campaigns: [{ id: 'winter', name: '겨울 촬영 캠페인', entered: false }],
           stage: 1,
           boardStage: past ? null : 2,
@@ -479,17 +486,32 @@ test(
           0,
         );
       }
-      const notes = page.getByRole('region', { name: '내부 메모', exact: true });
+      const notes = info.getByRole('region', { name: '촬영 메모', exact: true });
+      assert.equal(await page.getByRole('heading', { name: '촬영 메모', exact: true }).count(), 1);
+      assert.deepEqual(await info.getByRole('heading', { level: 2 }).allTextContents(), [
+        '기본 정보',
+        '촬영 메모',
+        '고객 설문',
+      ]);
+      assert.equal(await notes.getByRole('heading').locator('svg[data-icon="list"]').count(), 1);
+      assert.equal(
+        await page.getByRole('heading', { name: /^(촬영 할 일|내부 메모)$/ }).count(),
+        0,
+      );
+      assert.ok(await page.getByRole('heading', { name: '캠페인 참여' }).isVisible());
       await notes.getByText('예약 전용 메모', { exact: true }).waitFor();
+      const previousTask = notes.getByRole('listitem').filter({ hasText: '의상 최종 확인' });
+      assert.equal(await previousTask.count(), 0);
       await notes.getByRole('button', { name: '메모 작성' }).click();
       const memo = page.getByRole('dialog', { name: '메모 작성' });
-      await memo.getByLabel('업무 메모').fill('추가한 예약 메모');
+      await memo.getByLabel('촬영 메모 내용').fill('추가한 예약 메모');
       await memo.getByRole('button', { name: '메모 남기기' }).click();
       await memo.waitFor({ state: 'hidden' });
       await notes.getByText('추가한 예약 메모', { exact: true }).waitFor();
       assert.equal(await notes.getByText('예약 전용 메모', { exact: true }).count(), 0);
-      await notes.getByRole('button', { name: '내부 메모 더보기' }).click();
+      await notes.getByRole('button', { name: '촬영 메모 더보기' }).click();
       await notes.getByText('예약 전용 메모', { exact: true }).waitFor();
+      assert.match(await previousTask.innerText(), /완료/);
       await order.getByRole('button', { name: '일정 변경' }).click();
       const dates = order.getByRole('combobox', { name: '촬영 가능 날짜' });
       await dates.waitFor();
@@ -563,7 +585,7 @@ test(
       const pageOnlyHeadings = [
         '기본 정보',
         '고객 설문',
-        '내부 메모',
+        '촬영 메모',
         '고객 안내 메시지',
         '캠페인 참여',
       ];
@@ -574,7 +596,12 @@ test(
           name,
         );
       }
-      assert.ok(await pastDialog.getByRole('heading', { name: '촬영 할 일' }).isVisible());
+      assert.equal(
+        await pastDialog
+          .getByRole('heading', { name: /^(촬영 할 일|내부 메모)$/, includeHidden: true })
+          .count(),
+        0,
+      );
       assert.equal(
         await pastDialog
           .getByRole('button', { name: '변경 기록', exact: true, includeHidden: true })

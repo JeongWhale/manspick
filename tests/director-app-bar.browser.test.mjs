@@ -22,7 +22,14 @@ test('디렉터 앱바는 뒤로가기 다음에 맨즈픽 로고를 표시한�
       packageName: '원',
       package: { duration: 60, outfits: 1 },
       addons: [],
-      notes: [],
+      notes: [
+        {
+          id: 'director-note',
+          text: '촬영 전 안경 반사 확인',
+          authorName: '운영자',
+          createdAt: '2026-10-30T02:00:00Z',
+        },
+      ],
       fieldMemo: '',
       fieldChecklist: { checks: [] },
       capabilities: ['save_field_checklist'],
@@ -76,6 +83,9 @@ test('디렉터 앱바는 뒤로가기 다음에 맨즈픽 로고를 표시한�
         await page.waitForURL(new URL(path + '?screen=manage', appUrl).href);
       }
     }
+    const notes = page.getByRole('region', { name: '촬영 메모', exact: true });
+    assert.ok(await notes.getByText('촬영 전 안경 반사 확인', { exact: true }).isVisible());
+    assert.equal(await notes.getByRole('button', { name: '메모 작성' }).count(), 0);
     await page.setViewportSize({ width: 390, height: 844 });
     const openChecklist = page.getByRole('link', { name: '촬영 당일 체크리스트 시작' });
     const field = page.getByRole('heading', { name: '현장 기록' });

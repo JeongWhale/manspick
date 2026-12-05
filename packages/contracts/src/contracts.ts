@@ -376,7 +376,13 @@ export interface ShootDetail extends ShootSummary {
   payments: PaymentDTO[];
   timeline: TimelineDTO[];
   timelineNextCursor?: string;
-  notes: { id: string; text: string; createdAt: string; authorName: string }[];
+  notes: {
+    id: string;
+    text: string;
+    createdAt: string;
+    authorName: string;
+    taskCompletedAt?: string | null;
+  }[];
   capabilities: string[];
   outfitPhotosRequired: number;
   outfitDueAt: string | null;

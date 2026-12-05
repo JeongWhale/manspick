@@ -1,4 +1,4 @@
-// 선택한 예약의 최신 내부 메모를 짧게 보여주고 전체 목록과 작성 화면을 엽니다.
+// 선택한 예약의 최신 촬영 메모를 짧게 보여주고 전체 목록과 작성 화면을 엽니다.
 import { useId, useState } from 'react';
 import type { ShootDetail } from '@manspick/contracts';
 import { Button, Notice, Panel } from '@manspick/design-system/components';
@@ -9,7 +9,7 @@ import type { PerformAction } from './use-shoot-detail';
 import detail from './shoot-detail.module.css';
 import styles from './internal-memo.module.css';
 
-export function InternalMemo({
+export function ShootMemo({
   shoot,
   busy,
   perform,
@@ -42,9 +42,12 @@ export function InternalMemo({
   }
 
   return (
-    <Panel className={detail.summaryPanel} aria-label="내부 메모">
+    <Panel className={detail.summaryPanel} aria-label="촬영 메모">
       <div className={detail.sectionHeading}>
-        <h2 className={detail.panelTitle}>내부 메모</h2>
+        <h2 className={detail.panelTitle}>
+          <Icon name="list" size={18} />
+          촬영 메모
+        </h2>
         {canWrite && (
           <Button
             size="sm"
@@ -61,13 +64,21 @@ export function InternalMemo({
       </div>
       <div id={notesId} className={expanded ? styles.scroll : undefined}>
         {latest ? (
-          <ul className={styles.notes} role="list" aria-label="작성한 내부 메모">
+          <ul className={styles.notes} role="list" aria-label="작성한 촬영 메모">
             {visibleNotes.map((entry) => (
               <li key={entry.id}>
                 <p>{!expanded && shortened ? preview + '…' : entry.text}</p>
                 <small className={styles.byline}>
                   <span>{entry.authorName}</span>
                   <time dateTime={entry.createdAt}>{dateTime(entry.createdAt)}</time>
+                  {entry.taskCompletedAt && (
+                    <span>
+                      완료{' '}
+                      <time dateTime={entry.taskCompletedAt}>
+                        {dateTime(entry.taskCompletedAt)}
+                      </time>
+                    </span>
+                  )}
                 </small>
               </li>
             ))}
@@ -87,7 +98,7 @@ export function InternalMemo({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? '메모 접기' : '내부 메모 더보기'}
+          {expanded ? '메모 접기' : '촬영 메모 더보기'}
         </Button>
       )}
       {canWrite && (
@@ -102,7 +113,7 @@ export function InternalMemo({
           }
         >
           <TextArea
-            label="업무 메모"
+            label="촬영 메모 내용"
             value={text}
             onValueChange={setText}
             disabled={busy}

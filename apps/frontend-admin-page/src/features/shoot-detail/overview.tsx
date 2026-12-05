@@ -20,12 +20,12 @@ import type { ShootDetail } from '@manspick/contracts';
 import { money } from '@manspick/web/format';
 import { ShootMessages } from './messages';
 import { ShootSurvey } from './survey';
-import { InternalMemo } from './internal-memo';
+import { ShootMemo } from './internal-memo';
 import { AssignmentDialog } from './assignment-dialog';
 import { BookingHistory } from './booking-history';
 import { BookingProgress } from './booking-progress';
 import { BookingSchedule } from './booking-schedule';
-import { BookingOperations, BookingTasks } from './booking-operations';
+import { BookingCampaign } from './booking-operations';
 import { PreparationEditor } from './preparation-editor';
 import { InternalPhotos } from './internal-photos';
 import { koreaDate } from '@manspick/domain';
@@ -72,16 +72,11 @@ export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
             <InfoRow label="유입 경로" value={answer(answers.referral)} />
           </div>
         </Panel>
-        <InternalMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
+        <ShootMemo key={shoot.id} shoot={shoot} busy={busy} perform={perform} />
         <ShootSurvey shoot={shoot} />
       </section>
       <div className={styles.overviewGrid}>
-        {(shoot.capabilities.includes('add_task') ||
-          shoot.capabilities.includes('enter_campaign')) && (
-          <div className={styles.stack}>
-            <BookingOperations shoot={shoot} busy={busy} perform={perform} />
-          </div>
-        )}
+        <BookingCampaign shoot={shoot} busy={busy} perform={perform} />
         <ShootMessages shootId={shoot.id} />
       </div>
     </div>
@@ -125,17 +120,14 @@ function ArchivedBooking({ id, onRead }: { id: string; onRead: (shoot: ShootDeta
           />
         </>
       ) : (
-        <>
-          <section className={historyStyles.modalOrder} aria-label="주문 · 촬영">
-            <BookingOrderDetails
-              shoot={shoot}
-              busy={busy}
-              perform={perform}
-              onOpenPhotos={() => setPhotosOpen(true)}
-            />
-          </section>
-          <BookingTasks shoot={shoot} busy={busy} perform={perform} />
-        </>
+        <section className={historyStyles.modalOrder} aria-label="주문 · 촬영">
+          <BookingOrderDetails
+            shoot={shoot}
+            busy={busy}
+            perform={perform}
+            onOpenPhotos={() => setPhotosOpen(true)}
+          />
+        </section>
       )}
     </div>
   );
