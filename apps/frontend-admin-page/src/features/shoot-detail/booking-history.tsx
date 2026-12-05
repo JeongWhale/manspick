@@ -83,10 +83,7 @@ export function BookingHistory({
   const otherCount = history ? Math.max(0, history.total - 1) : 0;
   return (
     <Panel className={styles.bookingPanel} aria-label="주문 · 촬영">
-      <h2 className={styles.panelTitle}>
-        <Icon name="solar/tag-price-bold" size={18} />
-        {isLatest ? '최근 주문 · 촬영' : '주문 · 촬영'}
-      </h2>
+      <h2 className={styles.bookingTitle}>{isLatest ? '최근 주문 · 촬영' : '주문 · 촬영'}</h2>
       {children}
       <div className={historyStyles.archive}>
         {!history ? (
@@ -110,7 +107,7 @@ export function BookingHistory({
             </p>
           )
         ) : otherCount > 0 ? (
-          <div className={historyStyles.disclosure}>
+          <div>
             <Button
               size="sm"
               variant="ghost"

@@ -425,13 +425,13 @@ test(
       const detailNotice = page
         .getByRole('main')
         .getByText('개발도중 임시 화면입니다.', { exact: true });
-      const info = page.getByRole('region', { name: '기본 정보와 유저 설문 조사' });
+      const info = page.getByRole('region', { name: '고객 정보', exact: true });
       const order = page.getByRole('region', { name: '주문 · 촬영', exact: true });
       await order.getByRole('heading', { name: '최근 주문 · 촬영' }).waitFor();
       assert.ok(await order.getByText('결제 완료', { exact: true }).isVisible());
       assert.equal(await page.getByRole('heading', { name: '고객 요청', exact: true }).count(), 0);
       assert.equal(await order.getByText('100,000원', { exact: true }).count(), 1);
-      assert.ok(await info.getByRole('heading', { name: '유저 설문 조사' }).isVisible());
+      assert.ok(await info.getByRole('heading', { name: '고객 설문' }).isVisible());
       assert.equal(await info.getByRole('button', { name: '전체 보기' }).count(), 0);
       assert.ok(await info.getByText('안경에 조명이 반사되지 않으면 좋겠습니다.').isVisible());
       assert.equal(await info.getByText('산업 디자이너', { exact: true }).count(), 1);
@@ -448,8 +448,17 @@ test(
         '/api/files/outfit-photo',
       );
       assert.ok(await order.getByRole('button', { name: '담당자 변경' }).isVisible());
-      for (const width of [390, 1440]) {
+      const resources = order.locator('summary', { hasText: '예약 정보 · 촬영 자료' });
+      const internalPhotos = order.getByRole('button', { name: '예약 내부 사진' });
+      assert.equal(await internalPhotos.isVisible(), false);
+      await resources.press('Enter');
+      assert.ok(await internalPhotos.isVisible());
+      assert.ok(await order.getByText('부가서비스', { exact: true }).isVisible());
+      await resources.press('Enter');
+      assert.equal(await internalPhotos.isVisible(), false);
+      for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await detailNotice.count(), 0);
         const progress = order.getByRole('region', { name: '촬영 진행 단계' });
         assert.equal(await page.getByText(/6단계 중 \d단계/).count(), 0);
@@ -459,7 +468,7 @@ test(
         const profileBox = await info.boundingBox();
         const orderBox = await order.boundingBox();
         assert.ok(
-          width === 390
+          width <= 980
             ? orderBox.y + orderBox.height <= profileBox.y
             : profileBox.x + profileBox.width <= orderBox.x,
         );
@@ -553,7 +562,7 @@ test(
       assert.equal(page.url(), originalUrl);
       const pageOnlyHeadings = [
         '기본 정보',
-        '유저 설문 조사',
+        '고객 설문',
         '내부 메모',
         '고객 안내 메시지',
         '캠페인 참여',

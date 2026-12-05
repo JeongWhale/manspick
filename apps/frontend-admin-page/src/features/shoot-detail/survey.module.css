@@ -1,14 +1,11 @@
 /* 설문 소제목과 전체 응답을 구분하고 긴 서술형 답변과 사진을 카드 너비에 맞춥니다. */
-.survey {
-  display: grid;
-  min-width: 0;
-  gap: var(--mp-space-16);
-  padding-top: var(--mp-space-16);
+.group + .group {
+  padding-top: var(--mp-space-12);
   border-top: 1px solid var(--mp-color-border-subtle);
 }
 .group h3 {
   margin: 0 0 var(--mp-space-4);
-  color: var(--mp-color-text-accent);
+  color: var(--mp-color-text-primary);
   font-size: var(--mp-type-label-s-size);
   font-weight: var(--mp-type-label-s-weight);
 }

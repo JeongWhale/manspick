@@ -38,39 +38,46 @@ export function CustomerSearch() {
 
   return (
     <>
-      <PageHeading title="고객 검색" />
-      <div role="search" aria-label="고객 검색 조건" className={styles.filters}>
-        <TextField
-          id={searchId}
-          type="search"
-          label="이름 또는 전화번호 뒤 4자리"
-          placeholder="예: 김민준 또는 1234"
-          className={styles.control}
-          value={search}
-          onValueChange={setSearch}
-        />
-        <SelectField
-          label="패키지"
-          className={styles.control}
-          value={packageId}
-          onValueChange={setPackageId}
-          options={[
-            { value: '', label: '전체 패키지' },
-            ...(packages ?? []).map((item) => ({ value: item.id, label: item.name })),
-          ]}
-        />
-        <TextField
-          label="촬영 날짜"
-          type="date"
-          className={styles.control}
-          value={shootDate}
-          onValueChange={setShootDate}
-        />
-        {filtered && (
-          <Button variant="ghost" size="md" className={styles.reset} onClick={resetFilters}>
-            초기화
-          </Button>
-        )}
+      <div role="search" aria-label="고객 검색 조건" className={styles.searchArea}>
+        <div className={styles.searchHeader}>
+          <PageHeading title="고객 검색" />
+          {filtered && (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              검색 조건 초기화
+            </Button>
+          )}
+        </div>
+        <div className={styles.filters}>
+          <div className={styles.lookup}>
+            <TextField
+              id={searchId}
+              type="search"
+              label="이름 또는 전화번호 뒤 4자리"
+              placeholder="예: 김민준 또는 1234"
+              className={styles.control}
+              value={search}
+              onValueChange={setSearch}
+            />
+            <Icon name="search" size={18} className={styles.searchIcon} />
+          </div>
+          <SelectField
+            label="패키지"
+            className={styles.control}
+            value={packageId}
+            onValueChange={setPackageId}
+            options={[
+              { value: '', label: '전체 패키지' },
+              ...(packages ?? []).map((item) => ({ value: item.id, label: item.name })),
+            ]}
+          />
+          <TextField
+            label="촬영 날짜"
+            type="date"
+            className={styles.control}
+            value={shootDate}
+            onValueChange={setShootDate}
+          />
+        </div>
       </div>
       <SearchResults
         key={query}
@@ -150,6 +157,7 @@ function SearchResults({
               <span>고객</span>
               <span>패키지</span>
               <span>촬영 일정</span>
+              <span>가입일</span>
             </div>
             <ul className={styles.list}>
               {page.customers.map((customer) => (
@@ -197,17 +205,12 @@ function CustomerRow({
       className={styles.row}
     >
       <span className={styles.identity}>
-        <span className={styles.nameAndPhone}>
-          <strong>{name}</strong>
-          <span className={styles.secondary}>{phone}</span>
-        </span>
-        {joinedAt && (
-          <span className={styles.secondary}>
-            가입일 <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
-          </span>
-        )}
+        <strong>{name}</strong>
+        <span className={styles.phone}>{phone}</span>
       </span>
-      <span className={styles.packageName}>{shoot?.packageName ?? '예약 내역 없음'}</span>
+      <span className={styles.packageName} data-booked={Boolean(shoot)}>
+        {shoot?.packageName ?? '예약 내역 없음'}
+      </span>
       <span className={styles.schedule}>
         {shoot?.startsAt ? (
           <time dateTime={shoot.startsAt}>{dateTime(shoot.startsAt, 'compact')}</time>
@@ -217,10 +220,16 @@ function CustomerRow({
           ''
         )}
       </span>
-      <span className={styles.detail}>
+      <span className={styles.detail} aria-hidden="true">
         <span>상세</span>
         <Icon name="arrow" size={16} />
       </span>
+      {joinedAt && (
+        <span className={styles.joined}>
+          <span className={styles.joinedLabel}>가입일 </span>
+          <time dateTime={joinedAt}>{koreaDate(new Date(joinedAt))}</time>
+        </span>
+      )}
     </Link>
   );
 }

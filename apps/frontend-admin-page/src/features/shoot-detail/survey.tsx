@@ -1,8 +1,7 @@
 // 고객 상세에서 기본 정보와 함께 설문 전체 답변과 직원에게 허용된 사진을 보여줍니다.
 import Image from 'next/image';
 import type { ShootDetail } from '@manspick/contracts';
-import { PhotoTile } from '@manspick/design-system/components';
-import { Icon } from '@manspick/design-system/icons';
+import { Panel, PhotoTile } from '@manspick/design-system/components';
 import { InfoRow } from '@manspick/design-system/patterns';
 import { landingAddons } from '@manspick/domain';
 import { money } from '@manspick/web/format';
@@ -106,13 +105,8 @@ export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
   );
 
   return (
-    <section className={styles.survey} aria-label="유저 설문 조사">
-      <div className={detail.sectionHeading}>
-        <h2 className={detail.panelTitle}>
-          <Icon name="solar/document-text-bold" size={18} />
-          유저 설문 조사
-        </h2>
-      </div>
+    <Panel className={detail.profilePanel} aria-label="고객 설문">
+      <h2 className={detail.panelTitle}>고객 설문</h2>
       {shoot.survey?.submittedAt ? (
         <>
           {sections.map(({ title, fields }) => (
@@ -167,6 +161,6 @@ export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
       ) : (
         <p className={styles.empty}>아직 설문을 제출하지 않았습니다.</p>
       )}
-    </section>
+    </Panel>
   );
 }
