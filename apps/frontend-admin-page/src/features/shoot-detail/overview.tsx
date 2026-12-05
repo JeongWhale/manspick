@@ -145,19 +145,23 @@ function BookingOrderDetails({ shoot, busy, perform, onOpenPhotos }: Props) {
     <>
       <div className={styles.orderHeading}>
         <div>
-          <h3>{shoot.packageName}</h3>
+          <div className={styles.productName}>
+            <span>상품명</span>
+            <h3>{shoot.packageName}</h3>
+          </div>
           <p className={styles.packageDetails}>
             {shoot.package.duration > 0 && <span>촬영 {shoot.package.duration}분</span>}
             <span>의상 {shoot.package.outfits}벌</span>
           </p>
         </div>
         <div className={styles.orderPrice}>
+          <strong>{money(shoot.totalAmount)}</strong>
           {shoot.paymentState === 'confirmed' && (
             <Badge tone="green">{externalPayment ? '외부 플랫폼 결제' : '결제 완료'}</Badge>
           )}
-          <strong>{money(shoot.totalAmount)}</strong>
         </div>
       </div>
+      <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
       <div className={styles.appointment}>
         <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
         <div className={styles.assignmentRow}>
@@ -165,7 +169,6 @@ function BookingOrderDetails({ shoot, busy, perform, onOpenPhotos }: Props) {
           {can('assign_staff') && <AssignmentDialog shoot={shoot} busy={busy} perform={perform} />}
         </div>
       </div>
-      <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
       <Accordion className={styles.resources} title="예약 정보 · 촬영 자료">
         <div className={styles.orderFacts}>
           {shoot.createdAt && (

@@ -5,6 +5,22 @@ import { fileURLToPath } from 'node:url';
 
 const appUrl = process.env.ADMIN_APP_URL;
 
+async function checkStageDisclosure(region, summaryText, activeStage) {
+  const toggle = region.locator('summary').filter({ hasText: '전체 단계' });
+  assert.ok(await toggle.getByText(summaryText).isVisible());
+  assert.equal(await region.getByRole('listitem').count(), 0);
+  await toggle.press('Enter');
+  assert.equal(await region.getByRole('listitem').count(), 6);
+  const active = region.locator('li[aria-current="step"]');
+  if (activeStage) {
+    assert.match(await active.innerText(), activeStage);
+  } else {
+    assert.equal(await active.count(), 0);
+  }
+  await toggle.press('Enter');
+  assert.equal(await region.getByRole('listitem').count(), 0);
+}
+
 test(
   '가입순으로 고객을 더 보고 이름·연락처·패키지·촬영 날짜로 찾아 예약 상세를 연다',
   { skip: !appUrl },
@@ -55,6 +71,23 @@ test(
         ...booked.filter((customer) => !customer.joinedAt),
       ];
       const selected = booked.at(-1);
+      const waitingOrder = {
+        id: 'survey-pending-order',
+        packageName: '원',
+        startsAt: null,
+        package: { duration: 90, outfits: 1 },
+        totalAmount: 95000,
+        boardStage: 1,
+        status: 'survey_pending',
+        statusLabel: '설문 작성 대기',
+        createdAt: '2026-11-18T00:00:00Z',
+        directorId: 'director-1',
+        directorName: '디렉터1',
+        survey: null,
+        uploads: [],
+        timeOptions: [{ id: 'first-choice', date: '2026-12-05', time: '13:00', available: false }],
+        capabilities: ['assign_staff', 'note'],
+      };
       let detailRequests = 0;
       await page.route('**/api/session', (route) =>
         route.fulfill({
@@ -98,7 +131,8 @@ test(
         const customer = customers.find((row) => row.id === id);
         const shootId = url.searchParams.get('shoot');
         const isPast = id === selected.id && shootId === 'past-shoot';
-        if (!customer || (shootId && shootId !== customer.shoot?.id && !isPast)) {
+        const isWaiting = id === selected.id && shootId === waitingOrder.id;
+        if (!customer || (shootId && shootId !== customer.shoot?.id && !isPast && !isWaiting)) {
           return route.fulfill({
             status: 404,
             json: { error: { message: '고객을 찾을 수 없습니다.' } },
@@ -110,7 +144,9 @@ test(
               ...customer,
               shoot: isPast
                 ? { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }
-                : customer.shoot,
+                : isWaiting
+                  ? waitingOrder
+                  : customer.shoot,
             },
           },
         });
@@ -121,71 +157,76 @@ test(
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
         }),
       );
-      await page.route(/\/api\/shoots\/(?:booking-\d+|past-shoot)(?:\?.*)?$/, (route) => {
-        detailRequests++;
-        const past = new URL(route.request().url()).pathname === '/api/shoots/past-shoot';
-        if (!past)
-          assert.equal(new URL(route.request().url()).pathname, `/api/shoots/${selected.shoot.id}`);
-        bookingDetail = {
-          ...selected.shoot,
-          customerId: selected.id,
-          ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
-          customerName: selected.name,
-          phoneMasked: selected.phoneMasked,
-          phone: '010-1234-1021',
-          package: { outfits: 1 },
-          addons: [],
-          payments: past ? [] : [{ kind: 'base', channel: 'bank' }],
-          paymentState: past ? 'pending' : 'confirmed',
-          uploads: past
-            ? []
-            : [{ id: 'outfit-photo', kind: 'outfit', url: '/api/files/outfit-photo' }],
-          survey: past
-            ? { submittedAt: null, answers: { occupation: '초안 직업', motivation: '임시 답변' } }
-            : {
-                submittedAt: '2026-12-01T03:00:00Z',
-                answers: {
-                  occupation: '산업 디자이너',
-                  style: '캐주얼',
-                  budget: 500000,
-                  firstImpression: '삭제한 응답',
-                  motivation: '이직용 프로필 사진이 필요합니다.',
-                  bodyConcerns: '안경에 조명이 반사되지 않으면 좋겠습니다.',
-                  marketingConsent: false,
-                  legacyNote: '이전 설문에 남긴 답변',
+      await page.route(
+        /\/api\/shoots\/(?:booking-\d+|past-shoot|survey-pending-order)(?:\?.*)?$/,
+        (route) => {
+          detailRequests++;
+          const path = new URL(route.request().url()).pathname;
+          const past = path === '/api/shoots/past-shoot';
+          const waiting = path === `/api/shoots/${waitingOrder.id}`;
+          if (!past && !waiting) assert.equal(path, `/api/shoots/${selected.shoot.id}`);
+          bookingDetail = {
+            ...selected.shoot,
+            customerId: selected.id,
+            ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
+            customerName: selected.name,
+            phoneMasked: selected.phoneMasked,
+            phone: '010-1234-1021',
+            package: { outfits: 1 },
+            addons: [],
+            payments: past ? [] : [{ kind: 'base', channel: 'bank' }],
+            paymentState: past ? 'pending' : 'confirmed',
+            uploads: past
+              ? []
+              : [{ id: 'outfit-photo', kind: 'outfit', url: '/api/files/outfit-photo' }],
+            survey: past
+              ? { submittedAt: null, answers: { occupation: '초안 직업', motivation: '임시 답변' } }
+              : {
+                  submittedAt: '2026-12-01T03:00:00Z',
+                  answers: {
+                    occupation: '산업 디자이너',
+                    style: '캐주얼',
+                    budget: 500000,
+                    firstImpression: '삭제한 응답',
+                    motivation: '이직용 프로필 사진이 필요합니다.',
+                    bodyConcerns: '안경에 조명이 반사되지 않으면 좋겠습니다.',
+                    marketingConsent: false,
+                    legacyNote: '이전 설문에 남긴 답변',
+                  },
                 },
-              },
-          timeline: past ? [] : [6, 5, 4, 3, 2].map(timelineEntry),
-          timelineNextCursor: past ? undefined : 'previous-event',
-          notes: past
-            ? []
-            : [
-                {
-                  id: 'note-1',
-                  text: '예약 전용 메모',
-                  authorName: '운영자',
-                  createdAt: '2026-12-01T03:00:00Z',
-                },
-                {
-                  id: 'previous-task',
-                  text: '의상 최종 확인',
-                  authorName: '운영자',
-                  createdAt: '2026-11-30T02:00:00Z',
-                  taskCompletedAt: '2026-11-30T05:00:00Z',
-                },
-              ],
-          capabilities: past
-            ? ['note', 'add_task', 'enter_campaign']
-            : ['assign_staff', 'note', 'set_staff_schedule', 'add_task', 'enter_campaign'],
-          campaigns: [{ id: 'winter', name: '겨울 촬영 캠페인', entered: false }],
-          stage: 1,
-          boardStage: past ? null : 2,
-          statusLabel: past ? '결제 확인 대기' : '설문 제출 완료',
-          createdAt: '2026-11-30T02:00:00.000Z',
-          totalAmount: 100000,
-        };
-        return route.fulfill({ json: { data: bookingDetail } });
-      });
+            timeline: past ? [] : [6, 5, 4, 3, 2].map(timelineEntry),
+            timelineNextCursor: past ? undefined : 'previous-event',
+            notes: past
+              ? []
+              : [
+                  {
+                    id: 'note-1',
+                    text: '예약 전용 메모',
+                    authorName: '운영자',
+                    createdAt: '2026-12-01T03:00:00Z',
+                  },
+                  {
+                    id: 'previous-task',
+                    text: '의상 최종 확인',
+                    authorName: '운영자',
+                    createdAt: '2026-11-30T02:00:00Z',
+                    taskCompletedAt: '2026-11-30T05:00:00Z',
+                  },
+                ],
+            capabilities: past
+              ? ['note', 'add_task', 'enter_campaign']
+              : ['assign_staff', 'note', 'set_staff_schedule', 'add_task', 'enter_campaign'],
+            campaigns: [{ id: 'winter', name: '겨울 촬영 캠페인', entered: false }],
+            stage: 1,
+            boardStage: past ? null : 2,
+            statusLabel: past ? '결제 확인 대기' : '설문 제출 완료',
+            createdAt: '2026-11-30T02:00:00.000Z',
+            totalAmount: 100000,
+            ...(waiting && waitingOrder),
+          };
+          return route.fulfill({ json: { data: bookingDetail } });
+        },
+      );
       await page.route('**/api/shoots/*/actions?*', (route) => {
         assert.equal(
           new URL(route.request().url()).pathname,
@@ -256,7 +297,10 @@ test(
         }),
       );
       await page.route('**/api/shoots/*/customer-bookings?*', (route) => {
-        const past = new URL(route.request().url()).searchParams.has('cursor');
+        const url = new URL(route.request().url());
+        if (url.pathname === `/api/shoots/${waitingOrder.id}/customer-bookings`)
+          return route.fulfill({ json: { data: { bookings: [waitingOrder], total: 1 } } });
+        const past = url.searchParams.has('cursor');
         return route.fulfill({
           json: {
             data: {
@@ -469,8 +513,7 @@ test(
         assert.equal(await detailNotice.count(), 0);
         const progress = order.getByRole('region', { name: '촬영 진행 단계' });
         assert.equal(await page.getByText(/6단계 중 \d단계/).count(), 0);
-        assert.equal(await progress.getByRole('listitem').count(), 6);
-        assert.match(await progress.locator('[aria-current="step"]').innerText(), /촬영 준비중/);
+        await checkStageDisclosure(progress, /촬영 준비중/, /촬영 준비중/);
         assert.equal(await page.getByText('설문 제출 완료', { exact: true }).count(), 0);
         const profileBox = await info.boundingBox();
         const orderBox = await order.boundingBox();
@@ -559,9 +602,7 @@ test(
       const archivedProgress = pastBooking
         .locator('..')
         .getByRole('region', { name: '촬영 진행 단계' });
-      assert.equal(await archivedProgress.getByRole('listitem').count(), 6);
-      assert.equal(await archivedProgress.locator('[aria-current="step"]').count(), 0);
-      assert.ok(await archivedProgress.getByText('1단계 예정 · 결제 완료 후 시작').isVisible());
+      await checkStageDisclosure(archivedProgress, /결제 완료 후 시작/);
       assert.equal(await order.getByRole('region', { name: '촬영 진행 단계' }).count(), 2);
       await order.getByRole('button', { name: '과거 촬영 1건 접기' }).click();
       assert.equal(await pastBooking.isVisible(), false);
@@ -625,8 +666,7 @@ test(
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
       const upcoming = order.getByRole('region', { name: '촬영 진행 단계' });
-      assert.ok(await upcoming.getByText('1단계 예정 · 결제 완료 후 시작').isVisible());
-      assert.equal(await upcoming.locator('[aria-current="step"]').count(), 0);
+      await checkStageDisclosure(upcoming, /결제 완료 후 시작/);
       assert.equal(await page.getByText('결제 확인 대기', { exact: true }).count(), 0);
       await history.click();
       await archive.getByText('아직 변경 기록이 없습니다.').waitFor();
@@ -647,6 +687,35 @@ test(
           url.searchParams.get('shoot') === selected.shoot.id,
       );
       await page.getByRole('heading', { name: selected.name, exact: true }).waitFor();
+
+      await page.goto(new URL(`/user/${selected.id}?shoot=${waitingOrder.id}`, appUrl).href);
+      await order.getByRole('heading', { name: '원', exact: true }).waitFor();
+      assert.ok(await order.getByText('상품명', { exact: true }).isVisible());
+      assert.match(await order.innerText(), /촬영 90분/);
+      assert.match(await order.innerText(), /의상 1벌/);
+      await order.getByText('95,000원', { exact: true }).waitFor();
+      await order.getByText('결제 완료', { exact: true }).waitFor();
+      await order.getByText('디렉터1', { exact: true }).waitFor();
+      const pending = order.getByText('고객 설문 제출 대기', { exact: true });
+      const guidance = order.getByText('설문을 제출해야 촬영 일정을 확정할 수 있습니다.', {
+        exact: true,
+      });
+      const proposal = order.locator('time[datetime="2026-12-05T13:00:00+09:00"]');
+      await order.getByText('현재 선택 불가', { exact: true }).waitFor();
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const [statusBox, guidanceBox, proposalBox] = await Promise.all(
+          [pending, guidance, proposal].map((item) => item.boundingBox()),
+        );
+        assert.ok(statusBox && guidanceBox && proposalBox);
+        assert.ok(statusBox.y < guidanceBox.y && guidanceBox.y < proposalBox.y);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      await checkStageDisclosure(
+        order.getByRole('region', { name: '촬영 진행 단계' }),
+        /예약 및 결제 완료/,
+        /예약 및 결제 완료/,
+      );
 
       await page.route('**/api/customers?*', (route) =>
         route.fulfill({ json: { data: { customers: [], packages: [] } } }),
