@@ -11,3 +11,7 @@ export function normalizePhone(value: string) {
 export function maskPhone(phone: string) {
   return phone ? `${phone.slice(0, 3)}-****-${phone.slice(-4)}` : '';
 }
+
+export function displayContactPhone(phone: string) {
+  return phone.replace(/^(01\d)(\d{3,4})(\d{4})$/, '$1-$2-$3');
+}

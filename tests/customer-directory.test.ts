@@ -51,6 +51,7 @@ test('staff customer URLs resolve only that customer’s latest or selected book
     id: 'no-booking',
     name: '새 회원',
     phoneMasked: '010-****-1234',
+    phone: '010-5555-1234',
     joinedAt: null,
     shoot: null,
   });
@@ -110,6 +111,7 @@ test('first signup determines customer order, including members without bookings
       assert.equal(customer.joinedAt, '2026-07-01T12:00:00.000Z');
       assert.equal(customer.shoot, null);
       assert.equal(customer.phoneMasked, '010-****-1111');
+      assert.equal('phone' in customer, false);
     }
     if (i === 2) assert.equal(customer.joinedAt, '2026-01-01T12:00:00.000Z');
     if (i > 2) assert.equal(customer.joinedAt, null);

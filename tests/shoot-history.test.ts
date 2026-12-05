@@ -73,6 +73,9 @@ test('staff detail shows the board stage and five events, including ties and his
   `);
   const board = await listBoardShoots(env, staff, new URLSearchParams());
   const detail = await shootDetail(env, staff, 'demo-preparation', false);
+  assert.match(detail.phone ?? '', /^01\d-\d{3,4}-\d{4}$/);
+  assert.equal('phone' in (await shootDetail(env, customer, 'demo-payment', false)), false);
+  assert.ok(board.shoots.every((entry) => !('phone' in entry)));
   assert.equal(detail.boardStage, 3);
   assert.equal(detail.boardStage, board.shoots.find(({ id }) => id === detail.id)?.boardStage);
   assert.equal((await shootDetail(env, staff, 'demo-payment', false)).boardStage, null);

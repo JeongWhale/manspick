@@ -1,7 +1,7 @@
 // 고객 주소에서 선택한 예약이나 최신 예약을 열고, 예약이 없는 고객의 기본 정보도 표시합니다.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { CustomerDirectoryEntryDTO } from '@manspick/contracts';
+import type { CustomerDetailDTO } from '@manspick/contracts';
 import { Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import type { StaffRole } from '@manspick/domain';
 import { api } from '@manspick/web/client';
@@ -17,13 +17,13 @@ export function CustomerDetail({ customerId, role }: Props) {
 }
 
 function CustomerBooking({ path, role }: { path: string; role: StaffRole }) {
-  const [customer, setCustomer] = useState<CustomerDirectoryEntryDTO>();
+  const [customer, setCustomer] = useState<CustomerDetailDTO>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    api<CustomerDirectoryEntryDTO>(path, { signal: controller.signal })
+    api<CustomerDetailDTO>(path, { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) setCustomer(result);
       })
@@ -53,7 +53,7 @@ function CustomerBooking({ path, role }: { path: string; role: StaffRole }) {
   return (
     <Panel>
       <h1>{customer.name}</h1>
-      <p>{customer.phoneMasked}</p>
+      <p>{customer.phone || '미입력'}</p>
       <p>예약 내역 없음</p>
     </Panel>
   );

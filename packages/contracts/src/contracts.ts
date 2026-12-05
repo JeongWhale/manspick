@@ -103,6 +103,10 @@ export interface CustomerDirectoryEntryDTO {
   joinedAt: string | null;
   shoot: Pick<ShootSummary, 'id' | 'packageName' | 'startsAt'> | null;
 }
+export interface CustomerDetailDTO extends CustomerDirectoryEntryDTO {
+  phone: string;
+}
+
 export interface CustomerListPageDTO {
   customers: CustomerDirectoryEntryDTO[];
   nextCursor?: string;
@@ -353,6 +357,8 @@ export type SettingsAction =
   | { type: 'preparation_guides'; guides: PreparationDTO['guides'] };
 
 export interface ShootDetail extends ShootSummary {
+  /** 예약을 열람할 수 있는 직원의 상세 응답에 포함되는 연락처입니다. */
+  phone?: string;
   createdAt: string;
   revision?: number;
   tasks?: { id: string; title: string; assignee: string | null; completedAt: string | null }[];

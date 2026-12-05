@@ -60,14 +60,6 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
   const externalPayment = ['kmong', 'frip', 'soomgo', 'smartstore'].includes(
     basePayment?.channel ?? '',
   );
-  const paymentLabel =
-    shoot.paymentState === 'confirmed'
-      ? externalPayment
-        ? '외부 플랫폼 결제'
-        : '결제 완료'
-      : basePayment?.channel === 'bank'
-        ? '입금 확인 대기'
-        : '결제 확인 대기';
   return (
     <div className={styles.stack}>
       <div className={styles.profileGrid}>
@@ -81,9 +73,9 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
               </p>
             </div>
             <div className={styles.orderPrice}>
-              <Badge tone={shoot.paymentState === 'confirmed' ? 'green' : 'amber'}>
-                {paymentLabel}
-              </Badge>
+              {shoot.paymentState === 'confirmed' && (
+                <Badge tone="green">{externalPayment ? '외부 플랫폼 결제' : '결제 완료'}</Badge>
+              )}
               <strong>{money(shoot.totalAmount)}</strong>
             </div>
           </div>
@@ -167,7 +159,7 @@ export function ShootOverview({ shoot, busy, perform, onTabChange }: Props) {
           <Panel className={styles.profilePanel} aria-label="기본 정보와 유저 설문 조사">
             <div className={styles.profileSection}>
               <Heading icon="people" title="기본 정보" />
-              <InfoRow label="연락처" value={shoot.phoneMasked || '미입력'} />
+              <InfoRow label="연락처" value={shoot.phone || '미입력'} />
               <InfoRow label="나이" value={/^\d+$/.test(age) ? `${age}세` : age} />
               <InfoRow label="직업" value={answer(answers.occupation)} />
               <InfoRow label="유입 경로" value={answer(answers.referral)} />

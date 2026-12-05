@@ -26,7 +26,7 @@ import { canSetStaffSchedule } from './staff-schedule.ts';
 import { scheduledWork } from './scheduled-work.ts';
 import type { UploadRow } from '../files/access.ts';
 import type { Env } from '../runtime/env.ts';
-import { maskPhone } from '../security/phone.ts';
+import { displayContactPhone, maskPhone } from '../security/phone.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
 import {
@@ -578,6 +578,7 @@ export async function shootDetail(
       booking?.boardStage ?? null,
       !customer && booking ? booking.startsAt : shoot.starts_at,
     ),
+    ...(actor.kind === 'staff' && { phone: displayContactPhone(shoot.phone) }),
     createdAt: booking?.createdAt ?? shoot.created_at,
     tasks,
     revision: shoot.version,

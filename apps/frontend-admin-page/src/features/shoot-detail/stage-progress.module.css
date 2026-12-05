@@ -1,0 +1,32 @@
+/* 고객 이름과 예약 작업 아래에 보드 단계와 현재 위치를 함께 표시합니다. */
+.progress {
+  display: grid;
+  flex: 1 0 100%;
+  gap: var(--mp-space-16);
+  min-width: 0;
+}
+
+.summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--mp-space-8);
+  margin: 0;
+  font-size: var(--mp-type-label-s-size);
+  line-height: var(--mp-type-label-s-line-height);
+}
+
+.summary strong {
+  color: var(--mp-color-text-primary);
+  font-weight: var(--mp-type-body-m-strong-weight);
+}
+
+.summary span {
+  color: var(--mp-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress[data-pending] li:first-child > span {
+  border: 1px dashed var(--mp-color-border-strong);
+  box-shadow: none;
+}

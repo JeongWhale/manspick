@@ -129,6 +129,7 @@ test(
           ...(past && { id: 'past-shoot', packageName: '이전 프로필', startsAt: null }),
           customerName: selected.name,
           phoneMasked: selected.phoneMasked,
+          phone: '010-1234-1021',
           package: { outfits: 1 },
           addons: [],
           payments: [],
@@ -164,8 +165,8 @@ test(
               ],
           capabilities: past ? [] : ['assign_staff', 'note', 'set_staff_schedule'],
           stage: 1,
-          boardStage: 2,
-          statusLabel: past ? '촬영준비중' : '설문 제출 완료',
+          boardStage: past ? null : 2,
+          statusLabel: past ? '결제 확인 대기' : '설문 제출 완료',
           createdAt: '2026-11-30T02:00:00.000Z',
           totalAmount: 100000,
           pendingRequests: 0,
@@ -422,6 +423,7 @@ test(
       assert.equal(await info.getByRole('button', { name: '전체 보기' }).count(), 0);
       assert.ok(await info.getByText('안경에 조명이 반사되지 않으면 좋겠습니다.').isVisible());
       assert.equal(await info.getByText('산업 디자이너', { exact: true }).count(), 1);
+      assert.ok(await info.getByText('010-1234-1021', { exact: true }).isVisible());
       assert.ok(await info.getByText('이전 설문에 남긴 답변', { exact: true }).isVisible());
       assert.equal(await info.getByText(/첫인사 평가|firstImpression|삭제한 응답/).count(), 0);
       const group = (name) => info.getByRole('heading', { name, exact: true }).locator('..');
@@ -437,7 +439,10 @@ test(
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await detailNotice.count(), 0);
-        assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
+        const progress = page.getByRole('region', { name: '촬영 진행 단계' });
+        assert.ok(await progress.getByText('6단계 중 2단계', { exact: true }).isVisible());
+        assert.equal(await progress.getByRole('listitem').count(), 6);
+        assert.match(await progress.locator('[aria-current="step"]').innerText(), /촬영 준비중/);
         assert.equal(await page.getByText('설문 제출 완료', { exact: true }).count(), 0);
         const profileBox = await info.boundingBox();
         const orderBox = await order.boundingBox();
@@ -511,7 +516,10 @@ test(
       assert.equal(await info.getByText(/초안 직업|임시 답변/).count(), 0);
       assert.equal(await order.getByRole('button', { name: '담당자 변경' }).count(), 0);
       assert.equal(await page.getByText('촬영준비중', { exact: true }).count(), 0);
-      assert.ok(await page.getByText('2 · 촬영 준비중', { exact: true }).isVisible());
+      const upcoming = page.getByRole('region', { name: '촬영 진행 단계' });
+      assert.ok(await upcoming.getByText('1단계 예정 · 결제 완료 후 시작').isVisible());
+      assert.equal(await upcoming.locator('[aria-current="step"]').count(), 0);
+      assert.equal(await page.getByText('결제 확인 대기', { exact: true }).count(), 0);
       assert.equal(await order.getByRole('link', { name: /최근 예약/ }).count(), 0);
       await order.getByRole('button', { name: '다른 촬영 더보기' }).click();
       await order.getByRole('link', { name: /최근 예약/ }).waitFor();

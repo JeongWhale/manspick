@@ -1,10 +1,9 @@
 // 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BOARD_STAGE_LABELS, statusInfo, type StaffRole } from '@manspick/domain';
-import { Badge, Button, Loading, Notice } from '@manspick/design-system/components';
+import { BOARD_STAGE_LABELS, type StaffRole } from '@manspick/domain';
+import { Button, Loading, Notice, Steps } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
-import { BoardStageBadge } from '../board/board-stage-badge';
 import { CustomerManage, FieldChecklist } from '../director';
 import { customerHref, detailScreen } from '../workspace/model';
 import { ShootOverview } from './overview';
@@ -13,6 +12,9 @@ import { ShootRequests } from './requests';
 import { ShootTimeline } from './timeline';
 import { useShootDetail } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
+import stageStyles from './stage-progress.module.css';
+
+const boardStageNames = BOARD_STAGE_LABELS.map((label) => label.split(' (')[0]!);
 
 export function ShootDetailScreen({
   shootId,
@@ -37,9 +39,6 @@ export function ShootDetailScreen({
   }, [legacyRoute, customerId, shootId, screen, router]);
   const [uploading, setUploading] = useState(false);
   const locked = busy || uploading;
-  const boardLabel = shoot?.boardStage
-    ? BOARD_STAGE_LABELS[shoot.boardStage - 1]?.split(' (')[0]
-    : undefined;
   return (
     <div className={styles.stack}>
       {error && <Notice tone="error">{error}</Notice>}
@@ -61,15 +60,7 @@ export function ShootDetailScreen({
       ) : (
         <>
           <header className={styles.detailHeading}>
-            <div className={styles.row}>
-              <Heading>{shoot.customerName}</Heading>
-              <BoardStageBadge stage={shoot.boardStage ?? null} />
-              {shoot.statusLabel &&
-                shoot.statusLabel !== statusInfo('survey_submitted').label &&
-                shoot.statusLabel.replace(/\s/g, '') !== boardLabel?.replace(/\s/g, '') && (
-                  <Badge tone="blue">{shoot.statusLabel}</Badge>
-                )}
-            </div>
+            <Heading>{shoot.customerName}</Heading>
             <div className={styles.headerActions}>
               <a
                 className={styles.previewLink}
@@ -80,6 +71,23 @@ export function ShootDetailScreen({
                 고객 화면 미리보기 <span aria-hidden="true">↗</span>
               </a>
             </div>
+            <section
+              className={stageStyles.progress}
+              aria-label="촬영 진행 단계"
+              data-pending={(!shoot.boardStage && shoot.status !== 'cancelled') || undefined}
+            >
+              <p className={stageStyles.summary}>
+                <strong>촬영 진행 단계</strong>
+                <span>
+                  {shoot.boardStage
+                    ? `${boardStageNames.length}단계 중 ${shoot.boardStage}단계`
+                    : shoot.status === 'cancelled'
+                      ? '취소된 예약입니다.'
+                      : '1단계 예정 · 결제 완료 후 시작'}
+                </span>
+              </p>
+              <Steps active={shoot.boardStage ?? 0} labels={boardStageNames} />
+            </section>
           </header>
           {tab === 'overview' ? (
             <ShootOverview shoot={shoot} busy={locked} perform={perform} onTabChange={setTab} />

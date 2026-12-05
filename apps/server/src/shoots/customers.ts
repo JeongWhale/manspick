@@ -1,10 +1,15 @@
 // 첫 소셜 가입일로 고객을 정렬하고 각 고객의 검색 조건에 맞는 마지막 예약을 연결합니다.
-import type { Actor, CustomerDirectoryEntryDTO, CustomerListPageDTO } from '@manspick/contracts';
+import type {
+  Actor,
+  CustomerDetailDTO,
+  CustomerDirectoryEntryDTO,
+  CustomerListPageDTO,
+} from '@manspick/contracts';
 import { DomainError } from '@manspick/domain';
 import { first, rows, type SqlValue } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
-import { maskPhone } from '../security/phone.ts';
+import { displayContactPhone, maskPhone } from '../security/phone.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { parseJSON } from '../shared/json.ts';
 import { bookingCustomerId, bookingCustomerName, scheduledStart } from './access.ts';
@@ -66,7 +71,7 @@ export async function getCustomer(
   actor: Actor,
   customerId: string,
   shootId: string | null,
-) {
+): Promise<CustomerDetailDTO> {
   operator(actor);
   const source = directorySource(actor);
   const row = await first<CustomerRow>(
@@ -80,7 +85,7 @@ export async function getCustomer(
     ...(shootId === null ? [] : [shootId]),
   );
   if (!row) throw new DomainError('NOT_FOUND', '고객 정보를 찾을 수 없습니다.', 404);
-  return customerEntry(row);
+  return { ...customerEntry(row), phone: displayContactPhone(row.phone) };
 }
 
 export async function listCustomers(
