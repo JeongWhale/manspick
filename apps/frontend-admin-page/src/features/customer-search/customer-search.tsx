@@ -189,7 +189,7 @@ function CustomerRow({
   customer: CustomerListPageDTO['customers'][number];
   filtered: boolean;
 }) {
-  const { name, phoneMasked, joinedAt, shoot } = customer;
+  const { name, phone, joinedAt, shoot } = customer;
   return (
     <Link
       href={customerHref(customer.id, filtered ? shoot?.id : undefined)}
@@ -199,7 +199,7 @@ function CustomerRow({
       <span className={styles.identity}>
         <span className={styles.nameAndPhone}>
           <strong>{name}</strong>
-          <span className={styles.secondary}>{phoneMasked}</span>
+          <span className={styles.secondary}>{phone}</span>
         </span>
         {joinedAt && (
           <span className={styles.secondary}>

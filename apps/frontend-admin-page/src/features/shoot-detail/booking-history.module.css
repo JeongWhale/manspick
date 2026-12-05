@@ -75,13 +75,16 @@
   border-top: 1px solid var(--mp-color-border-subtle);
 }
 
-.booking {
+.booking[data-size] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'title arrow' 'dates arrow';
   align-items: center;
   gap: var(--mp-space-4) var(--mp-space-12);
   min-height: 44px;
+  width: 100%;
+  padding: var(--mp-space-4) 0;
+  text-align: start;
   border-radius: var(--mp-radius-8);
   color: var(--mp-color-text-primary);
   overflow-wrap: anywhere;
@@ -150,4 +153,30 @@
   display: grid;
   gap: var(--mp-space-8);
   justify-items: start;
+}
+
+.dialog[data-presentation='modal'] {
+  max-width: 42rem;
+}
+
+.detailScroll {
+  max-height: min(70dvh, 48rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.modalGrid,
+.modalOrder {
+  display: grid;
+  min-width: 0;
+  gap: var(--mp-space-16);
+}
+
+.modalGrid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'booking' 'profile' 'operations';
+}
+
+.modalOrder {
+  grid-area: booking;
 }

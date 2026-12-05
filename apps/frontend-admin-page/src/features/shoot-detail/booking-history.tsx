@@ -1,23 +1,22 @@
 // 같은 고객의 촬영 이력을 예약순으로 보여주고 선택한 예약의 상세를 엽니다.
-import Link from 'next/link';
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import type { CustomerBookingHistoryPageDTO } from '@manspick/contracts';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import type { CustomerBookingHistoryPageDTO, ShootDetail } from '@manspick/contracts';
 import { Button, Notice, Panel } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
+import { Dialog } from '@manspick/design-system/patterns';
 import { koreaDate } from '@manspick/domain';
 import { api } from '@manspick/web/client';
-import { shootHref } from '../workspace/model';
 import { BookingProgress } from './booking-progress';
 import styles from './shoot-detail.module.css';
 import historyStyles from './booking-history.module.css';
 
 export function BookingHistory({
   shootId,
-  customerId,
+  renderDetail,
   children,
 }: {
   shootId: string;
-  customerId?: string;
+  renderDetail: (id: string, onRead: (shoot: ShootDetail) => void) => ReactNode;
   children: ReactNode;
 }) {
   const path = `/shoots/${encodeURIComponent(shootId)}/customer-bookings`;
@@ -26,7 +25,24 @@ export function BookingHistory({
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>();
   const listId = useId();
+  const updateBooking = useCallback(
+    ({ id, startsAt, boardStage, status, packageName }: ShootDetail) => {
+      setHistory(
+        (current) =>
+          current && {
+            ...current,
+            bookings: current.bookings.map((booking) =>
+              booking.id === id
+                ? { ...booking, startsAt, boardStage: boardStage ?? null, status, packageName }
+                : booking,
+            ),
+          },
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,10 +63,13 @@ export function BookingHistory({
     try {
       const params = new URLSearchParams({ limit: '5', cursor: history.nextCursor });
       const page = await api<CustomerBookingHistoryPageDTO>(path + '?' + params);
-      setHistory({
-        bookings: [...history.bookings, ...page.bookings],
-        nextCursor: page.nextCursor,
-      });
+      setHistory(
+        (current) =>
+          current && {
+            ...page,
+            bookings: [...current.bookings, ...page.bookings],
+          },
+      );
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -61,7 +80,7 @@ export function BookingHistory({
   const latestId = history?.bookings[0]?.id;
   const isLatest = latestId === shootId;
   const otherBookings = history?.bookings.filter((booking) => booking.id !== shootId) ?? [];
-  const hasOtherBookings = otherBookings.length > 0 || Boolean(history?.nextCursor);
+  const otherCount = history ? Math.max(0, history.total - 1) : 0;
   return (
     <Panel className={styles.bookingPanel} aria-label="주문 · 촬영">
       <h2 className={styles.panelTitle}>
@@ -90,7 +109,7 @@ export function BookingHistory({
               촬영 이력 확인 중…
             </p>
           )
-        ) : hasOtherBookings ? (
+        ) : otherCount > 0 ? (
           <div className={historyStyles.disclosure}>
             <Button
               size="sm"
@@ -106,7 +125,7 @@ export function BookingHistory({
             >
               <span className={historyStyles.title}>
                 <Icon name="clock" size={18} />
-                {isLatest ? '과거 촬영' : '다른 촬영'}
+                {isLatest ? '과거 촬영' : '다른 촬영'} {otherCount}건
               </span>
               <span className={historyStyles.toggleAction}>{expanded ? '접기' : '더보기'}</span>
             </Button>
@@ -115,10 +134,12 @@ export function BookingHistory({
                 <ul className={historyStyles.list} aria-label="다른 주문과 촬영">
                   {otherBookings.map((booking) => (
                     <li key={booking.id}>
-                      <Link
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-haspopup="dialog"
                         className={historyStyles.booking}
-                        href={shootHref({ id: booking.id, customerId })}
-                        prefetch={false}
+                        onClick={() => setSelectedId(booking.id)}
                       >
                         <span className={historyStyles.bookingTitle}>
                           <strong>{booking.packageName}</strong>
@@ -147,7 +168,7 @@ export function BookingHistory({
                           </span>
                         </span>
                         <Icon className={historyStyles.linkArrow} name="arrow" size={18} />
-                      </Link>
+                      </Button>
                       <BookingProgress boardStage={booking.boardStage} status={booking.status} />
                     </li>
                   ))}
@@ -174,10 +195,29 @@ export function BookingHistory({
         ) : (
           <p className={historyStyles.note}>
             <Icon name="clock" size={16} />
-            다른 촬영 이력이 없습니다.
+            과거 촬영 0건
           </p>
         )}
       </div>
+      <Dialog
+        open={Boolean(selectedId)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedId(undefined);
+        }}
+        title="촬영 상세"
+        className={historyStyles.dialog}
+      >
+        {selectedId && (
+          <div
+            className={historyStyles.detailScroll}
+            role="region"
+            aria-label="선택한 촬영 정보"
+            tabIndex={0}
+          >
+            {renderDetail(selectedId, updateBooking)}
+          </div>
+        )}
+      </Dialog>
     </Panel>
   );
 }

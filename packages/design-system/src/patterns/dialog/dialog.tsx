@@ -44,8 +44,8 @@ export function Dialog({
       aria-describedby={description ? descriptionId : undefined}
       className={`${styles.dialog} ${className}`}
       data-presentation={presentation}
-      onClose={() => {
-        if (open) onOpenChange(false);
+      onClose={(event) => {
+        if (event.target === event.currentTarget && open) onOpenChange(false);
       }}
     >
       <div className={styles.dialogHeading}>

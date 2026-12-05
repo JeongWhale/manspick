@@ -111,7 +111,7 @@ test('first signup determines customer order, including members without bookings
       assert.equal(customer.joinedAt, '2026-07-01T12:00:00.000Z');
       assert.equal(customer.shoot, null);
       assert.equal(customer.phoneMasked, '010-****-1111');
-      assert.equal('phone' in customer, false);
+      assert.equal(customer.phone, '010-0000-1111');
     }
     if (i === 2) assert.equal(customer.joinedAt, '2026-01-01T12:00:00.000Z');
     if (i > 2) assert.equal(customer.joinedAt, null);
@@ -134,6 +134,7 @@ test('first signup determines customer order, including members without bookings
     {
       id: 'temp-contact',
       name: '임시 고객',
+      phone: '010-0000-2222',
       phoneMasked: '010-****-2222',
       joinedAt: null,
       shoot: null,
@@ -160,6 +161,7 @@ test('search keeps the latest matching booking, including orders authenticated u
   `);
   const list = (query: string) => listCustomers(env, staff, new URLSearchParams(query));
   const unfiltered = await list('q=1001');
+  assert.equal(unfiltered.customers[0]?.phone, '010-0000-1001');
   assert.deepEqual(
     unfiltered.customers.map((c) => c.shoot?.id),
     ['demo-payment'],

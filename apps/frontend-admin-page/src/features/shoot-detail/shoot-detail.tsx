@@ -2,7 +2,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { StaffRole } from '@manspick/domain';
-import { Button, Loading, Notice } from '@manspick/design-system/components';
+import { Button, ButtonLink, Loading, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { CustomerManage, FieldChecklist } from '../director';
 import { customerHref, detailScreen } from '../workspace/model';
@@ -58,14 +58,16 @@ export function ShootDetailScreen({
           <header className={styles.detailHeading}>
             <Heading>{shoot.customerName}</Heading>
             <div className={styles.headerActions}>
-              <a
-                className={styles.previewLink}
+              <ButtonLink
+                size="sm"
                 href={`/shoots/${encodeURIComponent(shoot.id)}/preview`}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="고객 화면 미리보기 (새 탭)"
               >
-                고객 화면 미리보기 <span aria-hidden="true">↗</span>
-              </a>
+                <Icon name="solar/smartphone-bold" size={16} />
+                고객 화면 미리보기
+              </ButtonLink>
               <ShootHistoryButton shoot={shoot} />
             </div>
           </header>

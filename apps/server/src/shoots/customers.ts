@@ -58,6 +58,7 @@ function customerEntry(row: CustomerRow): CustomerDirectoryEntryDTO {
   return {
     id: row.id,
     name: row.name,
+    phone: displayContactPhone(row.phone),
     phoneMasked: maskPhone(row.phone),
     joinedAt: row.joined_at,
     shoot: row.shoot_id
@@ -85,7 +86,7 @@ export async function getCustomer(
     ...(shootId === null ? [] : [shootId]),
   );
   if (!row) throw new DomainError('NOT_FOUND', '고객 정보를 찾을 수 없습니다.', 404);
-  return { ...customerEntry(row), phone: displayContactPhone(row.phone) };
+  return customerEntry(row);
 }
 
 export async function listCustomers(

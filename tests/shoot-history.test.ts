@@ -22,6 +22,7 @@ test('booking history follows the order customer, keeps cancellations and uses c
     INSERT INTO booking_time_options(id,booking_id,starts_at) VALUES('proposed','demo-preparation','2026-12-09T04:00:00Z');
   `);
   const first = await customerBookingHistory(env, staff, 'demo-payment', new URLSearchParams());
+  assert.equal(first.total, 2);
   assert.deepEqual(
     first.bookings.map((booking) => ({ ...booking })),
     [
@@ -52,6 +53,7 @@ test('booking history follows the order customer, keeps cancellations and uses c
     [['demo-payment', '2026-12-10T04:00:00Z', 'cancelled', null]],
   );
   assert.equal(older.nextCursor, undefined);
+  assert.equal(older.total, 2);
   assert.equal(
     (await shootDetail(env, staff, 'demo-preparation', false)).createdAt,
     first.bookings[0]?.createdAt,
@@ -62,6 +64,7 @@ test('booking history follows the order customer, keeps cancellations and uses c
     'demo-payment',
     new URLSearchParams({ limit: '20' }),
   );
+  assert.equal(fixture.total, 1);
   assert.deepEqual(
     fixture.bookings.map(({ id, status, boardStage }) => [id, status, boardStage]),
     [['demo-payment', 'survey_pending', 2]],

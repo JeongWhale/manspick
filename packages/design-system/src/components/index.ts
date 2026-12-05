@@ -7,7 +7,7 @@ export { EmptyState } from './empty-state';
 export { Notice } from './notice';
 export { Loading } from './loading';
 export { Steps } from './steps';
-export { Button } from './button';
+export { Button, ButtonLink } from './button';
 export type { ButtonProps } from './button';
 export { TimeSlot } from './time-slot';
 export type { TimeSlotProps } from './time-slot';

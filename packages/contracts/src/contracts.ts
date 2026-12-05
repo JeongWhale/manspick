@@ -98,13 +98,12 @@ export interface ShootListPageDTO {
 export interface CustomerDirectoryEntryDTO {
   id: string;
   name: string;
+  phone: string;
   phoneMasked: string;
   joinedAt: string | null;
   shoot: Pick<ShootSummary, 'id' | 'packageName' | 'startsAt'> | null;
 }
-export interface CustomerDetailDTO extends CustomerDirectoryEntryDTO {
-  phone: string;
-}
+export type CustomerDetailDTO = CustomerDirectoryEntryDTO;
 
 export interface CustomerListPageDTO {
   customers: CustomerDirectoryEntryDTO[];
@@ -112,6 +111,7 @@ export interface CustomerListPageDTO {
   packages?: Pick<PackageDTO, 'id' | 'name'>[];
 }
 export interface CustomerBookingHistoryPageDTO {
+  total: number;
   bookings: (Pick<ShootSummary, 'id' | 'packageName' | 'startsAt' | 'status'> & {
     createdAt: string;
     boardStage: ShootBoardRowDTO['boardStage'];

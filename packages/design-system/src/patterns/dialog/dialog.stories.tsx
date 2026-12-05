@@ -102,3 +102,50 @@ export const FileLinkDrawer: Story = {
     await expect(trigger).toHaveFocus();
   },
 };
+
+function NestedDialogsExample() {
+  const [detail, setDetail] = useState(false);
+  const [editor, setEditor] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setDetail(true)}>촬영 상세 열기</Button>
+      <Dialog open={detail} onOpenChange={setDetail} title="촬영 상세">
+        <Button onClick={() => setEditor(true)}>담당자 변경</Button>
+        <Dialog open={editor} onOpenChange={setEditor} title="담당자 변경">
+          <p>촬영을 담당할 직원을 선택합니다.</p>
+        </Dialog>
+      </Dialog>
+    </>
+  );
+}
+
+export const NestedDialogs: Story = {
+  name: 'Modal · 안쪽 창 닫기와 포커스 복귀',
+  args: {
+    open: false,
+
+    onOpenChange: () => undefined,
+
+    title: '촬영 상세',
+    children: null,
+  },
+
+  render: () => <NestedDialogsExample />,
+
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: '촬영 상세 열기' });
+    await userEvent.click(trigger);
+    const detail = await canvas.findByRole('dialog', { name: '촬영 상세' });
+    const edit = within(detail).getByRole('button', { name: '담당자 변경' });
+    await userEvent.click(edit);
+    const editor = await canvas.findByRole('dialog', { name: '담당자 변경' });
+    await userEvent.click(within(editor).getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(editor).not.toBeVisible());
+    await expect(detail).toBeVisible();
+    await expect(edit).toHaveFocus();
+    await userEvent.click(within(detail).getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(detail).not.toBeVisible());
+    await expect(trigger).toHaveFocus();
+  },
+};

@@ -1,5 +1,5 @@
 // 크기와 상태를 갖춘 공통 버튼을 그리는 공통 컴포넌트입니다.
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 import styles from './button.module.css';
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -10,6 +10,22 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   leadingIcon?: ReactNode;
   trailingIcon?: ReactNode;
 };
+
+/** Navigation links use the same secondary styling and sizing as action buttons. */
+export function ButtonLink({
+  size = 'md',
+  className = '',
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; size?: ButtonProps['size'] }) {
+  return (
+    <a
+      {...props}
+      className={`${styles.button} ${className}`}
+      data-variant="secondary"
+      data-size={size}
+    />
+  );
+}
 
 /** Native button semantics; callers own the action and its pending state. */
 export function Button({

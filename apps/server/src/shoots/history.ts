@@ -49,10 +49,15 @@ export async function customerBookingHistory(
 ): Promise<CustomerBookingHistoryPageDTO> {
   operator(actor);
   const access = scope(actor);
-  const anchor = await first<{ customerId: string }>(
+  const anchor = await first<{ customerId: string; total: number }>(
     env,
-    `SELECT ${bookingCustomerId} AS customerId ${bookingSource} WHERE s.id=? AND ${access.sql}`,
+    `WITH anchor AS (
+       SELECT ${bookingCustomerId} AS customerId ${bookingSource} WHERE s.id=? AND ${access.sql}
+     )
+     SELECT customerId, (SELECT COUNT(*) ${bookingSource}
+       WHERE ${bookingCustomerId}=anchor.customerId AND ${access.sql}) AS total FROM anchor`,
     shootId,
+    ...access.values,
     ...access.values,
   );
   if (!anchor) throw new DomainError('NOT_FOUND', '촬영을 찾을 수 없습니다.', 404);
@@ -77,7 +82,7 @@ export async function customerBookingHistory(
     limit + 1,
   );
   const { items, ...page } = historyPage(result, limit);
-  return { bookings: items, ...page };
+  return { bookings: items, total: anchor.total, ...page };
 }
 
 export async function shootTimelinePage(

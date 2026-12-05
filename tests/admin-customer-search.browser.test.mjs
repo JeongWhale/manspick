@@ -24,6 +24,7 @@ test(
         id: `customer-${index}`,
         name: index >= 20 ? '김민준' : `예약 고객 ${index + 1}`,
         phoneMasked: `010-****-${1000 + index}`,
+        phone: `010-1234-${1000 + index}`,
         joinedAt: index < 18 ? new Date(Date.UTC(2026, 10, 29 - index)).toISOString() : null,
         shoot: {
           id: `booking-${index}`,
@@ -35,6 +36,7 @@ test(
         id: 'customer-0c60488e-6eb9-45d4-b41c-f43c83d760dd',
         name: '신규 회원',
         phoneMasked: '010-****-9999',
+        phone: '010-1234-9999',
         joinedAt: '2026-11-30T02:00:00.000Z',
         shoot: null,
       };
@@ -42,6 +44,7 @@ test(
         id: 'customer-temp',
         name: '임시 고객',
         phoneMasked: '010-****-8888',
+        phone: '010-1234-8888',
         joinedAt: null,
         shoot: null,
       };
@@ -67,7 +70,7 @@ test(
             (!filterPackage || customer.shoot?.packageName === filterPackage.name) &&
             (!params.has('shootDate') ||
               customer.shoot?.startsAt.slice(0, 10) === params.get('shootDate')) &&
-            (customer.name.includes(query) || customer.phoneMasked.endsWith(query)),
+            (customer.name.includes(query) || customer.phone.endsWith(query)),
         );
         const start = Number(params.get('cursor'));
         const limit = Number(params.get('limit'));
@@ -164,7 +167,7 @@ test(
                   createdAt: '2026-12-01T03:00:00Z',
                 },
               ],
-          capabilities: past ? [] : ['assign_staff', 'note', 'set_staff_schedule'],
+          capabilities: past ? ['note'] : ['assign_staff', 'note', 'set_staff_schedule'],
           stage: 1,
           boardStage: past ? null : 2,
           statusLabel: past ? '결제 확인 대기' : '설문 제출 완료',
@@ -267,6 +270,7 @@ test(
                     },
                   ],
               nextCursor: past ? undefined : 'older',
+              total: 2,
             },
           },
         });
@@ -304,7 +308,8 @@ test(
       await rows.nth(customers.length - 1).waitFor();
       const displayed = await rows.allInnerTexts();
       for (const [index, customer] of customers.entries()) {
-        assert.ok(displayed[index].includes(customer.phoneMasked));
+        assert.ok(displayed[index].includes(customer.phone));
+        assert.ok(!displayed[index].includes(customer.phoneMasked));
         assert.ok(!displayed[index].includes(customer.id));
         assert.doesNotMatch(displayed[index], /회원\s*ID|고객\s*ID|미가입/);
         if (customer.joinedAt) {
@@ -493,6 +498,20 @@ test(
       const history = page
         .locator('header')
         .getByRole('button', { name: '변경 기록', exact: true });
+      const preview = page.getByRole('link', { name: /고객 화면 미리보기/ });
+      const buttonStyle = (el) => {
+        const style = getComputedStyle(el);
+        return [
+          style.backgroundColor,
+          style.border,
+          style.borderRadius,
+          style.height,
+          style.font,
+          style.padding,
+        ];
+      };
+      assert.deepEqual(await preview.evaluate(buttonStyle), await history.evaluate(buttonStyle));
+      assert.equal(await preview.getAttribute('target'), '_blank');
       assert.equal(await page.getByText('촬영 변경 6', { exact: true }).count(), 0);
       await history.click();
       const archive = page.getByRole('dialog', { name: '전체 변경 기록' });
@@ -500,8 +519,8 @@ test(
       await page.keyboard.press('Escape');
       await archive.waitFor({ state: 'hidden' });
       assert.equal(await history.evaluate((button) => button === document.activeElement), true);
-      await page.getByRole('button', { name: '과거 촬영 더보기' }).click();
-      const pastBooking = page.getByRole('link', { name: /이전 프로필/ });
+      await page.getByRole('button', { name: '과거 촬영 1건 더보기' }).click();
+      const pastBooking = order.getByRole('button', { name: /이전 프로필/ });
       await pastBooking.waitFor();
       const archivedProgress = pastBooking
         .locator('..')
@@ -510,18 +529,31 @@ test(
       assert.equal(await archivedProgress.locator('[aria-current="step"]').count(), 0);
       assert.ok(await archivedProgress.getByText('1단계 예정 · 결제 완료 후 시작').isVisible());
       assert.equal(await order.getByRole('region', { name: '촬영 진행 단계' }).count(), 2);
-      await order.getByRole('button', { name: '과거 촬영 접기' }).click();
+      await order.getByRole('button', { name: '과거 촬영 1건 접기' }).click();
       assert.equal(await pastBooking.isVisible(), false);
-      await order.getByRole('button', { name: '과거 촬영 더보기' }).press('Enter');
+      await order.getByRole('button', { name: '과거 촬영 1건 더보기' }).press('Enter');
       await pastBooking.waitFor();
-      assert.equal(await pastBooking.getAttribute('href'), `/user/${selected.id}?shoot=past-shoot`);
+      const originalUrl = page.url();
       assert.equal(new URL(page.url()).pathname, `/user/${selected.id}`);
       assert.equal(new URL(page.url()).searchParams.get('shoot'), selected.shoot.id);
       assert.ok(detailRequests > 0);
       assert.equal(await page.getByRole('searchbox').count(), 0);
-      await pastBooking.click();
-      await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
-      await page.reload();
+      await pastBooking.press('Enter');
+      const pastDialog = page.getByRole('dialog', { name: '촬영 상세' });
+      await pastDialog.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
+      assert.equal(page.url(), originalUrl);
+      await pastDialog.getByRole('button', { name: '메모 작성' }).click();
+      await page
+        .getByRole('dialog', { name: '메모 작성' })
+        .getByRole('button', { name: '닫기' })
+        .click();
+      assert.ok(await pastDialog.isVisible());
+      await page.keyboard.press('Escape');
+      await pastDialog.waitFor({ state: 'hidden' });
+      assert.equal(await pastBooking.evaluate((el) => el === document.activeElement), true);
+      assert.equal(page.url(), originalUrl);
+      assert.ok(await order.getByRole('button', { name: '과거 촬영 1건 접기' }).isVisible());
+      await page.goto(new URL(`/user/${selected.id}?shoot=past-shoot`, appUrl).href);
       await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('shoot'), 'past-shoot');
       await info.getByText('아직 설문을 제출하지 않았습니다.').waitFor();
@@ -536,9 +568,9 @@ test(
       await history.click();
       await archive.getByText('아직 변경 기록이 없습니다.').waitFor();
       await page.keyboard.press('Escape');
-      assert.equal(await order.getByRole('link', { name: /최근 예약/ }).count(), 0);
-      await order.getByRole('button', { name: '다른 촬영 더보기' }).click();
-      await order.getByRole('link', { name: /최근 예약/ }).waitFor();
+      assert.equal(await order.getByRole('button', { name: /최근 예약/ }).count(), 0);
+      await order.getByRole('button', { name: '다른 촬영 1건 더보기' }).click();
+      await order.getByRole('button', { name: /최근 예약/ }).waitFor();
       assert.equal(
         await page.getByRole('link', { name: /고객 화면 미리보기/ }).getAttribute('href'),
         '/shoots/past-shoot/preview',

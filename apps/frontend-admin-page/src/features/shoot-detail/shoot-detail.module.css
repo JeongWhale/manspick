@@ -110,24 +110,10 @@
   flex-wrap: wrap;
   gap: var(--mp-space-12);
 }
-.headerActions button[data-size],
-.previewLink {
+.headerActions :is(a, button)[data-size='sm'] {
   min-height: 44px;
   border-radius: var(--mp-radius-8);
   padding-inline: var(--mp-space-16);
-}
-.previewLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--mp-space-8);
-  color: var(--mp-color-text-accent);
-  background: var(--mp-color-bg-accent-tint);
-  font-size: var(--mp-type-label-s-size);
-  font-weight: var(--mp-type-label-s-weight);
-}
-.previewLink:hover {
-  text-decoration: underline;
 }
 .profileGrid,
 .overviewGrid {

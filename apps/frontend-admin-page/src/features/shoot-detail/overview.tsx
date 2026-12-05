@@ -1,6 +1,6 @@
 // 고객 정보와 선택한 주문의 상품·일정 및 운영 업무를 함께 보여줍니다.
-import { useState } from 'react';
-import { Badge, Button, Panel } from '@manspick/design-system/components';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Badge, Button, Loading, Notice, Panel } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import {
   Dialog,
@@ -20,9 +20,12 @@ import { BookingProgress } from './booking-progress';
 import { BookingSchedule } from './booking-schedule';
 import { BookingOperations } from './booking-operations';
 import { PreparationEditor } from './preparation-editor';
+import { InternalPhotos } from './internal-photos';
+import { ShootHistoryButton } from './timeline';
 import { koreaDate } from '@manspick/domain';
-import type { PerformAction } from './use-shoot-detail';
+import { useShootDetail, type PerformAction } from './use-shoot-detail';
 import styles from './shoot-detail.module.css';
+import historyStyles from './booking-history.module.css';
 
 type Props = {
   shoot: ShootDetail;
@@ -36,7 +39,91 @@ function answer(value: unknown) {
   return (Array.isArray(value) ? value.join(' · ') : String(value ?? '')).trim() || '미입력';
 }
 
-export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
+export function ShootOverview(props: Props) {
+  return (
+    <OverviewContent
+      {...props}
+      wrapOrder={(order) => (
+        <BookingHistory
+          key={props.shoot.id}
+          shootId={props.shoot.id}
+          renderDetail={(id, onRead) => <ArchivedBooking key={id} id={id} onRead={onRead} />}
+        >
+          {order}
+        </BookingHistory>
+      )}
+    />
+  );
+}
+
+function ArchivedBooking({ id, onRead }: { id: string; onRead: (shoot: ShootDetail) => void }) {
+  const { shoot, error, loading, success, busy, perform, reload, refresh } = useShootDetail(id);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  useEffect(() => {
+    if (shoot) onRead(shoot);
+  }, [shoot, onRead]);
+  return (
+    <div className={styles.stackSmall}>
+      {error && <Notice tone="error">{error}</Notice>}
+      {success && <Notice tone="success">{success}</Notice>}
+      {!shoot ? (
+        error ? (
+          <Button size="sm" variant="secondary" loading={loading} onClick={reload}>
+            촬영 다시 불러오기
+          </Button>
+        ) : (
+          <Loading />
+        )
+      ) : photosOpen ? (
+        <>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={uploading}
+            onClick={() => setPhotosOpen(false)}
+          >
+            촬영 정보로 돌아가기
+          </Button>
+          <InternalPhotos
+            shoot={shoot}
+            busy={busy}
+            refresh={refresh}
+            onUploadingChange={setUploading}
+          />
+        </>
+      ) : (
+        <OverviewContent
+          shoot={shoot}
+          busy={busy}
+          perform={perform}
+          onOpenPhotos={() => setPhotosOpen(true)}
+          wrapOrder={(order) => (
+            <section className={historyStyles.modalOrder} aria-label="주문 · 촬영">
+              {order}
+              <div>
+                <ShootHistoryButton shoot={shoot} />
+              </div>
+            </section>
+          )}
+          compact
+        />
+      )}
+    </div>
+  );
+}
+
+function OverviewContent({
+  shoot,
+  busy,
+  perform,
+  onOpenPhotos,
+  wrapOrder,
+  compact,
+}: Props & {
+  wrapOrder: (order: ReactNode) => ReactNode;
+  compact?: boolean;
+}) {
   const [planOpen, setPlanOpen] = useState(false);
   const can = (capability: string) => shoot.capabilities.includes(capability);
   const answers = shoot.survey?.submittedAt ? shoot.survey.answers : {};
@@ -48,81 +135,85 @@ export function ShootOverview({ shoot, busy, perform, onOpenPhotos }: Props) {
   );
   return (
     <div className={styles.stack}>
-      <div className={styles.profileGrid}>
-        <BookingHistory key={shoot.id} shootId={shoot.id} customerId={shoot.customerId}>
-          <div className={styles.orderHeading}>
-            <div>
-              <h3>{shoot.packageName}</h3>
-              <p className={styles.packageDetails}>
-                {shoot.package.duration > 0 && <span>촬영 {shoot.package.duration}분</span>}
-                <span>의상 {shoot.package.outfits}벌</span>
-              </p>
+      <div className={compact ? historyStyles.modalGrid : styles.profileGrid}>
+        {wrapOrder(
+          <>
+            <div className={styles.orderHeading}>
+              <div>
+                <h3>{shoot.packageName}</h3>
+                <p className={styles.packageDetails}>
+                  {shoot.package.duration > 0 && <span>촬영 {shoot.package.duration}분</span>}
+                  <span>의상 {shoot.package.outfits}벌</span>
+                </p>
+              </div>
+              <div className={styles.orderPrice}>
+                {shoot.paymentState === 'confirmed' && (
+                  <Badge tone="green">{externalPayment ? '외부 플랫폼 결제' : '결제 완료'}</Badge>
+                )}
+                <strong>{money(shoot.totalAmount)}</strong>
+              </div>
             </div>
-            <div className={styles.orderPrice}>
-              {shoot.paymentState === 'confirmed' && (
-                <Badge tone="green">{externalPayment ? '외부 플랫폼 결제' : '결제 완료'}</Badge>
+            <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
+            <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
+            <div className={styles.orderFacts}>
+              <div className={styles.assignmentRow}>
+                <InfoRow label="담당 디렉터" value={shoot.directorName ?? '배정 대기'} />
+                {can('assign_staff') && (
+                  <AssignmentDialog shoot={shoot} busy={busy} perform={perform} />
+                )}
+              </div>
+              {shoot.createdAt && (
+                <InfoRow
+                  label="예약일"
+                  value={
+                    <time dateTime={shoot.createdAt}>{koreaDate(new Date(shoot.createdAt))}</time>
+                  }
+                />
               )}
-              <strong>{money(shoot.totalAmount)}</strong>
-            </div>
-          </div>
-          <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
-          <BookingSchedule shoot={shoot} busy={busy} perform={perform} embedded />
-          <div className={styles.orderFacts}>
-            <div className={styles.assignmentRow}>
-              <InfoRow label="담당 디렉터" value={shoot.directorName ?? '배정 대기'} />
-              {can('assign_staff') && (
-                <AssignmentDialog shoot={shoot} busy={busy} perform={perform} />
-              )}
-            </div>
-            {shoot.createdAt && (
               <InfoRow
-                label="예약일"
+                label="부가서비스"
                 value={
-                  <time dateTime={shoot.createdAt}>{koreaDate(new Date(shoot.createdAt))}</time>
+                  shoot.addons
+                    .map(
+                      (addon) => `${addon.name}${addon.quantity > 1 ? ` ×${addon.quantity}` : ''}`,
+                    )
+                    .join(' · ') || '없음'
                 }
               />
-            )}
-            <InfoRow
-              label="부가서비스"
-              value={
-                shoot.addons
-                  .map((addon) => `${addon.name}${addon.quantity > 1 ? ` ×${addon.quantity}` : ''}`)
-                  .join(' · ') || '없음'
-              }
-            />
-            <InfoRow
-              label="안내 확인"
-              value={
-                guides.length
-                  ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
-                  : '등록된 안내 없음'
-              }
-            />
-          </div>
-          <div className={styles.bookingTools}>
-            <Button
-              size="sm"
-              variant="secondary"
-              leadingIcon={<Icon name="image" size={16} />}
-              onClick={onOpenPhotos}
-            >
-              예약 내부 사진
-            </Button>
-            {can('save_preparation') && (
-              <PreparationEditor shoot={shoot} busy={busy} perform={perform} />
-            )}
-            {can('share_plan') && (
+              <InfoRow
+                label="안내 확인"
+                value={
+                  guides.length
+                    ? `${guides.length}종 중 ${guides.filter((guide) => guide.readAt).length}종 확인`
+                    : '등록된 안내 없음'
+                }
+              />
+            </div>
+            <div className={styles.bookingTools}>
               <Button
                 size="sm"
                 variant="secondary"
-                leadingIcon={<Icon name="solar/document-text-bold" size={16} />}
-                onClick={() => setPlanOpen(true)}
+                leadingIcon={<Icon name="image" size={16} />}
+                onClick={onOpenPhotos}
               >
-                촬영 설계 편집 · 공유
+                예약 내부 사진
               </Button>
-            )}
-          </div>
-        </BookingHistory>
+              {can('save_preparation') && (
+                <PreparationEditor shoot={shoot} busy={busy} perform={perform} />
+              )}
+              {can('share_plan') && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leadingIcon={<Icon name="solar/document-text-bold" size={16} />}
+                  onClick={() => setPlanOpen(true)}
+                >
+                  촬영 설계 편집 · 공유
+                </Button>
+              )}
+            </div>
+          </>,
+        )}
         <div className={styles.profileColumn}>
           <Panel className={styles.profilePanel} aria-label="기본 정보와 유저 설문 조사">
             <div className={styles.profileSection}>
