@@ -108,7 +108,7 @@ export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
   );
 
   return (
-    <Panel className={`${detail.profilePanel} ${styles.survey}`} aria-label="고객 설문">
+    <Panel className={detail.profilePanel} aria-label="고객 설문">
       <header className={styles.header}>
         <h2 className={detail.panelTitle}>고객 설문</h2>
         {submittedDate && Number.isFinite(submittedDate.getTime()) && (
@@ -117,31 +117,22 @@ export function ShootSurvey({ shoot }: { shoot: ShootDetail }) {
       </header>
       {submittedAt ? (
         <>
-          {sections.map(({ title, fields }) => {
-            const rows = fields.map(([key, label]) => ({
-              key,
-              label,
-              value: displayAnswer(key, answers[key], shoot.addons),
-            }));
-            const missing = rows.filter(({ value }) => value === undefined);
-            return (
-              <section key={title} className={styles.group}>
-                <h3>{title}</h3>
-                {rows
-                  .filter(({ value }) => value !== undefined)
-                  .map(({ key, label, value }) => (
-                    <InfoRow key={key} label={label} value={value} className={styles.answer} />
-                  ))}
-                {missing.length > 0 && (
+          {sections.map(({ title, fields }) => (
+            <section key={title} className={styles.group}>
+              <h3>{title}</h3>
+              {fields.map(([key, label]) => {
+                const value = displayAnswer(key, answers[key], shoot.addons);
+                return (
                   <InfoRow
-                    label="미입력"
-                    value={missing.map(({ label }) => label).join(' · ')}
-                    className={`${styles.answer} ${styles.missing}`}
+                    key={key}
+                    label={label}
+                    value={value ?? <span className={styles.missing}>미입력</span>}
+                    className={styles.answer}
                   />
-                )}
-              </section>
-            );
-          })}
+                );
+              })}
+            </section>
+          ))}
           <div className={styles.group}>
             <h3>첨부 사진</h3>
             {uploads.length ? (

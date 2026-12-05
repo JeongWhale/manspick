@@ -190,7 +190,7 @@ test(
                     additionalAddonInterest: [],
                     firstImpression: '삭제한 응답',
                     motivation: '이직용 프로필 사진이 필요합니다.',
-                    bodyConcerns: shootPreference,
+                    concerns: shootPreference,
                     marketingConsent: false,
                     legacyNote: '이전 설문에 남긴 답변',
                   },
@@ -495,13 +495,37 @@ test(
       assert.ok(await info.getByText('이전 설문에 남긴 답변', { exact: true }).isVisible());
       assert.equal(await info.getByText(/첫인사 평가|firstImpression|삭제한 응답/).count(), 0);
       const group = (name) => info.getByRole('heading', { name, exact: true }).locator('..');
-      assert.ok(await group('촬영 방향').getByText('캐주얼').isVisible());
+      const direction = group('촬영 방향');
+      assert.deepEqual(await direction.locator('dt').allTextContents(), [
+        '촬영 목적',
+        '신청 계기',
+        '촬영 고민',
+        '원하는 스타일',
+      ]);
+      assert.deepEqual(await direction.locator('dd').allTextContents(), [
+        '미입력',
+        '이직용 프로필 사진이 필요합니다.',
+        shootPreference,
+        '캐주얼',
+      ]);
       assert.ok(await group('옵션').getByText('10만~50만 원').isVisible());
       assert.ok(await group('옵션').getByText('없음', { exact: true }).isVisible());
       assert.ok(await group('동의').getByText('아니요').isVisible());
       const sizes = group('신체 및 사이즈');
-      assert.equal(await sizes.getByText('미입력', { exact: true }).count(), 1);
-      assert.ok(await sizes.getByText(/키 \(cm\).*몸무게 \(kg\)/).isVisible());
+      const sizeLabels = [
+        '키 (cm)',
+        '몸무게 (kg)',
+        '상의 사이즈',
+        '하의 사이즈',
+        '신발 사이즈',
+        '신체 특징',
+      ];
+      assert.deepEqual(await sizes.locator('dt').allTextContents(), sizeLabels);
+      assert.deepEqual(
+        await sizes.locator('dd').allTextContents(),
+        sizeLabels.map(() => '미입력'),
+      );
+      assert.ok(!(await survey.locator('dt').allTextContents()).includes('미입력'));
       assert.equal(
         await info.getByRole('link', { name: /의상 사진/ }).getAttribute('href'),
         '/api/files/outfit-photo',
@@ -515,6 +539,16 @@ test(
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await detailNotice.count(), 0);
+        assert.ok(
+          await survey.locator('dl').evaluateAll((rows) =>
+            rows.every((row) => {
+              const question = row.querySelector('dt').getBoundingClientRect();
+              const response = row.querySelector('dd').getBoundingClientRect();
+              return question.right <= response.left && response.top < question.bottom;
+            }),
+          ),
+          `survey questions and answers share a row at ${width}px`,
+        );
         const progress = order.getByRole('region', { name: '촬영 진행 단계' });
         assert.equal(await page.getByText(/6단계 중 \d단계/).count(), 0);
         await checkStageProgress(progress, /촬영 준비중/);
