@@ -540,7 +540,6 @@ test('kanban stages follow payment, confirmed Seoul schedule, shoot, delivery an
     2,
   );
   for (const [status, stage] of [
-    ['shooting', 3],
     ['shoot_complete', 4],
     ['delivered', 5],
     ['review_requested', 5],
@@ -569,6 +568,58 @@ test('kanban stages follow payment, confirmed Seoul schedule, shoot, delivery an
   );
   assert.equal(list.totalMatches, 4);
   assert.equal(list.shoots.find((s) => s.id === 'demo-result')?.boardStage, null);
+});
+
+test('shoot day, counts and both board views use the confirmed Seoul date', async (t) => {
+  const { database, env } = setup();
+  t.after(() => database.close());
+  const staff = { kind: 'staff', role: 'staff', id: 'demo-staff', name: '운영' } as const;
+  const read = (query: string, now = '2026-12-05T15:00:00Z') =>
+    listBoardShoots(env, staff, new URLSearchParams(query), new Date(now));
+  database.exec(`
+    UPDATE shoots SET created_at='2026-10-01',
+      status=CASE id WHEN 'demo-payment' THEN 'shoot_day' ELSE 'shooting' END,
+      starts_at=CASE id WHEN 'demo-payment' THEN '2026-11-28T02:00:00Z'
+        WHEN 'demo-preparation' THEN '2026-11-28T06:00:00Z'
+        WHEN 'demo-selection' THEN '2026-11-01T00:00:00Z'
+        ELSE '2026-12-06T03:00:00Z' END;
+    UPDATE payments SET state='confirmed' WHERE kind='base';
+    INSERT INTO booking_time_options(id,booking_id,starts_at) VALUES
+      ('confirmed-option','demo-selection','2026-12-05T15:00:00Z'),
+      ('proposed-option','demo-result','2026-12-06T03:00:00Z');
+    INSERT INTO booking_confirmations(booking_id,option_id,confirmed_by_staff_id,location,confirmed_at,occupancy_starts_at,occupancy_ends_at)
+      VALUES('demo-selection','confirmed-option','demo-director','스튜디오','2026-12-01T00:00:00Z','2026-12-05T15:00:00Z','2026-12-05T17:00:00Z');
+  `);
+  const list = await read('');
+  assert.deepEqual(
+    list.shoots.map(({ id, startsAt, boardStage }) => [id, startsAt, boardStage]),
+    [
+      ['demo-selection', '2026-12-05T15:00:00Z', 3],
+      ['demo-preparation', '2026-11-28T06:00:00Z', 2],
+      ['demo-payment', '2026-11-28T02:00:00Z', 2],
+      ['demo-result', null, 1],
+    ],
+  );
+  for (const query of [
+    'scope=today',
+    'scope=week',
+    'kanban=true&scope=today',
+    'kanban=true&scope=week',
+  ]) {
+    const filtered = await read(query);
+    assert.equal(filtered.counts.today, 1);
+    assert.deepEqual(
+      filtered.shoots.map(({ id }) => id),
+      ['demo-selection'],
+    );
+    assert.deepEqual(filtered.matchesByStage, [0, 0, 1, 0, 0, 0]);
+  }
+  const beforeMidnight = await read('kanban=true', '2026-12-05T14:59:59Z');
+  assert.deepEqual(beforeMidnight.matchesByStage, [1, 3, 0, 0, 0, 0]);
+  database.exec(
+    "UPDATE payments SET state='pending' WHERE shoot_id='demo-selection' AND kind='base'",
+  );
+  assert.equal((await read('')).shoots.find(({ id }) => id === 'demo-selection')?.boardStage, null);
 });
 
 test('HTTP list, assignment and settings routes enforce roles and return scoped data', async () => {

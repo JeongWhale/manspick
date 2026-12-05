@@ -58,7 +58,7 @@ export const basePaymentState =
 
 // 보드와 개별 주문은 같은 수납·확정 일정·촬영 상태로 단계를 계산합니다.
 export function boardStageSql(todaySql = '?') {
-  const milestones = STATUSES.filter(({ stage }) => stage !== null)
+  const milestones = STATUSES.filter(({ stage }) => stage !== null && stage >= 4)
     .map(({ id, stage }) => `WHEN status='${id}' THEN ${stage}`)
     .join(' ');
   return `CASE WHEN status='cancelled' THEN NULL

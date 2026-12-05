@@ -258,7 +258,8 @@ export async function listBoardShoots(
   const today = koreaDate(now);
   const todayStart = `${today}T00:00:00+09:00`;
   const tomorrowStart = `${datePlusDays(today, 1)}T00:00:00+09:00`;
-  const dateFilter = 'julianday(starts_at)>=julianday(?) AND julianday(starts_at)<julianday(?)';
+  const dateFilter =
+    'julianday(scheduled_at)>=julianday(?) AND julianday(scheduled_at)<julianday(?)';
   if (kanban) terms.push('board_stage IS NOT NULL');
 
   for (const [field, column] of [
@@ -355,7 +356,7 @@ export async function listBoardShoots(
         ) ELSE scheduled_at END) ASC NULLS LAST,
         CASE WHEN board_stage=3 THEN customer_name END COLLATE NOCASE,
         id),board_stage`
-    : 'COALESCE(julianday(starts_at),julianday(created_at)) DESC,id DESC';
+    : 'COALESCE(julianday(scheduled_at),julianday(created_at)) DESC,id DESC';
   const shoots = await rows<
     ShootRow & {
       board_stage: ShootBoardRowDTO['boardStage'];
@@ -386,7 +387,7 @@ export async function listBoardShoots(
   }
   return {
     shoots: shoots.map((shoot) => ({
-      ...summary(shoot, actor, shoot.board_stage, kanban ? shoot.scheduled_at : shoot.starts_at),
+      ...summary(shoot, actor, shoot.board_stage, shoot.scheduled_at),
       boardStage: shoot.board_stage,
       profileSubmitted: Boolean(shoot.profile_submitted),
     })),

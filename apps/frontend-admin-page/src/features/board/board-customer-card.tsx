@@ -21,10 +21,12 @@ const noticeDescriptions = {
 
 export function BoardCustomerCard({
   shoot,
+  overdue,
   onRefresh,
   children,
 }: {
   shoot: ShootBoardRowDTO;
+  overdue: boolean;
   onRefresh?: () => void;
   children: ReactNode;
 }) {
@@ -32,7 +34,7 @@ export function BoardCustomerCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const stage = shoot.boardStage;
-  const preparing = stage === 1 || stage === 2;
+  const preparing = stage === 1 || (stage === 2 && !overdue);
   const needsSchedule = preparing && (!shoot.startsAt || !shoot.directorName);
   const needsReminder = preparing && !shoot.profileSubmitted;
   const milestone = stage === 4 || stage === 5;

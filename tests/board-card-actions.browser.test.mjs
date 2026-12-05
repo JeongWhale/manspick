@@ -24,7 +24,7 @@ function makeShoot(id, boardStage, overrides = {}) {
     ][boardStage - 1],
     packageName: '원',
     profileSubmitted: true,
-    startsAt: '2026-11-30T04:00:00Z',
+    startsAt: '2026-12-07T04:00:00Z',
     directorName: '정디렉터',
     pendingNotifications: 0,
     ...overrides,
@@ -73,14 +73,23 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         serviceWorkers: 'block',
       });
       t.after(() => page.close());
-      await page.clock.install({ time: new Date('2026-11-30T14:55:00Z') });
+      await page.clock.install({ time: new Date('2026-12-06T14:55:00Z') });
       const shots = [
         makeShoot('복수', 1, { startsAt: null, directorName: null, profileSubmitted: false }),
         makeShoot('일정미정', 1, { startsAt: null }),
         makeShoot('담당미정', 2, { directorName: null }),
         makeShoot('입력대기', 2, { profileSubmitted: false }),
         makeShoot('준비완료', 2),
-        makeShoot('촬영당일', 3, { directorName: null, profileSubmitted: false }),
+        makeShoot('지난촬영', 2, {
+          startsAt: '2026-11-28T04:00:00Z',
+          directorName: null,
+          profileSubmitted: false,
+        }),
+        makeShoot('촬영당일', 3, {
+          startsAt: '2026-12-05T15:00:00Z',
+          directorName: null,
+          profileSubmitted: false,
+        }),
         makeShoot('전달대상', 4),
         makeShoot('후기대기', 5),
         makeShoot('설문완료', 6),
@@ -148,6 +157,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         ['담당미정', [schedule]],
         ['입력대기', [remind]],
         ['준비완료', []],
+        ['지난촬영', []],
         ['촬영당일', []],
         ['전달대상', [deliver]],
         ['후기대기', [review]],
@@ -162,6 +172,12 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
           );
         assert.equal(await card(name).locator('a button').count(), 0);
       }
+      const overdue = '촬영 완료 확인 필요';
+      await board.locator('[data-stage="2"]').getByText(overdue, { exact: true }).waitFor();
+      assert.ok(await card('지난촬영').getByText(overdue, { exact: true }).isVisible());
+      assert.equal(await card('준비완료').getByText(overdue).count(), 0);
+      assert.equal(await card('촬영당일').getByText(overdue).count(), 0);
+      assert.ok(await board.locator('[data-stage="3"]').getByText('촬영당일').isVisible());
       await checkSurface(card('복수'));
       await card('복수')
         .getByRole('button', { name: schedule, exact: true })
@@ -266,11 +282,14 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
       assert.equal(page.url(), url);
 
       const time = board.locator('[data-stage="3"] header time');
-      assert.equal(await time.getAttribute('datetime'), '2026-11-30');
-      assert.equal(await time.innerText(), '11월 30일');
+      assert.equal(await time.getAttribute('datetime'), '2026-12-06');
+      assert.equal(await time.innerText(), '12월 6일');
+      shots.find((shot) => shot.id === '촬영당일').boardStage = 2;
       await page.clock.fastForward(6 * 60 * 1000);
-      await board.locator('[data-stage="3"] header time[datetime="2026-12-01"]').waitFor();
-      assert.equal(await time.innerText(), '12월 1일');
+      await board.locator('[data-stage="3"] header time[datetime="2026-12-07"]').waitFor();
+      assert.equal(await time.innerText(), '12월 7일');
+      await card('촬영당일').getByText(overdue, { exact: true }).waitFor();
+      assert.equal(await board.locator('[data-stage="3"] article').count(), 0);
     });
   }
 });

@@ -137,7 +137,7 @@ export function CustomerBoard({ fixture }: { fixture?: boolean }) {
                 [
                   ['all', '전체'],
                   ['today', '오늘 촬영'],
-                  ['week', '이번 주'],
+                  ['week', '오늘부터 7일'],
                 ] as const
               ).map(([value, label]) => (
                 <button

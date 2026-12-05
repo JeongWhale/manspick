@@ -253,7 +253,7 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
       await dialog.waitFor({ state: 'hidden' });
       const disclosure = main.getByRole('button', { name: '검색 및 필터', exact: true });
       const search = main.getByRole('searchbox', { name: '고객 검색' });
-      const week = main.getByRole('button', { name: '이번 주', exact: true });
+      const week = main.getByRole('button', { name: '오늘부터 7일', exact: true });
       const chips = [
         main.getByRole('button', { name: '전체', exact: true }),
         main.getByRole('button', { name: '오늘 촬영', exact: true }),
@@ -502,7 +502,7 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
     await search.fill('고객');
     for (const [label, scope] of [
       ['오늘 촬영', 'today'],
-      ['이번 주', 'week'],
+      ['오늘부터 7일', 'week'],
     ]) {
       const chip = page.getByRole('button', { name: label, exact: true });
       for (const expected of [scope, 'all']) {
