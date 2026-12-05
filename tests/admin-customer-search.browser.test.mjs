@@ -167,7 +167,10 @@ test(
                   createdAt: '2026-12-01T03:00:00Z',
                 },
               ],
-          capabilities: past ? ['note'] : ['assign_staff', 'note', 'set_staff_schedule'],
+          capabilities: past
+            ? ['note', 'add_task', 'enter_campaign']
+            : ['assign_staff', 'note', 'set_staff_schedule'],
+          campaigns: [{ id: 'winter', name: '겨울 촬영 캠페인', entered: false }],
           stage: 1,
           boardStage: past ? null : 2,
           statusLabel: past ? '결제 확인 대기' : '설문 제출 완료',
@@ -546,11 +549,24 @@ test(
         '/shoots/past-shoot/preview',
       );
       assert.equal(page.url(), originalUrl);
-      await pastDialog.getByRole('button', { name: '메모 작성' }).click();
-      await page
-        .getByRole('dialog', { name: '메모 작성' })
-        .getByRole('button', { name: '닫기' })
-        .click();
+      const pageOnlyHeadings = [
+        '기본 정보',
+        '유저 설문 조사',
+        '내부 메모',
+        '고객 안내 메시지',
+        '캠페인 참여',
+      ];
+      for (const name of pageOnlyHeadings) {
+        assert.equal(
+          await pastDialog.getByRole('heading', { name, exact: true, includeHidden: true }).count(),
+          0,
+          name,
+        );
+      }
+      assert.ok(await pastDialog.getByRole('heading', { name: '촬영 할 일' }).isVisible());
+      await pastDialog.getByRole('button', { name: '변경 기록', exact: true }).click();
+      await archive.getByText('아직 변경 기록이 없습니다.').waitFor();
+      await archive.getByRole('button', { name: '닫기' }).click();
       assert.ok(await pastDialog.isVisible());
       await page.keyboard.press('Escape');
       await pastDialog.waitFor({ state: 'hidden' });
@@ -560,6 +576,9 @@ test(
       await page.goto(new URL(`/user/${selected.id}?shoot=past-shoot`, appUrl).href);
       await page.getByRole('heading', { name: '이전 프로필', exact: true }).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('shoot'), 'past-shoot');
+      for (const name of pageOnlyHeadings) {
+        assert.ok(await page.getByRole('heading', { name, exact: true }).isVisible(), name);
+      }
       await info.getByText('아직 설문을 제출하지 않았습니다.').waitFor();
       assert.equal(await info.getByRole('heading', { name: '촬영 방향' }).count(), 0);
       assert.equal(await info.getByText(/초안 직업|임시 답변/).count(), 0);

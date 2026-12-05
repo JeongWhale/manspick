@@ -165,18 +165,8 @@
   overscroll-behavior: contain;
 }
 
-.modalGrid,
 .modalOrder {
   display: grid;
   min-width: 0;
   gap: var(--mp-space-16);
-}
-
-.modalGrid {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'booking' 'profile' 'operations';
-}
-
-.modalOrder {
-  grid-area: booking;
 }
