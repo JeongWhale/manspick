@@ -156,6 +156,29 @@
 .result {
   animation: stepIn 0.5s ease backwards;
 }
+.homeLink,
+.restart,
+.summaryToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mp-site-text-muted);
+  font-size: var(--mp-type-body-m-size);
+  line-height: 20px;
+  transition: color 0.15s;
+}
+.homeLink:hover,
+.restart:hover {
+  color: var(--mp-color-text-primary);
+}
+.restart {
+  display: flex;
+  gap: 6px;
+  margin: 0 auto 24px;
+}
 @keyframes stepIn {
   from {
     opacity: 0;
@@ -522,6 +545,22 @@
 }
 .summary {
   margin-top: 6px;
+}
+.summaryToggle {
+  font-size: var(--mp-type-caption-size);
+  line-height: 16px;
+}
+.summaryToggle:hover {
+  color: var(--mp-color-text-secondary);
+}
+.summaryToggle > svg {
+  transition: transform 0.2s;
+}
+.summaryToggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.summaryList[hidden] {
+  display: none;
 }
 .summaryList {
   display: flex;

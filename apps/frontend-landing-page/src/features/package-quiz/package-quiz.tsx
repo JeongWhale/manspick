@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useHydrated } from '../site/use-hydrated';
 import { useLandingJourney } from '../site/use-landing-journey';
 import { customerLogo } from '@manspick/design-system/assets';
-import { AppBar, Button, Notice } from '@manspick/design-system/components';
+import { AppBar, Notice } from '@manspick/design-system/components';
 import { ChoiceCard } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { quizQuestions } from './quiz-data';
@@ -68,15 +68,25 @@ export function PackageQuiz({
       if (!event.state?.quiz) return;
       clearTimeout(timer.current);
       setAdvancing(false);
-      const saved = event.state.quiz;
+      const snapshot = event.state.quiz;
+      const saved =
+        Number.isInteger(snapshot.step) &&
+        snapshot.step >= 0 &&
+        snapshot.step < quizQuestions.length
+          ? snapshot
+          : undefined;
       setStep(saved?.step ?? 0);
-      setResult(saved?.result ?? Boolean(initialPackage));
-      if (saved) {
-        setAnswers(previousAnswers.current ?? saved.answers);
-        previousAnswers.current = undefined;
-        setSelectedId(saved.selectedId);
-        setQuantities(saved.quantities);
-      }
+      setResult(typeof saved?.result === 'boolean' ? saved.result : Boolean(initialPackage));
+      const answers = Object.fromEntries(
+        Object.entries(saved?.answers ?? {}).filter(
+          ([, values]) =>
+            Array.isArray(values) && values.every((value) => typeof value === 'string'),
+        ),
+      );
+      setAnswers((saved && previousAnswers.current) ?? answers);
+      previousAnswers.current = undefined;
+      setSelectedId(saved?.selectedId ?? initialPackage ?? 'hybrid');
+      setQuantities(saved?.quantities ?? {});
       setRevision((value) => value + 1);
     }
     const frame = requestAnimationFrame(() => {
@@ -193,11 +203,10 @@ export function PackageQuiz({
           </Link>
         }
         actions={
-          result && (
-            <Button variant="secondary" size="sm" onClick={restart}>
-              다시 해보기
-            </Button>
-          )
+          <Link href="/" className={styles.homeLink} scroll>
+            <Icon name="solar/arrow-left-linear" size={16} />
+            메인으로
+          </Link>
         }
         onBack={() => {
           clearTimeout(timer.current);
@@ -214,6 +223,7 @@ export function PackageQuiz({
           selected={selected}
           quantities={{ ...interestedAddonQuantities(selected, answers.addons), ...quantities }}
           headingRef={heading}
+          onRestart={restart}
           onSelectPackage={selectPackage}
           onQuantityChange={(id, quantity) =>
             setQuantities((current) => ({ ...current, [id]: quantity }))

@@ -17,6 +17,7 @@ type QuizResultProps = {
   selected: PackageDTO;
   quantities: Record<string, number>;
   headingRef: Ref<HTMLHeadingElement>;
+  onRestart: () => void;
   onSelectPackage: (id: string) => void;
   onQuantityChange: (id: string, quantity: number) => void;
 };
@@ -30,10 +31,12 @@ export function QuizResult({
   selected,
   quantities,
   headingRef,
+  onRestart,
   onSelectPackage,
   onQuantityChange,
 }: QuizResultProps) {
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [showIncludes, setShowIncludes] = useState(false);
   const [footerSpace, setFooterSpace] = useState(0);
   const footer = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -206,6 +209,10 @@ export function QuizResult({
             )}
           </div>
         </section>
+        <button type="button" className={styles.restart} onClick={onRestart}>
+          <Icon name="solar/restart-bold" size={16} />
+          다시 테스트하기
+        </button>
       </div>
       <div aria-hidden="true" style={{ height: footerSpace }} />
       <footer ref={footer} className={styles.resultAction}>
@@ -238,8 +245,17 @@ export function QuizResult({
             화면 캡처 후 카카오톡으로 보내주세요, 선택하신 구성 그대로 안내해 드릴게요.
           </p>
           <div className={styles.summary}>
-            <p>받는 구성</p>
-            <div id="quote-summary" className={styles.summaryList}>
+            <button
+              type="button"
+              className={styles.summaryToggle}
+              aria-expanded={showIncludes}
+              aria-controls="quote-summary"
+              onClick={() => setShowIncludes((shown) => !shown)}
+            >
+              {showIncludes ? '접기' : '받는 구성 보기'}
+              <Icon name="solar/alt-arrow-down-linear" size={12} />
+            </button>
+            <div id="quote-summary" className={styles.summaryList} hidden={!showIncludes}>
               {includes.map((text) => (
                 <span key={text}>{text}</span>
               ))}

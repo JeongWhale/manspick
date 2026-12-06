@@ -7,6 +7,19 @@ import { fileURLToPath } from 'node:url';
 
 const appUrl = process.env.LANDING_APP_URL?.replace(/\/+$/, '');
 
+async function mockLandingAnalytics(page, errors) {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const request = route.request();
+      if (request.method() === 'POST' && request.url() === `${appUrl}/api/analytics/events`)
+        return route.fulfill({ status: 204 });
+      errors.push(`Unexpected API request: ${request.method()} ${request.url()}`);
+      return route.abort();
+    },
+  );
+}
+
 async function openRecommendation(page, query = '') {
   const response = await page.goto(`${appUrl}/recommend${query}`);
   await page.getByRole('main').locator('[aria-busy="false"]').waitFor();
@@ -37,6 +50,33 @@ async function expectFit(page) {
 }
 
 test(
+  'recommendation navigation works without a browser process global',
+  { skip: !appUrl },
+  async () => {
+    process.env.PLAYWRIGHT_BROWSERS_PATH ??= fileURLToPath(
+      new URL('../.local/playwright', import.meta.url),
+    );
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const errors = [];
+      await mockLandingAnalytics(page, errors);
+      page.on('pageerror', (error) => errors.push(error.message));
+      await openRecommendation(page);
+      await page.evaluate(() => Reflect.deleteProperty(globalThis, 'process'));
+      await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
+      await page.waitForURL(appUrl + '/', { timeout: 10000 });
+      await page.locator('a[data-analytics-target="nav-recommend"]:visible').click();
+      await page.getByRole('heading', { name: '촬영 목적이 무엇인가요?' }).waitFor();
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test(
   'landing recommendations preserve the source consultation offer and motion',
   { skip: !appUrl && 'Set LANDING_APP_URL to a running landing app', timeout: 240000 },
   async (t) => {
@@ -56,6 +96,7 @@ test(
         await t.test(name, async () => {
           const page = await context.newPage();
           const errors = [];
+          await mockLandingAnalytics(page, errors);
           page.setDefaultTimeout(15000);
           page.on('pageerror', (error) => errors.push(error.message));
           page.on('console', (message) => {
@@ -69,13 +110,15 @@ test(
           }
         });
       }
+      await scenario('an obsolete quiz history entry restores the first question', async (page) => {
+        await page.addInitScript(() => window.history.replaceState({ quiz: { step: 8 } }, ''));
+        await openRecommendation(page);
+        await page.getByRole('heading', { name: '촬영 목적이 무엇인가요?' }).waitFor();
+        await page.waitForFunction(() => window.history.state.quiz?.step === 0);
+      });
       await scenario(
         'all five questions, source scoring and reset do not access booking data',
         async (page) => {
-          const apiRequests = [];
-          page.on('request', (r) => {
-            if (r.url().includes('/api/')) apiRequests.push(r.url());
-          });
           assert.equal((await openRecommendation(page)).status(), 200);
           assert.equal(
             await page.getByRole('button', { name: '다음으로', exact: true }).isDisabled(),
@@ -106,8 +149,17 @@ test(
           await expectTotal(page, 85000);
           const consultation = page.getByRole('link', { name: '이 구성으로 상담하기' });
           assert.equal(new URL(await consultation.getAttribute('href')).hostname, 'pf.kakao.com');
-          assert.equal(await page.getByRole('button', { name: '접기', exact: true }).count(), 0);
-          await page.getByText('원본 300장+', { exact: true }).waitFor();
+          const summary = page.getByRole('button', { name: '받는 구성 보기', exact: true });
+          const photoCount = page.getByText('원본 300장+', { exact: true });
+          assert.equal(await summary.getAttribute('aria-expanded'), 'false');
+          assert.equal(await photoCount.isVisible(), false);
+          await summary.click();
+          const collapse = page.getByRole('button', { name: '접기', exact: true });
+          assert.equal(await collapse.getAttribute('aria-expanded'), 'true');
+          await photoCount.waitFor();
+          await collapse.click();
+          assert.equal(await summary.getAttribute('aria-expanded'), 'false');
+          assert.equal(await photoCount.isVisible(), false);
           await page.getByRole('button', { name: '뒤로가기', exact: true }).click();
           await page.getByText('의류 스타일링 · 대여', { exact: true }).click();
           await page.getByRole('button', { name: '내 맞춤 패키지 확인하기' }).click();
@@ -132,31 +184,30 @@ test(
           await expectTotal(page, 110000);
           await packageRadio(page, 'allday').locator('..').click();
           await expectTotal(page, 525000);
-          await page.getByRole('button', { name: '다시 해보기' }).click();
+          await page.getByRole('button', { name: '다시 테스트하기', exact: true }).click();
           await page.getByRole('heading', { name: '촬영 목적이 무엇인가요?' }).waitFor();
           assert.equal(
             await page.getByRole('button', { name: '다음으로', exact: true }).isDisabled(),
             true,
           );
           assert.equal(await page.getByRole('checkbox', { name: /^비즈니스/ }).isChecked(), false);
-          assert.deepEqual(
-            apiRequests,
-            [],
-            'informational consultation must not fetch or mutate booking data',
-          );
         },
       );
-      await scenario('logo returns to the top of the landing page', async (page) => {
-        await page.route('**/api/analytics/events', (route) => route.fulfill({ status: 204 }));
-        await page.goto(appUrl);
-        await page.evaluate(() => window.scrollTo(0, 1800));
-        await openRecommendation(page, '?pkg=hybrid');
-        const restart = page.getByRole('button', { name: '다시 해보기', exact: true });
-        assert.equal(await restart.isVisible(), true);
-        await page.getByRole('link', { name: 'MANSPICK 홈', exact: true }).click();
-        await page.waitForURL((url) => url.pathname === '/', { waitUntil: 'commit' });
-        await page.waitForFunction(() => window.scrollY === 0);
-      });
+      await scenario(
+        'logo and main link both return to the top of the landing page',
+        async (page) => {
+          await page.goto(appUrl);
+          for (const name of ['MANSPICK 홈', '메인으로']) {
+            await page.evaluate(() => window.scrollTo(0, 1800));
+            await openRecommendation(page, '?pkg=hybrid');
+            const link = page.getByRole('link', { name, exact: true });
+            assert.equal(await link.getAttribute('href'), '/');
+            await link.click();
+            await page.waitForURL((url) => url.pathname === '/', { waitUntil: 'commit' });
+            await page.waitForFunction(() => window.scrollY === 0);
+          }
+        },
+      );
       await scenario(
         'direct package URLs, seven options, descriptions and keyboard toggles',
         async (page) => {
@@ -246,6 +297,10 @@ test(
             assert.ok(back.x + back.width <= logo.x);
             assert.equal(logo.width, 118);
             assert.equal(logo.height, 28);
+            const mainLink = page.getByRole('link', { name: '메인으로', exact: true });
+            const home = await mainLink.boundingBox();
+            assert.equal(home.x + home.width, width - inset);
+            assert.ok(logo.x + logo.width <= home.x);
             const box = await page.locator('fieldset label').first().boundingBox();
             assert.equal(box.x, inset);
             assert.equal(inkLeft, box.x);
@@ -261,8 +316,13 @@ test(
             await openRecommendation(page, '?pkg=hybrid');
             await expectTotal(page, 160000);
             await expectFit(page);
-            const restart = await page.getByRole('button', { name: '다시 해보기' }).boundingBox();
-            assert.equal(restart.x + restart.width, width - inset);
+            const resultHome = await mainLink.boundingBox();
+            assert.equal(resultHome.x + resultHome.width, width - inset);
+            const restart = await page
+              .getByRole('button', { name: '다시 테스트하기', exact: true })
+              .boundingBox();
+            const lastOption = await page.locator('main article').last().boundingBox();
+            assert.ok(restart.y >= lastOption.y + lastOption.height);
             await page.screenshot({
               path: `${screenshots}/local-result-${width}.png`,
               fullPage: true,
