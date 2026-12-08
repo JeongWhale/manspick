@@ -1,506 +1,1994 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="2457" viewBox="0 0 2200 2457"><title>맨즈픽 예약·운영 API 명세</title><desc>공개 테스트 배포 10897f4 기준 전체 HTTP 요청과 역할별 연동 예시</desc><rect width="2200" height="2457" fill="#f6f8f5"/>
-<g id="cover">
-<rect x="0" y="0" width="2200" height="248" fill="#162b35" rx="0"/>
-<rect x="54" y="44" width="52" height="5" fill="#67DCC9" rx="0"/>
-<text x="54" y="94" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="54" font-weight="700" fill="#ffffff">맨즈픽 예약·운영 API</text>
-<text x="54" y="149" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="400" fill="#e3efe9">고객이 예약을 접수한 뒤, 운영직원이 배정하고 디렉터가 일정을 확정하기까지 화면에서 호출하는 API를 정리했습니다.</text>
-<text x="54" y="209" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#87D5C5">공개 테스트 배포본     /     2026.11.29     /     10897f4</text>
-<text x="1620" y="209" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="700" fill="#fff">공통 경로   /api       ·       59개 요청</text>
-</g>
-<g id="access">
-<text x="54" y="300" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="700" fill="#162b35">접근 범위</text>
-<text x="185" y="300" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="400" fill="#415963">고객은 본인 예약, 디렉터는 배정된 촬영에 접근합니다. ‘운영’은 대표(admin)와 운영직원(staff), ‘대표’는 admin 전용입니다.</text>
-</g>
-<g id="column-1">
-<rect x="54" y="345" width="675" height="90" fill="#e0ebe5" rx="7"/>
-<text x="74" y="384" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">고객 예약</text>
-<text x="74" y="415" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#415963">접수 → 본인 확인 → 설문 → 일정 재조율</text>
-<g id="section-1-1">
-<text x="54" y="475" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">예약 접수와 개인 링크</text>
-<rect x="54" y="488" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--catalog">
-<rect x="54" y="507" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/catalog</text>
-<text x="126" y="553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 패키지와 추가 옵션, 테스트 결제 가능 여부</text>
-<rect x="54" y="567" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--availability">
-<rect x="54" y="569" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/availability</text>
-<text x="126" y="615" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · packageId와 추가 옵션에 맞는 희망 시간 조회</text>
-<rect x="54" y="629" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--bookings">
-<rect x="54" y="631" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings</text>
-<text x="126" y="677" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 희망 일정과 결제 경로를 보내 예약 접수 · 201</text>
-<rect x="54" y="691" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-customer">
-<rect x="54" y="693" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer</text>
-<text x="126" y="739" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 개인 링크의 token과 휴대전화 last4로 세션 발급</text>
-<rect x="54" y="753" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-customer-resume">
-<rect x="54" y="755" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/resume</text>
-<text x="126" y="801" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 현재 세션으로 같은 예약의 개인 링크 재확인</text>
-<rect x="54" y="815" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--bookings--id-overview">
-<rect x="54" y="817" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/overview</text>
-<text x="126" y="863" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 진행 단계, 결제 안내, 설문 진행률, 확정 일정</text>
-<rect x="54" y="877" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-1-2">
-<text x="54" y="921" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">설문과 희망 일정</text>
-<rect x="54" y="934" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--bookings--id-survey">
-<rect x="54" y="953" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/survey</text>
-<text x="126" y="999" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 답변, 완료 페이지, 설문 revision 조회</text>
-<rect x="54" y="1013" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-PUT--bookings--id-survey">
-<rect x="54" y="1015" width="60" height="25" fill="#eeeaf9" rx="4"/>
-<text x="60" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#51478b">PUT</text>
-<text x="126" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/survey</text>
-<text x="126" y="1061" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · revision, answers, pageDone을 보내 임시 저장</text>
-<rect x="54" y="1075" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--bookings--id-survey-submit">
-<rect x="54" y="1077" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/survey/submit</text>
-<text x="126" y="1123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 필수 답변과 사진 검증 후 제출</text>
-<rect x="54" y="1137" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--bookings--id-time-options-availability">
-<rect x="54" y="1139" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/time-options/availability</text>
-<text x="126" y="1185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 기존 후보가 모두 불가능할 때 대체 일정 조회</text>
-<rect x="54" y="1199" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-PUT--bookings--id-time-options">
-<rect x="54" y="1201" width="60" height="25" fill="#eeeaf9" rx="4"/>
-<text x="60" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#51478b">PUT</text>
-<text x="126" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/time-options</text>
-<text x="126" y="1247" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · previousOptionIds와 timeOptions로 후보 교체</text>
-<rect x="54" y="1261" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-1-3">
-<text x="54" y="1305" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">사진과 소셜 계정</text>
-<rect x="54" y="1318" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--uploads">
-<rect x="54" y="1337" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/uploads</text>
-<text x="126" y="1383" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">예약 접근 권한 · shootId로 볼 수 있는 파일만 조회</text>
-<rect x="54" y="1397" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--uploads">
-<rect x="54" y="1399" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/uploads</text>
-<text x="126" y="1445" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">업로드 권한 · multipart의 shootId, kind, file로 등록</text>
-<rect x="54" y="1459" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--uploads--uploadId-blob">
-<rect x="54" y="1461" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/uploads/:uploadId/blob</text>
-<text x="126" y="1507" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">파일 접근 권한 · 원본 바이트 다운로드</text>
-<rect x="54" y="1521" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--auth-customer-social">
-<rect x="54" y="1523" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/social</text>
-<text x="126" y="1569" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 소셜 연결 상태와 이용 가능한 제공자 확인</text>
-<rect x="54" y="1583" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-customer-social--provider-start">
-<rect x="54" y="1585" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/social/:provider/start</text>
-<text x="126" y="1631" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · 선택한 제공자의 계정 연결 시작</text>
-<rect x="54" y="1645" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-customer-social--provider-finish">
-<rect x="54" y="1647" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer/social/:provider/finish</text>
-<text x="126" y="1693" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">고객 · state와 code를 검증해 연결 완료</text>
-<rect x="54" y="1707" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-1-4">
-<text x="54" y="1751" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">이전 접수 화면과의 호환</text>
-<rect x="54" y="1764" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--calendar">
-<rect x="54" y="1783" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="60" y="1803" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="126" y="1803" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/calendar</text>
-<text x="126" y="1829" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · /availability와 같은 가능 시간 조회</text>
-<rect x="54" y="1843" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--start">
-<rect x="54" y="1845" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="60" y="1865" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="126" y="1865" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/start</text>
-<text x="126" y="1891" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 이전 단일 희망 시간 형식의 접수도 지원</text>
-<rect x="54" y="1905" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-</g>
-<g id="column-2">
-<rect x="761" y="345" width="675" height="90" fill="#e0ebe5" rx="7"/>
-<text x="781" y="384" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">촬영 운영</text>
-<text x="781" y="415" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#415963">수기 등록 → 배정 → 확정 → 후속 안내</text>
-<g id="section-2-1">
-<text x="761" y="475" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">예약 보드와 촬영 상세</text>
-<rect x="761" y="488" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-POST--staff-bookings">
-<rect x="761" y="507" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/bookings</text>
-<text x="833" y="553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 수기 접수자 정보를 로그인한 직원으로 기록 · 201</text>
-<rect x="761" y="567" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--shoots">
-<rect x="761" y="569" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots</text>
-<text x="833" y="615" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">역할별 조회 · q, group, limit, cursor, includeCancelled</text>
-<rect x="761" y="629" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--shoots-board">
-<rect x="761" y="631" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/board</text>
-<text x="833" y="677" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 기간·상태 필터와 단계별 집계가 있는 보드</text>
-<rect x="761" y="691" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--shoots--shootId">
-<rect x="761" y="693" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId</text>
-<text x="833" y="739" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">역할별 조회 · assignment=deferred로 후보 계산 연기</text>
-<rect x="761" y="753" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--shoots--shootId-assignment-options">
-<rect x="761" y="755" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/assignment-options</text>
-<text x="833" y="801" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 배정 창에서 담당자 후보와 변경 버전 조회</text>
-<rect x="761" y="815" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--schedule">
-<rect x="761" y="817" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="837" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/schedule</text>
-<text x="833" y="863" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · week 기준 주간 촬영 일정과 점유 시간 조회</text>
-<rect x="761" y="877" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-2-2">
-<text x="761" y="921" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">담당자 배정과 일정 확정</text>
-<rect x="761" y="934" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-POST--bookings--id-assignments">
-<rect x="761" y="953" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/assignments</text>
-<text x="833" y="999" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · revision, 담당자, 변경 사유를 보내 배정</text>
-<rect x="761" y="1013" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--bookings--id-notes">
-<rect x="761" y="1015" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/notes</text>
-<text x="833" y="1061" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영·담당 디렉터 · Idempotency-Key로 내부 메모 중복 방지</text>
-<rect x="761" y="1075" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-PUT--bookings--id-confirmation">
-<rect x="761" y="1077" width="60" height="25" fill="#eeeaf9" rx="4"/>
-<text x="767" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#51478b">PUT</text>
-<text x="833" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/bookings/:id/confirmation</text>
-<text x="833" y="1123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">담당 디렉터 · optionId와 location으로 일정 확정·변경</text>
-<rect x="761" y="1137" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--shoots--shootId-actions">
-<rect x="761" y="1139" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/actions</text>
-<text x="833" y="1185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">업무별 권한 · 입금 신고, 촬영 진행 등 상태 변경</text>
-<rect x="761" y="1199" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-customer-link--shootId">
-<rect x="761" y="1201" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/customer-link/:shootId</text>
-<text x="833" y="1247" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 개인 링크 재발급 및 이전 링크 회수</text>
-<rect x="761" y="1261" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-2-3">
-<text x="761" y="1305" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">알림과 후속 안내</text>
-<rect x="761" y="1318" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--staff-inbox">
-<rect x="761" y="1337" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="1357" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/inbox</text>
-<text x="833" y="1383" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">직원 본인 · 자신에게 배정된 알림과 발송 상태 조회</text>
-<rect x="761" y="1397" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--notifications">
-<rect x="761" y="1399" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="1419" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/notifications</text>
-<text x="833" y="1445" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 처리할 알림 목록 조회</text>
-<rect x="761" y="1459" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--notifications--id-complete">
-<rect x="761" y="1461" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="1481" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/notifications/:id/complete</text>
-<text x="833" y="1507" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 알림을 처리 완료로 기록</text>
-<rect x="761" y="1521" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--shoots--shootId-messages">
-<rect x="761" y="1523" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="1543" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/messages</text>
-<text x="833" y="1569" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영·담당 디렉터 · 촬영별 안내 목록 조회</text>
-<rect x="761" y="1583" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--shoots--shootId-messages--templateKey-complete">
-<rect x="761" y="1585" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="767" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="833" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/shoots/:shootId/messages/:templateKey/complete</text>
-<text x="833" y="1631" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영·담당 디렉터 · 해당 촬영의 안내 완료 기록</text>
-<rect x="761" y="1645" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--templates">
-<rect x="761" y="1647" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/templates</text>
-<text x="833" y="1693" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 안내 템플릿 목록 조회</text>
-<rect x="761" y="1707" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--campaigns">
-<rect x="761" y="1709" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/campaigns</text>
-<text x="833" y="1755" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 캠페인 목록 조회</text>
-<rect x="761" y="1769" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--followups">
-<rect x="761" y="1771" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="767" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="833" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/followups</text>
-<text x="833" y="1817" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">운영 · 후속 연락 대상과 진행 상태 조회</text>
-<rect x="761" y="1831" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-</g>
-<g id="column-3">
-<rect x="1468" y="345" width="675" height="90" fill="#e0ebe5" rx="7"/>
-<text x="1488" y="384" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">인증·관리</text>
-<text x="1488" y="415" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#415963">직원 접속 방법과 운영 권한</text>
-<g id="section-3-1">
-<text x="1468" y="475" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">직원 로그인과 세션</text>
-<rect x="1468" y="488" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--auth-staff-options">
-<rect x="1468" y="507" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="527" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/staff/options</text>
-<text x="1540" y="553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 사용 가능한 직원 로그인 방식 조회</text>
-<rect x="1468" y="567" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-staff-request">
-<rect x="1468" y="569" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="589" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/staff/request</text>
-<text x="1540" y="615" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 회사 이메일로 로그인 링크 요청 · 202</text>
-<rect x="1468" y="629" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-staff-confirm">
-<rect x="1468" y="631" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="651" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/staff/confirm</text>
-<text x="1540" y="677" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 이메일의 token 검증 후 직원 세션 발급</text>
-<rect x="1468" y="691" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--session">
-<rect x="1468" y="693" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="713" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/session</text>
-<text x="1540" y="739" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">로그인 · 현재 사용자와 접근 범위 확인</text>
-<rect x="1468" y="753" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--auth-logout">
-<rect x="1468" y="755" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="775" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/auth/logout</text>
-<text x="1540" y="801" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 현재 세션 종료 및 쿠키 만료</text>
-<rect x="1468" y="815" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-3-2">
-<text x="1468" y="859" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">대표 전용 설정과 계정</text>
-<rect x="1468" y="872" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-GET--settings--section">
-<rect x="1468" y="891" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="911" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="911" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings/:section</text>
-<text x="1540" y="937" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · operations 또는 catalog 설정 조회</text>
-<rect x="1468" y="951" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--settings--section">
-<rect x="1468" y="953" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="973" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings/:section</text>
-<text x="1540" y="999" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 운영·상품·근무/자격·휴무·캠페인 설정 저장</text>
-<rect x="1468" y="1013" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--settings-history">
-<rect x="1468" y="1015" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1035" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings/history</text>
-<text x="1540" y="1061" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 변경 전후와 작업자 이력 조회</text>
-<rect x="1468" y="1075" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--settings">
-<rect x="1468" y="1077" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1097" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings</text>
-<text x="1540" y="1123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 기존 통합 설정 조회</text>
-<rect x="1468" y="1137" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--settings">
-<rect x="1468" y="1139" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1159" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/settings</text>
-<text x="1540" y="1185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 기존 통합 경로로 설정 변경</text>
-<rect x="1468" y="1199" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--templates--key">
-<rect x="1468" y="1201" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1221" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/templates/:key</text>
-<text x="1540" y="1247" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 안내 템플릿 수정</text>
-<rect x="1468" y="1261" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--staff">
-<rect x="1468" y="1263" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1283" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1283" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff</text>
-<text x="1540" y="1309" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 직원 계정 목록 조회</text>
-<rect x="1468" y="1323" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--staff">
-<rect x="1468" y="1325" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1345" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1345" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff</text>
-<text x="1540" y="1371" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 이름, 이메일, 역할로 직원 등록 · 201</text>
-<rect x="1468" y="1385" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--staff--id">
-<rect x="1468" y="1387" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1407" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1407" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/:id</text>
-<text x="1540" y="1433" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · version을 확인해 역할 또는 활성 상태 변경</text>
-<rect x="1468" y="1447" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--staff--id-revoke-sessions">
-<rect x="1468" y="1449" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1469" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1469" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/staff/:id/revoke-sessions</text>
-<text x="1540" y="1495" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · version을 확인해 직원 세션 회수</text>
-<rect x="1468" y="1509" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-<g id="section-3-3">
-<text x="1468" y="1553" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="24" font-weight="700" fill="#006657">지표와 테스트</text>
-<rect x="1468" y="1566" width="675" height="2" fill="#87a99e" rx="0"/>
-<g id="route-POST--analytics-events">
-<rect x="1468" y="1585" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1605" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/analytics/events</text>
-<text x="1540" y="1631" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 이용 이벤트 수집 · 202</text>
-<rect x="1468" y="1645" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--analytics-metrics">
-<rect x="1468" y="1647" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1667" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/analytics/metrics</text>
-<text x="1540" y="1693" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">대표 · 운영 지표 조회</text>
-<rect x="1468" y="1707" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--health">
-<rect x="1468" y="1709" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1729" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/health</text>
-<text x="1540" y="1755" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 서버와 저장소 상태 조회</text>
-<rect x="1468" y="1769" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--statuses">
-<rect x="1468" y="1771" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1791" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/statuses</text>
-<text x="1540" y="1817" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">공개 · 촬영 상태 및 단계 목록 조회</text>
-<rect x="1468" y="1831" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-GET--demo">
-<rect x="1468" y="1833" width="60" height="25" fill="#e2f0f3" rx="4"/>
-<text x="1474" y="1853" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#125d72">GET</text>
-<text x="1540" y="1853" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/demo</text>
-<text x="1540" y="1879" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">데모 환경 · 가상 데이터 조회</text>
-<rect x="1468" y="1893" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-<g id="route-POST--demo-session">
-<rect x="1468" y="1895" width="60" height="25" fill="#f8edd8" rx="4"/>
-<text x="1474" y="1915" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#67502a">POST</text>
-<text x="1540" y="1915" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="700" fill="#162b35">/demo/session</text>
-<text x="1540" y="1941" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">허용된 테스트 환경 · 가상 직원 역할 세션 발급</text>
-<rect x="1468" y="1955" width="675" height="1" fill="#d1ddd9" rx="0"/>
-</g>
-</g>
-</g>
-<g id="integration-examples">
-<rect x="0" y="2009" width="2200" height="350" fill="#e6eeea" rx="0"/>
-<text x="54" y="2064" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#162b35">연동 예시와 오류 처리</text>
-<text x="54" y="2119" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#006657">설문을 임시 저장할 때</text>
-<text x="54" y="2161" font-family="Roboto Mono, Consolas, monospace" font-size="18" font-weight="700" fill="#162b35">PUT /api/bookings/:id/survey</text>
-<text x="54" y="2192" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="400" fill="#162b35">{"revision": 3, "answers": {}, "pageDone": []}</text>
-<text x="54" y="2238" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">revision은 직전 조회값을 사용합니다. 409 SURVEY_CHANGED를 받으면</text>
-<text x="54" y="2265" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">최신 응답과 입력을 비교한 뒤 다시 저장합니다.</text>
-<text x="761" y="2119" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#006657">내부 메모를 재전송할 때</text>
-<text x="761" y="2161" font-family="Roboto Mono, Consolas, monospace" font-size="18" font-weight="700" fill="#162b35">POST /api/bookings/:id/notes</text>
-<text x="761" y="2192" font-family="Roboto Mono, Consolas, monospace" font-size="17" font-weight="400" fill="#162b35">Idempotency-Key: note-example-0001</text>
-<text x="761" y="2238" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">본문은 {"text":"고객이 요청한 촬영 장소를 확인함"}입니다. 재시도는</text>
-<text x="761" y="2265" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">같은 키를 씁니다. 키는 같고 본문이 다르면 409 NOTE_CONFLICT입니다.</text>
-<text x="1468" y="2119" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#006657">디렉터가 일정을 확정할 때</text>
-<text x="1468" y="2161" font-family="Roboto Mono, Consolas, monospace" font-size="18" font-weight="700" fill="#162b35">PUT /api/bookings/:id/confirmation</text>
-<text x="1468" y="2192" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#162b35">{"optionId":"opt-1","location":"스튜디오 입구"}</text>
-<text x="1468" y="2238" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">opt-1 자리에 실제 희망 후보 ID를 넣습니다. 기존 확정을 변경할 때는</text>
-<text x="1468" y="2265" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#415963">previousOptionId와 previousConfirmedAt을 함께 보냅니다.</text>
-<text x="54" y="2326" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="400" fill="#162b35">JSON 성공 응답은 {data}, 오류는 {error: {code, message}}입니다.   401은 로그인 필요, 403은 권한 부족, 409는 상태 충돌입니다. 파일 다운로드는 바이너리를 반환합니다.</text>
-</g>
-<g id="release-scope">
-<text x="54" y="2408" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="21" font-weight="700" fill="#006657">운영 연동</text>
-<text x="190" y="2408" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="400" fill="#415963">직접결제 PG와 직원 카카오톡 발송사는 미정입니다. 직접결제 승인은 테스트용이며, 직원 알림은 배정·확정 때 발송 대기열에 기록합니다.</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" width="2304" role="img" aria-labelledby="document-title document-description" height="6821" viewBox="0 0 2304 6821">
+  <title id="document-title">맨즈픽 API 명세</title>
+  <desc id="document-description">2026년 12월 8일 현재 저장소에 구현된 HTTP 경로, 접근 권한, 입력과 응답 및 촬영 명령을 정리했습니다.</desc>
+  <rect x="0" y="0" width="2304" height="6821" fill="#FFFFFF" />
+  <g id="introduction">
+    <text x="58" y="64" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="700" fill="#225795">맨즈픽 운영 시스템</text>
+    <text x="58" y="137" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="64" font-weight="700" fill="#192A43">API 명세</text>
+    <text x="58" y="185" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="26" font-weight="400" fill="#40516B">예약 접수, 결제, 촬영 운영에 쓰는 경로와 호출 조건</text>
+    <text x="1775" y="83" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="19" font-weight="700" fill="#40516B">2026.12.08  /  저장소 기준</text>
+    <text x="1775" y="123" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#192A43">HTTP 경로 82개   ·   촬영 명령 17개</text>
+    <text x="1775" y="160" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">컨트롤러 80개와 이전 체험 경로 2개를 포함합니다.</text>
+    <rect x="58" y="224" width="2188" height="1" fill="#DEE6F0" />
+    <g id="intro-1">
+      <rect x="58.0" y="255" width="713.3333333333334" height="156" fill="#F8FAFD" rx="12" />
+      <text x="78.0" y="293" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="26" font-weight="700" fill="#192A43">호출과 권한</text>
+      <text x="78.0" y="330" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">각 앱에서 같은 출처의 /api를 호출합니다. 고객은 본인 촬영에 접근합니다.</text>
+      <text x="78.0" y="359" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">직원 세 역할은 운영·관리 권한을 공유하며 일정 확정은 배정 디렉터가 수행합니다.</text>
+    </g>
+    <g id="intro-2">
+      <rect x="795.3333333333334" y="255" width="713.3333333333334" height="156" fill="#F8FAFD" rx="12" />
+      <text x="815.3333333333334" y="293" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="26" font-weight="700" fill="#192A43">랜딩 결제와 고객 예약</text>
+      <text x="815.3333333333334" y="330" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">랜딩 /api/pay/checkout은 루시·코밴 결제창을 발급합니다.</text>
+      <text x="815.3333333333334" y="359" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">고객 앱의 /api/bookings는 별도 예약 접수이며 pg 모의 결제는 설정 시 작동합니다.</text>
+    </g>
+    <g id="intro-3">
+      <rect x="1532.6666666666667" y="255" width="713.3333333333334" height="156" fill="#F8FAFD" rx="12" />
+      <text x="1552.6666666666667" y="293" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="26" font-weight="700" fill="#192A43">응답 읽기</text>
+      <text x="1552.6666666666667" y="330" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">기본 성공 응답은 {data}, 오류는 {error: {code, message}} 형식입니다.</text>
+      <text x="1552.6666666666667" y="359" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">PG 통보는 {ok: true}, 코밴 복귀는 303 이동, 파일 다운로드는 파일 본문입니다.</text>
+    </g>
+  </g>
+  <g id="section-1">
+    <text x="58" y="498" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">접속과 인증</text>
+    <text x="2171.0" y="496" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">15개 경로</text>
+    <rect x="58" y="525" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="554" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="554" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="554" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="554" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="554" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="554" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-get-api-health" data-method="GET" data-path="/api/health">
+      <rect x="72" y="586.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="605.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="605.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/health</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="605.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="605.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">API 상태 및 D1 연결 확인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="605.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="605.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ok, storage, demo, externalMessages</text>
+      </g>
+      <rect x="58" y="627" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-statuses" data-method="GET" data-path="/api/statuses">
+      <rect x="58" y="628" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="644.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="663.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="663.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/statuses</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="663.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="663.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">상태 코드와 단계명</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="663.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="663.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">statuses, stages</text>
+      </g>
+      <rect x="58" y="685" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-session" data-method="GET" data-path="/api/session">
+      <rect x="72" y="702.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="721.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="721.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/session</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="721.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로그인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="721.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">현재 세션</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="721.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">세션 쿠키</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="721.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">SessionDTO</text>
+      </g>
+      <rect x="58" y="743" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-logout" data-method="POST" data-path="/api/auth/logout">
+      <rect x="58" y="744" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="760.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="779.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="779.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/logout</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="779.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="779.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">로그아웃</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="779.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">현재 쿠키</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="779.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ok, 만료 쿠키</text>
+      </g>
+      <rect x="58" y="801" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-customer" data-method="POST" data-path="/api/auth/customer">
+      <rect x="72" y="818.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="837.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="837.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="837.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="837.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">개인 링크 로그인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="837.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">token, last4</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="837.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">세션 정보와 고객 쿠키</text>
+      </g>
+      <rect x="58" y="859" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-customer-resume" data-method="POST" data-path="/api/auth/customer/resume">
+      <rect x="58" y="860" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="876.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="895.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="895.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer/resume</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="895.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="895.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">기존 링크와 로그인한 예약 대조</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="895.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">token</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="895.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">shootId 또는 null</text>
+      </g>
+      <rect x="58" y="917" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-auth-customer-social" data-method="GET" data-path="/api/auth/customer/social">
+      <rect x="72" y="934.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="953.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="953.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer/social</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="953.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="953.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">소셜 계정 연결 상태</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="953.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="953.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">providers, verified</text>
+      </g>
+      <rect x="58" y="975" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-customer-social-provider-start" data-method="POST" data-path="/api/auth/customer/social/:provider/start">
+      <rect x="58" y="976" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="992.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1011.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1011.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer/social/:provider/start</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1011.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1011.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">소셜 인증 시작</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1011.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">provider = kakao 또는 google</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1011.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">인증 URL</text>
+      </g>
+      <rect x="58" y="1033" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-customer-social-provider-finish" data-method="POST" data-path="/api/auth/customer/social/:provider/finish">
+      <rect x="72" y="1050.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1069.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1069.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer/social/:provider/finish</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1069.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1069.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">소셜 계정 연결 완료</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1069.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">state, code</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1069.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">verified</text>
+      </g>
+      <rect x="58" y="1091" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-auth-staff-options" data-method="GET" data-path="/api/auth/staff/options">
+      <rect x="58" y="1092" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="1108.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="1127.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1127.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/staff/options</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1127.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1127.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">사용 가능한 직원 로그인 방식</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1127.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1127.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffLoginOptionsDTO</text>
+      </g>
+      <rect x="58" y="1149" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-staff-login" data-method="POST" data-path="/api/auth/staff/login">
+      <rect x="72" y="1166.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1185.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1185.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/staff/login</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1185.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1185.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">아이디와 비밀번호로 로그인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1185.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">username, password</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1185.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">직원 세션 정보와 쿠키</text>
+      </g>
+      <rect x="58" y="1207" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-staff-request" data-method="POST" data-path="/api/auth/staff/request">
+      <rect x="58" y="1208" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="1224.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1243.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1243.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/staff/request</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1243.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1243.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">이메일 로그인 링크 신청</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1243.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">email</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1243.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">202 · accepted</text>
+      </g>
+      <rect x="58" y="1265" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-staff-confirm" data-method="POST" data-path="/api/auth/staff/confirm">
+      <rect x="72" y="1282.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1301.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1301.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/staff/confirm</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1301.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1301.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">이메일 링크로 로그인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1301.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">token</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1301.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">직원 세션 정보와 쿠키</text>
+      </g>
+      <rect x="58" y="1323" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-staff-password" data-method="POST" data-path="/api/auth/staff/password">
+      <rect x="58" y="1324" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="1340.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1359.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1359.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/staff/password</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1359.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1359.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">비밀번호 변경</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1359.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">currentPassword, newPassword</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1359.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ok, 기존 쿠키 만료</text>
+      </g>
+      <rect x="58" y="1381" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-auth-customer-link-shootId" data-method="POST" data-path="/api/auth/customer-link/:shootId">
+      <rect x="72" y="1398.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1417.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1417.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer-link/:shootId</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1417.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1417.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객 링크 재발급</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1417.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">대상 촬영 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1417.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">url, recipientPhone</text>
+      </g>
+      <rect x="58" y="1439" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="section-2">
+    <text x="58" y="1521" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">예약 접수·고객 진행</text>
+    <text x="2171.0" y="1519" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">12개 경로</text>
+    <rect x="58" y="1548" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="1577" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="1577" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="1577" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="1577" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="1577" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="1577" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-get-api-catalog" data-method="GET" data-path="/api/catalog">
+      <rect x="72" y="1621.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="1640.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1640.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/catalog</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1640.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1640.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">상품과 옵션 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1640.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1627.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">packages, items, addons, packageItems,</text>
+        <text x="1776" y="1652.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">testCheckoutEnabled</text>
+      </g>
+      <rect x="58" y="1674" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-availability" data-method="GET" data-path="/api/availability">
+      <rect x="58" y="1675" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="1691.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="1710.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1710.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/availability</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1710.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1710.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">신규 예약 가능 시간</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1710.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">쿼리 packageId, shopping, addons</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1710.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">날짜별 가능 시간</text>
+      </g>
+      <rect x="58" y="1732" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-calendar" data-method="GET" data-path="/api/calendar">
+      <rect x="72" y="1749.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="1768.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1768.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/calendar</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1768.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개·호환</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1768.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">예약 가능 시간 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1768.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">availability와 동일</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1768.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">날짜별 가능 시간</text>
+      </g>
+      <rect x="58" y="1790" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-bookings" data-method="POST" data-path="/api/bookings">
+      <rect x="58" y="1791" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="1807.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1826.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1826.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1826.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1826.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">신규 예약 접수</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1826.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">이름·전화번호·상품·희망 일시·결제 경로·필수 동의</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1826.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">201 · BookingResultDTO</text>
+      </g>
+      <rect x="58" y="1848" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-staff-bookings" data-method="POST" data-path="/api/staff/bookings">
+      <rect x="72" y="1865.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1884.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1884.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff/bookings</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1884.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1884.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객 예약 수기 접수</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1884.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">신규 예약 입력값, 직원용 bank 허용</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1884.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">201 · BookingResultDTO</text>
+      </g>
+      <rect x="58" y="1906" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-start" data-method="POST" data-path="/api/start">
+      <rect x="58" y="1907" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="1923.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="1942.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="1942.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/start</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="1942.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개·호환</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="1942.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">단일 일시 또는 후보 목록 접수</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="1942.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">신규 예약 입력값, date와 time 형식도 지원</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="1942.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">201 · BookingResultDTO</text>
+      </g>
+      <rect x="58" y="1964" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-bookings-id-overview" data-method="GET" data-path="/api/bookings/:id/overview">
+      <rect x="72" y="1981.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2000.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2000.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/overview</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2000.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2000.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">예약 진행 요약</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2000.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2000.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">BookingOverviewDTO</text>
+      </g>
+      <rect x="58" y="2022" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-bookings-id-survey" data-method="GET" data-path="/api/bookings/:id/survey">
+      <rect x="58" y="2023" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="2039.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2058.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2058.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/survey</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2058.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2058.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">설문과 현재 버전</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2058.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2058.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">BookingSurveyDTO</text>
+      </g>
+      <rect x="58" y="2080" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-put-api-bookings-id-survey" data-method="PUT" data-path="/api/bookings/:id/survey">
+      <rect x="72" y="2097.0" width="53" height="26" fill="#F0EBF8" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2116.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#5D437F">PUT</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2116.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/survey</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2116.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2116.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">설문 임시 저장</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2116.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">revision, answers, pageDone</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2116.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">BookingSurveyDTO</text>
+      </g>
+      <rect x="58" y="2138" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-bookings-id-survey-submit" data-method="POST" data-path="/api/bookings/:id/survey/submit">
+      <rect x="58" y="2139" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="2155.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="2174.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2174.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/survey/submit</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2174.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2174.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">설문 제출</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2174.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">revision, answers, pageDone</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2174.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">BookingSurveyDTO</text>
+      </g>
+      <rect x="58" y="2196" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-bookings-id-time-options-availability" data-method="GET" data-path="/api/bookings/:id/time-options/availability">
+      <rect x="72" y="2213.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2232.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2232.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/time-options/availability</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2232.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2232.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">희망 시간 재선택용 달력</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2232.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">미확정 예약 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2232.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ReplacementCalendarDTO</text>
+      </g>
+      <rect x="58" y="2254" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-put-api-bookings-id-time-options" data-method="PUT" data-path="/api/bookings/:id/time-options">
+      <rect x="58" y="2255" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="2271.0" width="53" height="26" fill="#F0EBF8" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2290.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#5D437F">PUT</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2290.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/time-options</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2290.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">고객 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2290.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">희망 시간 교체</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2290.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">previousOptionIds, timeOptions</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2290.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">saved</text>
+      </g>
+      <rect x="58" y="2312" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="section-3">
+    <text x="58" y="2394" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">랜딩 결제</text>
+    <text x="2181.0" y="2392" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">5개 경로</text>
+    <rect x="58" y="2421" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="2450" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="2450" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="2450" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="2450" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="2450" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="2450" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-get-api-pay-providers" data-method="GET" data-path="/api/pay/providers">
+      <rect x="72" y="2482.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2501.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2501.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/pay/providers</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2501.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">랜딩</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2501.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">사용 가능한 결제사 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2501.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2501.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">buttons, ready</text>
+      </g>
+      <rect x="58" y="2523" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-pay-checkout" data-method="POST" data-path="/api/pay/checkout">
+      <rect x="58" y="2524" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="2540.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="2559.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2559.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/pay/checkout</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2559.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">랜딩</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2559.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">결제창 발급</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2559.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">LandingCheckoutRequestDTO</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2559.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">orderNo, amount, 결제 URL 또는 POST 폼</text>
+      </g>
+      <rect x="58" y="2581" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-pay-notify" data-method="POST" data-path="/api/pay/notify">
+      <rect x="72" y="2598.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="2617.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2617.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/pay/notify</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2617.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">루시 통보·랜딩</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2617.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">승인·취소 통보 처리</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2617.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">루시 통보 본문, 가맹점·서명·금액 검증</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2617.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">200 · {ok: true}</text>
+      </g>
+      <rect x="58" y="2639" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-pay-kovan-notify" data-method="POST" data-path="/api/pay/kovan-notify">
+      <rect x="58" y="2640" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="2656.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="2675.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2675.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/pay/kovan-notify</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2675.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">코밴 통보·랜딩</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2675.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">거래 결과 통보 처리</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2675.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">코밴 통보 필드, 검증된 승인만 반영</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2675.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">200 · {ok: true}</text>
+      </g>
+      <rect x="58" y="2697" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-pay-kovan-return" data-method="POST" data-path="/api/pay/kovan-return">
+      <rect x="72" y="2714.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="2733.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2733.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/pay/kovan-return</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2733.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">코밴 결제창·랜딩</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2733.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">결제 결과 페이지 복귀</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2733.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">코밴 복귀 필드</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2733.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">303 · /pay-result로 이동</text>
+      </g>
+      <rect x="58" y="2755" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="section-4">
+    <text x="58" y="2837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">고객·촬영·일정 운영</text>
+    <text x="2171.0" y="2835" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">16개 경로</text>
+    <rect x="58" y="2864" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="2893" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="2893" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="2893" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="2893" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="2893" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="2893" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-get-api-customers" data-method="GET" data-path="/api/customers">
+      <rect x="72" y="2925.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="2944.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="2944.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/customers</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="2944.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="2944.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객 검색 및 페이지 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="2944.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">q, limit, cursor, packageId, shootDate, includePackages</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="2944.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">CustomerListPageDTO</text>
+      </g>
+      <rect x="58" y="2966" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-customers-customerId" data-method="GET" data-path="/api/customers/:customerId">
+      <rect x="58" y="2967" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="2983.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3002.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3002.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/customers/:customerId</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3002.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3002.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객 상세 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3002.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">선택 쿼리 shoot</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3002.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">CustomerDetailDTO</text>
+      </g>
+      <rect x="58" y="3024" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots" data-method="GET" data-path="/api/shoots">
+      <rect x="72" y="3041.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3060.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3060.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3060.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로그인·촬영 범위</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3060.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">촬영 목록과 검색</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3060.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">q, mine, group, cursor, limit 등</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3060.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ShootListPageDTO</text>
+      </g>
+      <rect x="58" y="3082" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-board" data-method="GET" data-path="/api/shoots/board">
+      <rect x="58" y="3083" width="2188" height="82" fill="#F8FAFD" />
+      <rect x="72" y="3111.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3130.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3130.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/board</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3130.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3130.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객 보드와 집계</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3117.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">scope, search, director, packageId, addonId, pending,</text>
+        <text x="1262" y="3142.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">kanban, page 등</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3130.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ShootBoardDTO</text>
+      </g>
+      <rect x="58" y="3164" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId" data-method="GET" data-path="/api/shoots/:shootId">
+      <rect x="72" y="3181.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3200.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3200.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3200.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로그인·촬영 범위</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3200.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">촬영 상세</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3200.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">선택 쿼리 assignment=deferred</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3200.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ShootDetail</text>
+      </g>
+      <rect x="58" y="3222" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-shoots-shootId-actions" data-method="POST" data-path="/api/shoots/:shootId/actions">
+      <rect x="58" y="3223" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="3239.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="3258.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3258.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/actions</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3258.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">명령별 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3258.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">단계 변경과 촬영 업무 처리</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3258.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">type 및 명령별 입력값</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3258.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">변경 후 ShootDetail</text>
+      </g>
+      <rect x="58" y="3280" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-customer-bookings" data-method="GET" data-path="/api/shoots/:shootId/customer-bookings">
+      <rect x="72" y="3297.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3316.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3316.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/customer-bookings</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3316.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3316.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">같은 고객의 예약 이력</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3316.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">cursor, limit</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3316.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">CustomerBookingHistoryPageDTO</text>
+      </g>
+      <rect x="58" y="3338" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-timeline" data-method="GET" data-path="/api/shoots/:shootId/timeline">
+      <rect x="58" y="3339" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="3355.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3374.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3374.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/timeline</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3374.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3374.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">촬영 변경 이력</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3374.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">cursor</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3374.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ShootTimelinePageDTO</text>
+      </g>
+      <rect x="58" y="3396" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-customer-preview" data-method="GET" data-path="/api/shoots/:shootId/customer-preview">
+      <rect x="72" y="3413.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3432.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3432.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/customer-preview</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3432.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·어드민</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3432.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객 화면 미리보기</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3432.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">촬영 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3432.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">CustomerPreviewDTO</text>
+      </g>
+      <rect x="58" y="3454" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-customer-preview-photos-uploadId" data-method="GET" data-path="/api/shoots/:shootId/customer-preview/photos/:uploadId">
+      <rect x="58" y="3455" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="3471.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3490.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3490.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/customer-preview/photos/:uploadId</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3490.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·어드민</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3490.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">고객에게 보이는 사진 확인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3490.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">촬영과 업로드 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3490.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">이미지 본문</text>
+      </g>
+      <rect x="58" y="3512" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-schedule-calendar" data-method="GET" data-path="/api/shoots/:shootId/schedule-calendar">
+      <rect x="72" y="3529.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3548.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3548.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/schedule-calendar</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3548.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·일정 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3548.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">선택한 촬영의 일정 변경 달력</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3548.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">촬영 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3548.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffScheduleCalendarDTO</text>
+      </g>
+      <rect x="58" y="3570" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-assignment-options" data-method="GET" data-path="/api/shoots/:shootId/assignment-options">
+      <rect x="58" y="3571" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="3587.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3606.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3606.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/assignment-options</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3606.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3606.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">배정 후보 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3606.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">촬영 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3606.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">AssignmentOptionsDTO</text>
+      </g>
+      <rect x="58" y="3628" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-bookings-id-assignments" data-method="POST" data-path="/api/bookings/:id/assignments">
+      <rect x="72" y="3657.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="3676.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3676.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/assignments</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3676.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3676.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">담당자 변경</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3663.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">revision, reason, directorId 또는 csId, 선택 쿼리</text>
+        <text x="1262" y="3688.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">candidates=true</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3676.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">BookingAssignmentDTO</text>
+      </g>
+      <rect x="58" y="3710" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-put-api-bookings-id-confirmation" data-method="PUT" data-path="/api/bookings/:id/confirmation">
+      <rect x="58" y="3711" width="2188" height="82" fill="#F8FAFD" />
+      <rect x="72" y="3739.0" width="53" height="26" fill="#F0EBF8" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3758.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#5D437F">PUT</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3758.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/confirmation</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3758.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">배정 디렉터</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3758.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">후보 일정 및 장소 확정</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3745.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">optionId, location, 변경 시 previousOptionId와</text>
+        <text x="1262" y="3770.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">previousConfirmedAt</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3758.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ShootDetail</text>
+      </g>
+      <rect x="58" y="3792" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-bookings-id-notes" data-method="POST" data-path="/api/bookings/:id/notes">
+      <rect x="72" y="3809.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="3828.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3828.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/bookings/:id/notes</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3828.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3828.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">촬영 내부 메모 생성</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3828.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">text, 헤더 Idempotency-Key</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3828.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">BookingNoteDTO</text>
+      </g>
+      <rect x="58" y="3850" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-schedule" data-method="GET" data-path="/api/schedule">
+      <rect x="58" y="3851" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="3867.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="3886.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="3886.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/schedule</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="3886.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="3886.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">주간 일정과 배정 현황</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="3886.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">쿼리 week</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="3886.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ScheduleDTO</text>
+      </g>
+      <rect x="58" y="3908" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="section-5">
+    <text x="58" y="3990" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">파일·현장 안내</text>
+    <text x="2171.0" y="3988" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">11개 경로</text>
+    <rect x="58" y="4017" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="4046" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="4046" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="4046" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="4046" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="4046" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="4046" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-get-api-uploads" data-method="GET" data-path="/api/uploads">
+      <rect x="72" y="4078.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="4097.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4097.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/uploads</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4097.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로그인·촬영 범위</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4097.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">볼 수 있는 파일 목록</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4097.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">쿼리 shootId 필수</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4097.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">items</text>
+      </g>
+      <rect x="58" y="4119" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-uploads" data-method="POST" data-path="/api/uploads">
+      <rect x="58" y="4120" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="4136.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4155.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4155.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/uploads</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4155.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로그인·파일 종류별</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4155.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">사진 업로드</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4155.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">multipart의 shootId, kind, file, 선택 헤더 Idempotency-Key</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4155.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">201 · AssetDTO</text>
+      </g>
+      <rect x="58" y="4177" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-uploads-uploadId-blob" data-method="GET" data-path="/api/uploads/:uploadId/blob">
+      <rect x="72" y="4194.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="4213.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4213.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/uploads/:uploadId/blob</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4213.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로그인·파일 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4213.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">보호된 파일 내려받기</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4213.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">업로드 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4213.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">파일 본문</text>
+      </g>
+      <rect x="58" y="4235" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-shoots-shootId-messages" data-method="GET" data-path="/api/shoots/:shootId/messages">
+      <rect x="58" y="4236" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="4252.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="4271.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4271.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/messages</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4271.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4271.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">촬영 안내와 템플릿 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4271.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">촬영 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4271.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">ShootMessagesDTO</text>
+      </g>
+      <rect x="58" y="4293" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-shoots-shootId-messages-templateKey-preview" data-method="POST" data-path="/api/shoots/:shootId/messages/:templateKey/preview">
+      <rect x="72" y="4310.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4329.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4329.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/messages/:templateKey/preview</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4329.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4329.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">발송할 안내 미리보기</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4329.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">variables</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4329.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">recipient, renderedBody, previewToken 등</text>
+      </g>
+      <rect x="58" y="4351" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-shoots-shootId-messages-templateKey-send" data-method="POST" data-path="/api/shoots/:shootId/messages/:templateKey/send">
+      <rect x="58" y="4352" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="4368.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4387.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4387.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/messages/:templateKey/send</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4387.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4387.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">미리본 안내 발송 요청</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4387.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">variables, previewToken</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4387.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">발송 ID와 처리 상태</text>
+      </g>
+      <rect x="58" y="4409" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-shoots-shootId-messages-templateKey-complete" data-method="POST" data-path="/api/shoots/:shootId/messages/:templateKey/complete">
+      <rect x="72" y="4426.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4445.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4445.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/shoots/:shootId/messages/:templateKey/complete</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4445.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4445.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">안내 수동 완료 표시</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4445.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">선택 본문 variables</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4445.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">안내 ID와 처리 상태</text>
+      </g>
+      <rect x="58" y="4467" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-notifications" data-method="GET" data-path="/api/notifications">
+      <rect x="58" y="4468" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="4484.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="4503.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4503.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/notifications</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4503.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4503.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">최근 운영 알림 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4503.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4503.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">items, externalMessages</text>
+      </g>
+      <rect x="58" y="4525" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-notifications-id-complete" data-method="POST" data-path="/api/notifications/:id/complete">
+      <rect x="72" y="4542.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4561.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4561.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/notifications/:id/complete</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4561.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4561.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">운영 알림 수동 완료</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4561.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">알림 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4561.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">id, state, externalMessages</text>
+      </g>
+      <rect x="58" y="4583" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-templates" data-method="GET" data-path="/api/templates">
+      <rect x="58" y="4584" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="4600.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="4619.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4619.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/templates</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4619.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4619.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">안내 템플릿과 설정 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4619.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4619.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">items (MessageTemplateDTO 배열)</text>
+      </g>
+      <rect x="58" y="4641" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-templates-key" data-method="POST" data-path="/api/templates/:key">
+      <rect x="72" y="4658.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4677.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4677.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/templates/:key</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4677.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4677.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">안내 템플릿 저장</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4677.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">title, body, active, 선택 condition, rules, solapiTemplateId</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4677.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">갱신된 템플릿 목록</text>
+      </g>
+      <rect x="58" y="4699" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="section-6">
+    <text x="58" y="4781" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">직원·정책·분석</text>
+    <text x="2171.0" y="4779" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">18개 경로</text>
+    <rect x="58" y="4808" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="4837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="4837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="4837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="4837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="4837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="4837" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-get-api-staff" data-method="GET" data-path="/api/staff">
+      <rect x="72" y="4869.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="4888.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4888.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4888.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4888.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">직원 계정 목록</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4888.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4888.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffAccountDTO 배열</text>
+      </g>
+      <rect x="58" y="4910" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-staff" data-method="POST" data-path="/api/staff">
+      <rect x="58" y="4911" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="4927.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="4946.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="4946.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="4946.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="4946.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">직원 계정 등록</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="4946.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">name, email, role, username, password</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="4946.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">201 · StaffAccountDTO</text>
+      </g>
+      <rect x="58" y="4968" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-staff-id" data-method="POST" data-path="/api/staff/:id">
+      <rect x="72" y="4985.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="5004.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5004.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff/:id</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5004.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5004.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">직원 역할과 활성 상태 변경</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5004.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">version, role, active</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5004.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffAccountDTO</text>
+      </g>
+      <rect x="58" y="5026" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-staff-id-revoke-sessions" data-method="POST" data-path="/api/staff/:id/revoke-sessions">
+      <rect x="58" y="5027" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5043.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="5062.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5062.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff/:id/revoke-sessions</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5062.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5062.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">직원 세션 회수</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5062.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">version</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5062.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffAccountDTO</text>
+      </g>
+      <rect x="58" y="5084" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-staff-inbox" data-method="GET" data-path="/api/staff/inbox">
+      <rect x="72" y="5101.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5120.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5120.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff/inbox</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5120.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5120.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">개인 알림함</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5120.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">cursor, unread=1</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5120.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffInboxDTO</text>
+      </g>
+      <rect x="58" y="5142" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-staff-inbox-unread-count" data-method="GET" data-path="/api/staff/inbox/unread-count">
+      <rect x="58" y="5143" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5159.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5178.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5178.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff/inbox/unread-count</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5178.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5178.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">읽지 않은 알림 수</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5178.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5178.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">unreadCount</text>
+      </g>
+      <rect x="58" y="5200" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-staff-inbox-id-read" data-method="POST" data-path="/api/staff/inbox/:id/read">
+      <rect x="72" y="5217.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="5236.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5236.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/staff/inbox/:id/read</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5236.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5236.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">개인 알림 읽음 처리</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5236.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">알림 ID</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5236.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">readAt, unreadCount</text>
+      </g>
+      <rect x="58" y="5258" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-me-days-off" data-method="GET" data-path="/api/me/days-off">
+      <rect x="58" y="5259" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5275.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5294.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5294.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/me/days-off</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5294.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5294.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">개인 휴무와 배정일 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5294.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">month=YYYY-MM</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5294.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffDaysOffDTO</text>
+      </g>
+      <rect x="58" y="5316" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-put-api-me-days-off-date" data-method="PUT" data-path="/api/me/days-off/:date">
+      <rect x="72" y="5333.0" width="53" height="26" fill="#F0EBF8" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5352.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#5D437F">PUT</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5352.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/me/days-off/:date</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5352.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원 본인</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5352.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">하루 휴무 설정·해제</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5352.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">date=YYYY-MM-DD, unavailable</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5352.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">갱신된 StaffDaysOffDTO</text>
+      </g>
+      <rect x="58" y="5374" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-settings" data-method="GET" data-path="/api/settings">
+      <rect x="58" y="5375" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5391.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5410.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5410.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/settings</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5410.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5410.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">통합 운영 설정 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5410.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5410.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">OperationsSettingsDTO</text>
+      </g>
+      <rect x="58" y="5432" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-settings" data-method="POST" data-path="/api/settings">
+      <rect x="72" y="5449.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="5468.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5468.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/settings</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5468.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5468.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">통합 설정 명령 저장</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5468.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">type 및 설정별 본문</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5468.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">OperationsSettingsDTO</text>
+      </g>
+      <rect x="58" y="5490" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-settings-history" data-method="GET" data-path="/api/settings/history">
+      <rect x="58" y="5491" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5507.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5526.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5526.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/settings/history</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5526.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5526.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">설정 변경 이력</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5526.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5526.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">items (SettingsHistoryEntryDTO 배열)</text>
+      </g>
+      <rect x="58" y="5548" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-settings-section" data-method="GET" data-path="/api/settings/:section">
+      <rect x="72" y="5565.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5584.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5584.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/settings/:section</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5584.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5584.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">영역별 설정 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5584.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">operations 또는 catalog</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5584.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">영역별 설정</text>
+      </g>
+      <rect x="58" y="5606" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-settings-section" data-method="POST" data-path="/api/settings/:section">
+      <rect x="58" y="5607" width="2188" height="82" fill="#F8FAFD" />
+      <rect x="72" y="5635.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="5654.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5654.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/settings/:section</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5654.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5654.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">영역별 설정 저장</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5641.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">operations, catalog, staffing, days-off, campaigns와 해당</text>
+        <text x="1262" y="5666.5" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">type</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5654.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">영역별 갱신 값 또는 saved</text>
+      </g>
+      <rect x="58" y="5688" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-campaigns" data-method="GET" data-path="/api/campaigns">
+      <rect x="72" y="5705.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5724.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5724.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/campaigns</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5724.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5724.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">캠페인 목록</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5724.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5724.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">campaigns</text>
+      </g>
+      <rect x="58" y="5746" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-followups" data-method="GET" data-path="/api/followups">
+      <rect x="58" y="5747" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5763.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5782.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5782.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/followups</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5782.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5782.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">후속 관리 대상 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5782.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5782.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">campaigns, items(후기 요청)</text>
+      </g>
+      <rect x="58" y="5804" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-analytics-events" data-method="POST" data-path="/api/analytics/events">
+      <rect x="72" y="5821.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="5840.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5840.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/analytics/events</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5840.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">공개·화면 제한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5840.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">랜딩·주문 분석 이벤트 수집</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5840.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">id, visitorId, event, device 및 이벤트별 필드</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5840.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">202 · accepted</text>
+      </g>
+      <rect x="58" y="5862" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-analytics-metrics" data-method="GET" data-path="/api/analytics/metrics">
+      <rect x="58" y="5863" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="5879.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="5898.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="5898.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/analytics/metrics</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="5898.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">직원·관리 권한</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="5898.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">운영 지표와 랜딩 기간 비교</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="5898.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">선택 쿼리 days=7 또는 30, device=all, mobile 또는 desktop</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="5898.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">MetricsDTO 또는 LandingMetricsReportDTO</text>
+      </g>
+      <rect x="58" y="5920" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="section-7">
+    <text x="58" y="6002" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">테스트·이전 체험 경로</text>
+    <text x="2181.0" y="6000" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#516780">5개 경로</text>
+    <rect x="58" y="6029" width="2188" height="45" fill="#EAF1FC" rx="6" />
+    <text x="72" y="6058" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">메서드</text>
+    <text x="172" y="6058" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">경로</text>
+    <text x="708" y="6058" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">접근 권한</text>
+    <text x="932" y="6058" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">기능</text>
+    <text x="1262" y="6058" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">주요 입력</text>
+    <text x="1776" y="6058" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#225795">성공 응답</text>
+    <g id="route-post-api-auth-customer-demo" data-method="POST" data-path="/api/auth/customer/demo">
+      <rect x="72" y="6090.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="6109.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="6109.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/auth/customer/demo</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="6109.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">허용된 고객 체험 환경</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="6109.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">테스트 고객 로그인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="6109.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">last4</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="6109.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">고객 세션 정보와 쿠키</text>
+      </g>
+      <rect x="58" y="6131" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-get-api-demo" data-method="GET" data-path="/api/demo">
+      <rect x="58" y="6132" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="6148.0" width="53" height="26" fill="#E5F2EC" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="6167.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#215C47">GET</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="6167.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/demo</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="6167.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">로컬 체험</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="6167.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">로컬 시연 데이터 조회</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="6167.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">—</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="6167.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">staffRoles, customers, notice</text>
+      </g>
+      <rect x="58" y="6189" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-demo-session" data-method="POST" data-path="/api/demo/session">
+      <rect x="72" y="6206.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="6225.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="6225.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/demo/session</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="6225.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">허용된 직원 체험 환경</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="6225.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">체험 역할 세션 발급</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="6225.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">role (directorId 지정 시 403)</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="6225.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">세션 정보와 쿠키</text>
+      </g>
+      <rect x="58" y="6247" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-put-api-fixture-assignments-bookingId" data-method="PUT" data-path="/api/fixture/assignments/:bookingId">
+      <rect x="58" y="6248" width="2188" height="58" fill="#F8FAFD" />
+      <rect x="72" y="6264.0" width="53" height="26" fill="#F0EBF8" rx="5" />
+      <g data-field="method">
+        <text x="86.5" y="6283.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#5D437F">PUT</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="6283.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/fixture/assignments/:bookingId</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="6283.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">구형 직원 체험 세션</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="6283.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">체험 예약 배정 변경</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="6283.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">version, directorId</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="6283.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffFixtureAssignmentDTO</text>
+      </g>
+      <rect x="58" y="6305" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+    <g id="route-post-api-fixture-assignments-bookingId-confirm" data-method="POST" data-path="/api/fixture/assignments/:bookingId/confirm">
+      <rect x="72" y="6322.0" width="53" height="26" fill="#E5EFFB" rx="5" />
+      <g data-field="method">
+        <text x="82.5" y="6341.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="15" font-weight="700" fill="#214F87">POST</text>
+      </g>
+      <g data-field="path">
+        <text x="172" y="6341.0" font-family="Consolas, IBM Plex Mono, monospace" font-size="16" font-weight="400" fill="#192A43">/api/fixture/assignments/:bookingId/confirm</text>
+      </g>
+      <g data-field="access">
+        <text x="708" y="6341.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="16" font-weight="400" fill="#40516B">구형 체험 디렉터</text>
+      </g>
+      <g data-field="description">
+        <text x="932" y="6341.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="18" font-weight="700" fill="#192A43">체험 예약 배정 확인</text>
+      </g>
+      <g data-field="request">
+        <text x="1262" y="6341.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">version</text>
+      </g>
+      <g data-field="response">
+        <text x="1776" y="6341.0" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="400" fill="#40516B">StaffFixtureAssignmentDTO</text>
+      </g>
+      <rect x="58" y="6363" width="2188" height="1" fill="#DEE6F0" />
+    </g>
+  </g>
+  <g id="shoot-actions">
+    <text x="58" y="6445" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#192A43">촬영 업무 명령</text>
+    <text x="343" y="6442" font-family="Consolas, IBM Plex Mono, monospace" font-size="24" font-weight="400" fill="#225795">POST /api/shoots/:shootId/actions</text>
+    <text x="58" y="6491" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="20" font-weight="400" fill="#40516B">type에 아래 값을 지정하고 명령별 입력을 함께 보냅니다. 서버가 촬영 상태와 권한을 확인합니다. 409 응답을 받으면 상세를 다시 조회합니다.</text>
+    <g id="action-category-1">
+      <rect x="58.0" y="6521" width="713.3333333333334" height="173" fill="#F8FAFD" rx="8" />
+      <text x="78.0" y="6557" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#192A43">운영·배정 및 일정</text>
+      <text x="78.0" y="6593" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="assign_staff">assign_staff</text>
+      <text x="414.6666666666667" y="6593" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="confirm_schedule">confirm_schedule</text>
+      <text x="78.0" y="6618" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="set_staff_schedule">set_staff_schedule</text>
+      <text x="414.6666666666667" y="6618" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="change_status">change_status</text>
+      <text x="78.0" y="6643" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="advance_board_stage">advance_board_stage</text>
+      <text x="414.6666666666667" y="6643" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="cancel">cancel</text>
+    </g>
+    <g id="action-category-2">
+      <rect x="795.3333333333334" y="6521" width="713.3333333333334" height="173" fill="#F8FAFD" rx="8" />
+      <text x="815.3333333333334" y="6557" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#192A43">촬영 준비·현장</text>
+      <text x="815.3333333333334" y="6593" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="save_survey">save_survey</text>
+      <text x="1152.0" y="6593" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="share_plan">share_plan</text>
+      <text x="815.3333333333334" y="6618" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="save_preparation">save_preparation</text>
+      <text x="1152.0" y="6618" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="mark_preparation_read">mark_preparation_read</text>
+      <text x="815.3333333333334" y="6643" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="confirm_preparation">confirm_preparation</text>
+      <text x="1152.0" y="6643" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="save_field_checklist">save_field_checklist</text>
+      <text x="815.3333333333334" y="6668" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="complete_field">complete_field</text>
+    </g>
+    <g id="action-category-3">
+      <rect x="1532.6666666666667" y="6521" width="713.3333333333334" height="173" fill="#F8FAFD" rx="8" />
+      <text x="1552.6666666666667" y="6557" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="23" font-weight="700" fill="#192A43">기타 업무</text>
+      <text x="1552.6666666666667" y="6593" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="add_task">add_task</text>
+      <text x="1889.3333333333335" y="6593" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="complete_task">complete_task</text>
+      <text x="1552.6666666666667" y="6618" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="enter_campaign">enter_campaign</text>
+      <text x="1889.3333333333335" y="6618" font-family="Consolas, IBM Plex Mono, monospace" font-size="17" font-weight="400" fill="#40516B" data-action="note">note</text>
+    </g>
+  </g>
+  <rect x="58" y="6741" width="2188" height="1" fill="#DEE6F0" />
+  <text x="58" y="6780" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-size="17" font-weight="700" fill="#40516B">상세 계약 및 소스 위치</text>
+  <text x="279" y="6780" font-family="Consolas, IBM Plex Mono, monospace" font-size="18" font-weight="400" fill="#225795">docs/api-design.md</text>
 </svg>

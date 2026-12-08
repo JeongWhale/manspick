@@ -1,10 +1,19 @@
-# 맨즈픽 OS
+# 맨즈픽 OS 인수인계
 
-맨즈픽 OS는 남성 스타일링·프로필 촬영 서비스의 주문, 설문, 디렉터 배정과 일정 확정을 관리합니다. 고객은 희망 일정을 제출하고, 배정된 디렉터는 그중 하나를 골라 촬영 시간과 장소를 확정합니다.
+맨즈픽 OS는 촬영 상품 주문, 고객 설문, 디렉터 배정과 일정 확정, 촬영 진행과 안내를 관리한다. 이 문서는 2026년 12월 8일 저장소 기준이다. 인수자는 아래 안내로 로컬에서 서비스를 실행하고, 고객사 계정으로 확인해야 하는 항목은 **인계 당일 확인표**에서 따로 기록할 수 있다.
 
-## 로컬 실행
+| 읽는 순서                                                                                                                         | 확인할 내용                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1. [제품·업무·검수](docs/product-requirements.md)                                                                                 | 고객·직원 화면 경로, 현재 동작, 계약상 남은 확인 항목과 검수 시나리오 |
+| 2. [DB 구조](docs/database.md) · [Figma DB](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=4-16)            | 주문과 예약, 운영·직원 체험 데이터, 사진과 파일, 최신 마이그레이션    |
+| 3. [API 명세](docs/api-design.md) · [Figma API 최신판](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=65-2) | 현재 서버의 82개 경로·권한·요청·응답·실패 조건                        |
+| 4. [서버 운영](apps/server/README.md) · [디자인 시스템](packages/design-system/README.md)                                         | 배포·외부 연동·장애 처리, 공통 UI·자산·라이선스                       |
 
-Node.js 24.22.0 이상인 24.x 또는 26.12.0 이상인 26.x와 Yarn 4.18.1을 사용합니다. 저장소 루트에서 실행합니다.
+Figma의 API 페이지에는 11월 29일자 59개 경로 표도 남아 있다. 위 링크는 12월 8일자 82개 경로 표를 직접 연다. 고객사 Figma 팀으로 옮길 때는 [편집용 SVG 원본](output/figma/manspick-api-reference.svg)도 사용할 수 있다.
+
+## 로컬에서 시작
+
+[package.json](package.json)에 지정한 Node.js 24.22.0 이상 24.x 또는 26.12.0 이상 26.x와 Yarn 4.18.1을 사용한다. 저장소 루트에서 실행한다.
 
 ```sh
 yarn install --immutable
@@ -12,72 +21,70 @@ yarn db:init
 yarn dev
 ```
 
-`yarn db:init`은 빈 로컬 D1에 스키마와 체험 데이터를 넣는 최초 1회 명령입니다. 이후에는 `yarn dev`로 세 화면 앱과 API를 함께 시작합니다. 기본 로컬 설정은 Cloudflare 계정이나 환경 변수 없이 동작하며 데이터는 `.local/state`에 저장됩니다. 기존 DB에 스키마 변경을 적용하는 명령은 [서버 README](apps/server/README.md#환경과-검사)에 있습니다.
+`yarn db:init`은 **빈 로컬 DB**를 준비할 때 한 번 실행한다. 데이터는 `.local/state`에 남는다. 기존 DB는 [로컬 마이그레이션 명령](apps/server/README.md#환경과-검사)으로 갱신하고 테스트 데이터가 필요하면 `yarn db:demo`를 사용한다.
 
-| 서비스                                        | 로컬 주소                                                     | 개별 실행                | 담당 기능                             |
-| --------------------------------------------- | ------------------------------------------------------------- | ------------------------ | ------------------------------------- |
-| [랜딩](apps/frontend-landing-page/README.md)  | [localhost:3000](http://localhost:3000)                       | `yarn dev:landing-page`  | 서비스 소개, 패키지 추천, 상담        |
-| [고객](apps/frontend-customer-page/README.md) | [localhost:3001/start](http://localhost:3001/start)           | `yarn dev:customer-page` | 주문·결제, 설문, 촬영 안내            |
-| [어드민](apps/frontend-admin-page/README.md)  | [localhost:3002](http://localhost:3002)                       | `yarn dev:admin-page`    | 고객·직원 관리, 배정, 일정 확정, 지표 |
-| [공통 API](apps/server/README.md)             | [127.0.0.1:8787/api/health](http://127.0.0.1:8787/api/health) | `yarn dev:server`        | 로그인·권한, 예약 처리, D1·R2 접근    |
-| [Empty](apps/frontend-empty-page/)            | [localhost:3003](http://localhost:3003)                       | `yarn dev:empty`         | 공통 상단 바를 보는 정적 앱           |
-| [Storybook](packages/design-system/README.md) | [127.0.0.1:6006](http://127.0.0.1:6006/)                      | `yarn storybook`         | 공용 UI 예제와 상호작용 검사          |
+| 서비스   | 로컬 진입                                                                   | 개별 실행                           | 운영 설정의 주소                                                                                                                |
+| -------- | --------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 랜딩     | [localhost:3000](http://localhost:3000)                                     | `yarn dev:landing-page`             | [홈페이지](https://www.manspick.co.kr)                                                                                          |
+| 고객     | [localhost:3001/order](http://localhost:3001/order)                         | `yarn dev:customer-page`            | [주문](https://manspick-user.manspick.workers.dev/order) · [고객 로그인](https://manspick-user.manspick.workers.dev/user/login) |
+| 어드민   | [localhost:3002](http://localhost:3002)                                     | `yarn dev:admin-page`               | [직원 로그인](https://manspick-admin.manspick.workers.dev/)                                                                     |
+| 공통 API | [127.0.0.1:8787/api/health](http://127.0.0.1:8787/api/health)               | `yarn dev:server`                   | 비공개 Worker `manspick-api`                                                                                                    |
+| UI 개발  | [Storybook](http://127.0.0.1:6006/) · [공통 상단 바](http://localhost:3003) | `yarn storybook` · `yarn dev:empty` | 개발용                                                                                                                          |
 
-화면 앱을 개별 실행할 때는 `yarn dev:server`도 함께 실행합니다. Empty와 Storybook은 단독으로 실행할 수 있습니다. 앱 간 이동과 세션을 확인할 때는 세 화면 모두 `localhost`로 접속합니다.
+로컬 고객 로그인에서 가상 계정 `1001`(설문 대기) 또는 `1002`(촬영 준비)를 선택할 수 있다. 어드민 개발 로그인 화면에는 역할별 초기 체험 계정이 표시된다. 로컬 초기 자격증명 파일은 `.local/staff-credentials.json`이다. 체험 공간에는 다른 체험자에게 보여도 되는 가상 정보만 입력한다. [체험 설정](apps/server/README.md#통합-테스트-환경)
 
-## 체험 데이터
+## 검수와 배포
 
-[고객 로그인](http://localhost:3001/user/login)에서 카카오톡이나 구글을 누른 후 테스트 계정의 전화번호 뒤 4자리를 선택합니다. `1001`은 설문 대기, `1002`는 촬영 준비 계정입니다. [로컬 어드민](http://localhost:3002)에서는 대표 `ceo`, 운영 직원 `staff`, 디렉터 `director1`과 `director2`로 로그인합니다. 초기 비밀번호는 각 아이디와 같습니다.
+1. 사용한 Git 커밋과 빌드 환경을 기록한다. 저장소 루트에서 `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`를 실행한다. `yarn dev`를 별도 터미널에서 실행한 상태에서 `yarn test:local`로 화면·API·로컬 D1/R2를 함께 확인한다.
+2. 아래 대표 검사는 Playwright 브라우저가 준비된 로컬 환경에서 실행한다. 랜딩 검사의 폼 제출과 어드민의 수기 등록 브라우저 검사는 테스트 응답을 사용한다. SSG·검색 검사는 [빌드 프리뷰 검사](tests/landing-static.browser.test.mjs)에 맞춰 `LANDING_BUILD_ROOT`와 `LANDING_APP_URL`을 지정한다. 검색 허용 빌드 검수에는 `LANDING_INDEXABLE=true`를 사용한다.
+3. 운영 배포 전 고객사 계정의 대상 Worker, D1, R2와 미적용 마이그레이션을 대조한다. 서버 CLI는 `yarn wrangler login`, 화면 CLI는 `yarn cf:login`을 사용한다. API와 화면이 같은 스키마를 읽는지 확인한 뒤 `yarn deploy server`와 대상 화면의 `yarn deploy landing-page`, `yarn deploy customer-page`, `yarn deploy admin-page`를 실행한다. 새 도메인에서는 DNS, 리디렉션, 인증 콜백과 PG 통보 주소도 함께 검수한다.
+4. 배포 후 랜딩 페이지·모바일 상담, 고객 로그인·설문 저장, 어드민 로그인·보드, 승인된 테스트 고객의 비공개 사진 열람을 확인한다. 실제 결제·환불·카카오톡 도달은 고객사와 합의한 테스트 주문·수신번호로 별도 검수한다.
 
-기존 로컬 DB에는 `yarn db:demo`로 테스트 계정과 가상 고객 일정을 추가합니다. 진행 보드에서 고객을 보고, 내 스케줄의 ‘내 알림’에서 로그인한 직원의 촬영 배정과 일정 확정 알림을 확인할 수 있습니다.
+```powershell
+$env:LANDING_APP_URL = 'http://127.0.0.1:3000'
+$env:CUSTOMER_APP_URL = 'http://127.0.0.1:3001'
+$env:ADMIN_APP_URL = 'http://127.0.0.1:3002'
+node --test --test-concurrency=1 tests/landing.browser.test.mjs tests/landing-site.browser.test.mjs tests/landing-media.browser.test.mjs tests/landing-fonts.browser.test.mjs tests/landing-checkout.browser.test.mjs tests/landing-analytics.browser.test.mjs
+node --test tests/customer-navigation.browser.test.mjs
+node --test tests/manual-registration.browser.test.mjs tests/admin-schedule.browser.test.mjs tests/admin-landing-metrics.browser.test.mjs
+```
+
+### 운영 전 결정할 사항
+
+- 저장소의 [운영 설정](infra/wrangler.production.jsonc)에는 `BOOKING_TEST_CHECKOUT=true`(고객 주문 모의 승인), `CUSTOMER_FIXTURE_LOGIN=true`(지정된 가상 고객 로그인), `STAFF_FIXTURE_LOGIN=true`(공유 직원 체험)가 설정돼 있다. 인수자가 실제 배포값을 대조하고 체험 제공 기간과 종료 시점을 정한다. 고객 체험 UI를 끌 때는 `MANSPICK_PRODUCTION_DEMO_LOGIN=false`로 고객 앱을 다시 빌드한다. 운영용 PG 가맹점 연결과 고객 주문 모의 승인 플래그는 별도다.
+- 현재 세 직원 역할 모두 일반 직원·디렉터 계정의 등록과 역할·활성 상태 변경이 가능하다. 계약 요약의 ‘지정된 대표만 직원 추가·삭제’와 차이가 있다. 고객사는 실제 직원에게 계정을 배포하기 전에 권한표와 보완 여부를 승인한다. [권한 검사](apps/server/src/security/staff-accounts.ts)
+- 자사 고객 주문의 결제는 모의 승인 경로다. 랜딩에는 루시페이먼츠·코밴 결제창 및 통보 처리가 구현돼 있다. 랜딩 PG 승인 한 건만으로 고객 앱의 예약 생성·소셜 로그인까지 완료됐다고 판정할 수 없다. 검수할 두 경로와 실제 OAuth 주문 연결 범위는 [제품·검수 문서](docs/product-requirements.md)에 있다.
+
+## 인계 당일 확인표
+
+아래는 고객사 담당자가 자기 계정으로 확인할 항목이다. 계정 소유권, 운영 시크릿의 설정 여부, 실제 결제·메시지 도달, 복구 리허설 결과는 저장소만으로 확인할 수 없다.
+
+| 대상              | 인수자가 받을 권한·자료                                                                                                                                                                                 | 인수 확인 방법                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| GitHub·Figma      | [소스 저장소](https://github.com/endidj/manspick-os) 관리자 권한, 이전할 조직·팀, 납품 커밋, Figma 원본·DB/API 파일 편집 및 공유 관리 권한                                                              | 고객사 계정에서 저장소 복제·릴리스 열람, Figma 편집·버전 기록 열람                                  |
+| Cloudflare·도메인 | Workers, D1, R2, 로그, 결제·갱신 권한, 도메인 등록처와 DNS 관리자, 빌드에 쓰는 계정·환경값. `CLOUDFLARE_ACCOUNT_ID`와 `NEXT_PUBLIC_SITE_ORIGIN`, `NEXT_PUBLIC_{LANDING,CUSTOMER,ADMIN}_APP_ORIGIN` 기록 | 대상 계정의 Worker 버전·바인딩과 DNS 레코드, 인증서, 만료·갱신 담당 확인                            |
+| 결제·로그인       | 루시페이먼츠·코밴 가맹점 및 정산 담당, 가맹점 통보·결과 복귀 URL, 카카오·Google 앱 소유권과 OAuth 콜백, 직원 로그인용 메일 발신 권한                                                                    | 승인·통보·취소를 가맹점 기록과 대조하고 고객사 테스트 계정으로 로그인 확인                          |
+| 고객 안내·콘텐츠  | 솔라피·카카오 비즈니스 채널, 승인 템플릿 ID·발신 프로필·잔액, 상담 Google 양식·응답, 응대 Notion·WORKS DRIVE 원본과 공유 설정                                                                           | 지정 수신자에게 안내 발송 후 최종 도달 확인, 상담 응답과 결과물 접근 확인                           |
+| 개인정보·복구     | D1의 연락처·설문·세션, R2의 업로드, 외부 상담/납품 자료별 접근자·보관·삭제 기준. D1 백업, R2 백업·객체 목록, 누가 복원할 수 있는지와 최근 복구 기록                                                     | 격리 환경에서 같은 시점의 D1·R2를 복원해 예약과 첨부를 열고, 권한 없는 계정에서 파일 접근 차단 확인 |
+| 장애·승인         | 고객사 서비스 책임자, 기술·개인정보 담당자, 외부사 연락처·대체 담당, 인수일·미결 항목·조치 기한·검수 승인자                                                                                             | 담당자와 연락 채널을 비공개 인계 기록에 기입하고 장애 접수·환불·복원 승인 경로 확인                 |
+
+비밀번호, 복구 코드, API 키는 고객사가 관리하는 비밀번호 관리자에서 별도로 전달·교체한다. 장애 시 직전 정상 Worker 버전과 대응 커밋, 당시 환경 설정과 DB 버전을 대조한다. 코드만 되돌리면 이미 적용한 D1 마이그레이션과 R2 객체는 그대로이므로 먼저 이전 코드의 스키마 호환성을 확인한다. 데이터 복원이 필요하면 중단 시각·복원 지점·그 후 접수한 주문을 기록하고, 격리 검증과 담당자 승인 후 전환한다.
+
+운영자 교육용 Figma에는 **고객 여정과 직원 업무**를 나란히 놓은 화면 흐름도, **역할별 권한표**, **결제 확인 중·일정 재조율·알림톡 실패 시 대응 예시**가 유용하다. 권한표에는 현재 허용되는 동작과 고객사가 승인한 운영 기준을 두 열로 적고, 화면 예시는 가상 고객 한 명으로 통일한다.
 
 ## 저장소 구조
 
-![세 화면 앱이 공통 API Worker를 통해 D1과 비공개 R2에 접근하는 구조](docs/assets/architecture.svg)
-
-랜딩·고객·어드민은 Next.js App Router를 Vinext/Vite로 빌드합니다. 각 화면의 `/api`는 Cloudflare Service Binding인 `MANSPICK_API`를 통해 NestJS Worker에 요청을 전달합니다. 서버는 세션과 촬영별 권한을 확인하고 예약·설문은 D1에, 사진 파일은 비공개 R2에 저장합니다.
+랜딩·고객·어드민 앱은 Next.js App Router 화면을 Vinext/Vite로 빌드한다. 화면의 `/api` 요청은 `MANSPICK_API` 서비스 바인딩으로 NestJS Worker에 전달된다. D1은 예약·수납·파일 정보를, 비공개 R2는 운영 첨부 파일 본문을 보관한다. [구조도](docs/assets/architecture.svg) · [프런트 앱](apps/) · [API 운영 설정 예시](infra/wrangler.production.example.jsonc)
 
 ### 공용 패키지
 
-| 공개 경로                                                      | 언제 사용하는가                                                                                                                                                                                                         |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [@manspick/design-system](packages/design-system/README.md)    | 화면을 만들 때 공통 컴포넌트·패턴·토큰과 아이콘·폰트·이미지를 가져옵니다.                                                                                                                                               |
-| [@manspick/domain](packages/domain/src/index.ts)               | 앱과 서버가 촬영 단계·전이(`statusInfo`, `assertTransition`), 예약 슬롯(`requiredSlots`), 상품 수량·설문 응답을 같은 규칙으로 검사합니다. 새 예약에는 현재 `OperationsPolicy`를 전달하고, 생략하면 기본값을 사용합니다. |
-| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱과 서버가 `import type`으로 예약·촬영·세션·지표 DTO를 공유합니다. `BookingResultDTO`는 예약 접수 결과를, `SessionDTO`는 인증된 고객의 촬영을 식별합니다.                                                              |
-| [@manspick/web/client](packages/web/src/client/index.ts)       | 브라우저에서 `api`·`action`으로 같은 앱의 `/api`를 호출하고 `ApiError`로 실패를 처리합니다. `visitId`와 `trackEvent`는 탭별 방문과 행동을 기록합니다.                                                                   |
-| [@manspick/web/format](packages/web/src/format/index.ts)       | 브라우저와 서버에서 `money`로 원화를, `dateTime`으로 서울 시간을 표시합니다. 좁은 카드에는 `dateTime(value, 'compact')`를 씁니다.                                                                                       |
-| [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | Next 서버의 Route Handler가 앱 종류를 고정해 요청을 전달합니다. 고객 앱은 `proxyRequest(request, 'user')`를 사용합니다.                                                                                                 |
+| 공개 경로                                                      | 쓰임                                              |
+| -------------------------------------------------------------- | ------------------------------------------------- |
+| [@manspick/design-system](packages/design-system/README.md)    | 컴포넌트·패턴·토큰·아이콘·폰트·이미지 및 라이선스 |
+| [@manspick/domain](packages/domain/src/index.ts)               | 촬영 단계·전이, 슬롯, 상품·설문 검증              |
+| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱·서버 공통 요청·응답 타입                       |
+| [@manspick/web/client](packages/web/src/client/index.ts)       | API 호출·오류 처리·분석 이벤트                    |
+| [@manspick/web/format](packages/web/src/format/index.ts)       | 원화·서울 시간 포맷                               |
+| [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | 앱별 경계와 공통 API 연결                         |
 
-랜딩 프록시는 상품·상태 조회와 방문 지표 전송, 결제사 조회(`GET /api/pay/providers`)와 결제창 발급(`POST /api/pay/checkout`)을 허용합니다. 루시페이먼츠 결제 통보와 코밴 결과·통보는 각 결제사의 전용 POST 경로로 받습니다. [결제 서버 설정](apps/server/README.md)
-
-로컬 Worker도 서비스 바인딩을 사용하며, Worker 밖의 Node 테스트는 `MANSPICK_LOCAL_API=true`로 `127.0.0.1:8787`에 연결할 수 있습니다.
-
-## Cloudflare 배포
-
-카카오톡 업무 알림은 API Worker의 공용 함수 `sendAlimtalk`로 발송합니다. 직원 배정·일정 확정에 사용하는 승인 템플릿과 새 업무에서의 호출 예시는 [솔라피 알림톡 설정과 사용법](apps/server/README.md#솔라피-카카오-알림톡)에 있습니다.
-
-[운영 API 설정](infra/wrangler.production.jsonc)은 맨즈픽 계정의 D1 `manspick-db`와 비공개 R2 `manspick-media`를 사용합니다. 세 화면 앱의 `MANSPICK_API` 바인딩은 운영 빌드에서 비공개 Worker `manspick-api`에 연결됩니다. 회사 이메일과 알림톡을 연결할 때는 [운영 설정 예시](infra/wrangler.production.example.jsonc)를 참고합니다.
-
-세 화면을 맨즈픽 계정의 Workers 기본 주소로 배포할 때는 빌드와 배포를 실행하는 PowerShell에서 다음 값을 설정합니다.
-
-```powershell
-$env:CLOUDFLARE_ACCOUNT_ID = '80146ad5cbca5e9bfc8da0b50fe4ff8b'
-$env:NEXT_PUBLIC_SITE_ORIGIN = 'https://www.manspick.co.kr'
-$env:NEXT_PUBLIC_LANDING_APP_ORIGIN = $env:NEXT_PUBLIC_SITE_ORIGIN
-$env:NEXT_PUBLIC_CUSTOMER_APP_ORIGIN = 'https://manspick-user.manspick.workers.dev'
-$env:NEXT_PUBLIC_ADMIN_APP_ORIGIN = 'https://manspick-admin.manspick.workers.dev'
-```
-
-운영 배포 시 서버는 `yarn wrangler login`, 화면 앱은 `yarn cf:login`으로 인증합니다. 대상 DB에 스키마를 적용하고 `yarn deploy server`를 실행한 뒤 필요한 화면 앱을 배포합니다. 랜딩은 `yarn deploy landing-page`, 어드민은 `yarn deploy admin-page`를 사용합니다. [서버의 통합 테스트 환경](apps/server/README.md#통합-테스트-환경)
-
-고객 앱은 `yarn deploy customer-page`로 [운영 고객 앱](https://manspick-user.manspick.workers.dev)에 배포합니다. 주문과 설문 테스트는 [로컬 고객 앱](apps/frontend-customer-page/README.md#수정할-곳과-검증)에서 실행합니다.
-
-운영 화면은 [홈페이지](https://www.manspick.co.kr), [고객 로그인](https://manspick-user.manspick.workers.dev/user/login), [주문](https://manspick-user.manspick.workers.dev/order), [어드민](https://manspick-admin.manspick.workers.dev/)에서 확인합니다. 운영용 가상 예약과 직원 계정은 같은 D1에 등록합니다. [체험 계정 설정](apps/server/README.md#통합-테스트-환경)
-
-## 개발 문서
-
-- [제품 요구사항](docs/product-requirements.md) — 고객 흐름, 계약 범위, 지표와 검수 기준
-- [DB 설계](docs/database.md) — 예약·설문·촬영 데이터의 관계와 제약
-- [AI 작업 규칙](AGENTS.md) — 패키지 재사용 순서, 코드 경계, 검증 방법
-
-저장소 전체 검사는 루트의 `yarn typecheck`, `yarn lint`, `yarn test`, `yarn build`로 실행합니다. 화면별 브라우저 검사 방법은 각 앱 README에 있습니다.
+과거 납품·측정 시점의 참고 자료로 [SEO·GEO 개선 보고서](output/pdf/맨즈픽_SEO_GEO_개선_보고서.pdf)와 [랜딩 성능 비교](output/pdf/맨즈픽_랜딩_성능_비교.pdf)를 보관한다. 현재 검색 노출과 성능을 검수할 때는 인수 시점의 대표 도메인과 배포 버전으로 다시 측정한다.
