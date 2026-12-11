@@ -4,11 +4,6 @@
   gap: 16px;
   min-width: 0;
 }
-.uploadWorkspace:not([hidden]) {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
 .header {
   margin: 0 -20px;
   min-height: 67px;
@@ -421,39 +416,12 @@ a.bookingRow:focus-visible {
   line-height: 1.5;
   margin: 0;
 }
-.uploadIntro {
-  display: grid;
-  gap: 12px;
-  padding: 8px 4px 0;
-}
-.uploadIntro > span {
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-accent);
-  font-weight: var(--mp-type-body-m-strong-weight);
-}
-.uploadIntro h1 {
-  font-size: calc(var(--mp-type-h1-size) - 2px);
-  line-height: 30px;
-}
-.uploadIntro p {
-  font-size: var(--mp-type-label-s-size);
-  line-height: 1.7;
-  color: var(--mp-color-text-secondary);
-}
 .segment {
   padding: 12px;
   font-size: var(--mp-type-caption-size);
   text-align: center;
   border-radius: 12px;
   background: var(--mp-color-bg-elevated);
-}
-.candidateGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-}
-.candidateGrid > a {
-  min-width: 0;
 }
 .uploadTile {
   position: relative;
@@ -584,18 +552,4 @@ a.bookingRow:focus-visible {
 .secondaryLink {
   background: var(--mp-color-bg-elevated);
   border: 1px solid var(--mp-color-border-strong);
-}
-.outfitSelect {
-  display: grid;
-  gap: 8px;
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-secondary);
-}
-.outfitSelect select {
-  padding: 10px 12px;
-  min-height: 40px;
-  border-radius: 12px;
-  background: var(--mp-color-bg-elevated);
-  border: 1px solid var(--mp-color-border-subtle);
-  color: var(--mp-color-text-primary);
 }

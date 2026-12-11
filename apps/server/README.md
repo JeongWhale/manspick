@@ -104,7 +104,7 @@ const result = await sendAlimtalk(env, {
 
 ## 통합 테스트 환경
 
-기존 `manspick-db`에 저장소의 미적용 마이그레이션을 순서대로 적용합니다. 0025는 같은 D1 안에 `staff_demo_` 접두사를 가진 업무 테이블·뷰·트리거를 만들고 가상 직원·예약·일정·사진을 한 번 등록합니다. D1의 마이그레이션 이력이 재적용을 막아 체험 중에 저장한 값을 보존합니다. 이후 업무 스키마를 바꿀 때는 새 마이그레이션에서 체험 테이블에도 해당 변경을 적용합니다. [직원 체험 마이그레이션](../../infra/migrations/0025_staff_demo_workspace.sql) · [격리 검사](../../tests/staff-demo-schema.test.ts)
+기존 `manspick-db`에 저장소의 미적용 마이그레이션을 순서대로 적용합니다. 0025는 같은 D1 안에 `staff_demo_` 접두사를 가진 업무 테이블·뷰·트리거를 만들고 가상 직원·예약·일정·사진을 한 번 등록합니다. D1의 마이그레이션 이력이 재적용을 막아 체험 중에 저장한 값을 보존합니다. 0025를 만들 때 사용한 생성기와 사진 원본은 Git 커밋 `d863685`에서 확인할 수 있습니다. 이후 업무 스키마를 바꿀 때는 새 마이그레이션에서 체험 테이블에도 해당 변경을 적용합니다. [직원 체험 마이그레이션](../../infra/migrations/0025_staff_demo_workspace.sql) · [격리 검사](../../tests/staff-demo-schema.test.ts)
 
 직원 체험에는 [공개 로그인 계정](../../infra/fixtures/production-staff-accounts.sql)을 등록하고 운영 API에 `STAFF_FIXTURE_LOGIN=true`를 설정합니다. 대표·운영직원·디렉터는 같은 가상 예약을 보며 공통 운영 메뉴를 사용합니다. 배정된 디렉터는 일정 확정과 현장 기록도 처리합니다. 체험 사진은 같은 D1의 `staff_demo_file_chunks`에, 알림 이력은 체험 테이블에 저장됩니다. 세 공개 로그인은 계속 사용할 수 있도록 계정 정보 변경을 제한합니다.
 

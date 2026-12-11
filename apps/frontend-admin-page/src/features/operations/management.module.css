@@ -230,28 +230,6 @@
   font-size: var(--mp-type-body-l-size);
   font-weight: var(--mp-type-body-m-strong-weight);
 }
-.weekRules {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-}
-.weekRules > div {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-  padding: 12px 8px;
-  border-radius: 12px;
-  background: var(--mp-color-bg-accent-tint);
-}
-.weekRules span {
-  font-size: var(--mp-type-caption-size);
-  color: var(--mp-color-text-tertiary);
-}
-.weekRules strong {
-  font-size: var(--mp-type-label-s-size);
-  font-weight: var(--mp-type-label-s-weight);
-  color: var(--mp-color-text-accent);
-}
 .muted {
   font-size: var(--mp-type-caption-size);
   color: var(--mp-color-text-secondary);
@@ -342,8 +320,7 @@
 .variables > span {
   color: var(--mp-color-text-tertiary);
 }
-.variables button,
-.queueFilters button {
+.variables button {
   padding: 6px 10px;
   border: 1px solid var(--mp-color-border-subtle);
   border-radius: 999px;
@@ -390,16 +367,6 @@
   line-height: 1.6;
   border-radius: 12px;
   background: color-mix(in srgb, var(--mp-color-text-on-accent), transparent 45%);
-}
-.queueFilters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.queueFilters button[data-active='true'] {
-  border-color: var(--mp-color-border-accent);
-  color: var(--mp-color-text-accent);
-  background: var(--mp-color-bg-accent-tint);
 }
 .inlineActions {
   display: flex;

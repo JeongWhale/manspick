@@ -87,16 +87,6 @@
   border: 0;
   padding: 4px;
 }
-.registerLink {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 22px;
-  background: var(--mp-color-action-primary);
-  border-radius: 16px;
-  color: var(--mp-color-text-on-accent);
-  font-weight: var(--mp-type-body-m-strong-weight);
-}
 .kanban {
   display: grid;
   grid-auto-flow: column;

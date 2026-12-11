@@ -1,6 +1,6 @@
 # 맨즈픽 OS 인수인계
 
-맨즈픽 OS는 촬영 상품 주문, 고객 설문, 디렉터 배정과 일정 확정, 촬영 진행과 안내를 관리한다. 이 문서는 2026년 12월 8일 저장소 기준이다. 인수자는 아래 안내로 로컬에서 서비스를 실행하고, 고객사 계정으로 확인해야 하는 항목은 **인계 당일 확인표**에서 따로 기록할 수 있다.
+맨즈픽 OS는 촬영 상품 주문, 고객 설문, 디렉터 배정과 일정 확정, 촬영 진행과 안내를 관리한다. 아래 아키텍처는 2026년 12월 10일 저장소의 운영 배포 설정을 기준으로 한다. 인수자는 아래 안내로 로컬에서 서비스를 실행하고, 고객사 계정으로 확인해야 하는 항목은 **인계 당일 확인표**에서 따로 기록할 수 있다.
 
 | 읽는 순서                                                                                                                         | 확인할 내용                                                           |
 | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -10,6 +10,23 @@
 | 4. [서버 운영](apps/server/README.md) · [디자인 시스템](packages/design-system/README.md)                                         | 배포·외부 연동·장애 처리, 공통 UI·자산·라이선스                       |
 
 Figma의 API 페이지에는 11월 29일자 59개 경로 표도 남아 있다. 위 링크는 12월 8일자 82개 경로 표를 직접 연다. 고객사 Figma 팀으로 옮길 때는 [편집용 SVG 원본](output/figma/manspick-api-reference.svg)도 사용할 수 있다.
+
+## 프로젝트 아키텍처
+
+맨즈픽 OS는 하나의 Yarn 모노레포에서 개발하고, Cloudflare에는 **화면을 제공하는 Worker 3개와 업무를 처리하는 비공개 API Worker 1개**로 나누어 배포한다.
+
+![브라우저가 랜딩·고객·어드민 화면에 접속하면 각 화면이 서비스 바인딩으로 공통 API를 호출한다. API는 D1에서 업무 데이터를, 비공개 R2에서 첨부 파일을 읽고 쓴다.](docs/assets/architecture.svg)
+
+| 서비스                               | 운영 Worker        | 담당하는 일                                                                      |
+| ------------------------------------ | ------------------ | -------------------------------------------------------------------------------- |
+| [랜딩](apps/frontend-landing-page/)  | `manspick-landing` | 방문자에게 촬영 상품을 소개하고 상담·결제 진입점을 제공한다.                     |
+| [고객](apps/frontend-customer-page/) | `manspick-user`    | 고객이 주문하고, 설문을 입력하고, 촬영 일정과 진행 상태를 확인한다.              |
+| [어드민](apps/frontend-admin-page/)  | `manspick-admin`   | 직원이 고객 보드에서 예약을 관리하고 디렉터 배정·일정 확정·촬영 진행을 처리한다. |
+| [공통 API](apps/server/)             | `manspick-api`     | NestJS가 인증과 접근 권한을 확인하고 주문·예약·파일을 처리한다.                  |
+
+세 프런트엔드는 **Next.js App Router**로 작성하고 Vinext와 Vite로 빌드한다. 브라우저가 현재 화면 주소의 `/api/…`를 호출하면, 해당 화면의 Worker가 `MANSPICK_API`라는 **서비스 바인딩**으로 API Worker에 요청을 전달한다. 서비스 바인딩은 두 Worker가 Cloudflare 내부에서 직접 통신하는 연결이다. [공통 프록시](packages/web/src/proxy/proxy-request.ts) · [API 운영 설정](infra/wrangler.production.jsonc)
+
+예를 들어 고객이 설문 사진을 올리면 API는 해당 고객의 촬영인지 확인하고, **D1** 데이터베이스(`manspick-db`)에 촬영 ID와 파일의 저장 위치를 기록한다. 이미지 본문은 비공개 **R2** 버킷(`manspick-media`)에 보관한다. 직원이 사진을 열 때도 API가 열람 권한을 확인한 뒤 파일을 반환한다. [파일 처리 코드](apps/server/src/files/uploads.ts) · [DB 구조](docs/database.md)
 
 ## 로컬에서 시작
 
@@ -74,7 +91,14 @@ node --test tests/manual-registration.browser.test.mjs tests/admin-schedule.brow
 
 ## 저장소 구조
 
-랜딩·고객·어드민 앱은 Next.js App Router 화면을 Vinext/Vite로 빌드한다. 화면의 `/api` 요청은 `MANSPICK_API` 서비스 바인딩으로 NestJS Worker에 전달된다. D1은 예약·수납·파일 정보를, 비공개 R2는 운영 첨부 파일 본문을 보관한다. [구조도](docs/assets/architecture.svg) · [프런트 앱](apps/) · [API 운영 설정 예시](infra/wrangler.production.example.jsonc)
+Yarn Workspaces로 여러 앱과 공용 패키지를 한 저장소에서 관리한다. 예를 들어 고객과 어드민에 함께 쓰는 버튼은 `packages/design-system`에서, 촬영 단계 전이 규칙은 `packages/domain`에서 수정한다. [워크스페이스 설정](package.json)
+
+| 경로                                    | 여기서 찾을 수 있는 것                                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| [apps/](apps/)                          | 랜딩·고객·어드민 프런트엔드와 API 서버. `frontend-empty-page`는 공통 상단 바를 확인하는 개발용 앱이다.                       |
+| [packages/](packages/)                  | 여러 앱이 공유하는 UI, 업무 규칙, API 타입과 통신 코드. 아래 표에서 각 패키지의 진입점을 확인할 수 있다.                     |
+| [infra/](infra/)                        | API Worker의 Cloudflare 설정, D1 마이그레이션, 초기 데이터. 화면 Worker의 배포 설정은 각 앱의 `cloudflare.config.ts`에 있다. |
+| [scripts/](scripts/) · [tests/](tests/) | 로컬 실행·빌드·검사 스크립트와 업무 규칙·API·브라우저 테스트.                                                                |
 
 ### 공용 패키지
 
