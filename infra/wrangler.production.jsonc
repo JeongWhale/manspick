@@ -21,6 +21,8 @@
     "BOOKING_TEST_CHECKOUT": "true",
     "CUSTOMER_FIXTURE_LOGIN": "true",
     "STAFF_FIXTURE_LOGIN": "true",
+    // manspick-site Vercel 운영 설정과 같은 루시페이먼츠 운영 서버입니다. 키는 Worker secret으로 등록합니다.
+    "LUCY_API_BASE": "https://pay.lucypayments.com",
   },
   "d1_databases": [
     {
