@@ -15,14 +15,14 @@
   },
   "workers_dev": false,
   "preview_urls": false,
+  // 결제 설정은 Worker secret입니다: LUCY_API_KEY, LUCY_MID, LUCY_NOTI_SECRET, LUCY_API_BASE(운영 https://pay.lucypayments.com),
+  // KOVAN_API_KEY, KOVAN_MID, KOVAN_PAY_URL. 같은 이름을 vars에 두면 배포 때 secret과 충돌합니다.
   "vars": {
     "STAFF_APP_ORIGIN": "https://manspick-admin.manspick.workers.dev",
     "CUSTOMER_APP_ORIGIN": "https://manspick-user.manspick.workers.dev",
     "BOOKING_TEST_CHECKOUT": "true",
     "CUSTOMER_FIXTURE_LOGIN": "true",
     "STAFF_FIXTURE_LOGIN": "true",
-    // manspick-site Vercel 운영 설정과 같은 루시페이먼츠 운영 서버입니다. 키는 Worker secret으로 등록합니다.
-    "LUCY_API_BASE": "https://pay.lucypayments.com",
   },
   "d1_databases": [
     {
