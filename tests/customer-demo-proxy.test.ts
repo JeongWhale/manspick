@@ -84,6 +84,11 @@ test('production and non-production modes retain their own API, even with a demo
     ['catalog', 'GET'],
     ['bookings', 'POST'],
     ['auth/customer', 'POST'],
+    ['auth/customer/signin', 'GET'],
+    ['auth/customer/signin/kakao/start', 'POST'],
+    ['auth/customer/signup/code', 'POST'],
+    ['auth/customer/signin/google/finish', 'POST'],
+    ['auth/customer/signup/verify', 'POST'],
   ]) {
     const res = await customerApiRequest(
       request(path, { method }),
@@ -96,7 +101,15 @@ test('production and non-production modes retain their own API, even with a demo
       unexpected,
     );
     assert.equal(res.status, 200);
-    assert.equal(res.headers.has('Set-Cookie'), path === 'auth/customer');
+    // 실제 고객 세션을 발급하는 경로만 성공 후 체험 쿠키를 지웁니다.
+    assert.equal(
+      res.headers.has('Set-Cookie'),
+      [
+        'auth/customer',
+        'auth/customer/signin/google/finish',
+        'auth/customer/signup/verify',
+      ].includes(path),
+    );
   }
 });
 

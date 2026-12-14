@@ -112,6 +112,7 @@ export async function createSession(
   env: Env,
   actor: Actor,
   version: number,
+  { socialVerified = false }: { socialVerified?: boolean } = {},
 ): Promise<{ data: SessionDTO; cookie: string } | null> {
   const { kind } = actor;
   const staff = kind === 'staff';
@@ -124,8 +125,8 @@ export async function createSession(
   const now = new Date();
   const result = await statement(
     env,
-    `INSERT INTO sessions(token_hash,kind,staff_id,shoot_id,token_version,created_at,expires_at)
-      SELECT ?,?,?,?,?,?,? WHERE EXISTS(${subject})`,
+    `INSERT INTO sessions(token_hash,kind,staff_id,shoot_id,token_version,created_at,expires_at,social_verified)
+      SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(${subject})`,
     staff ? await hash(token) : await customerSessionHash(request, env, token),
     kind,
     staff ? subjectId : null,
@@ -133,6 +134,7 @@ export async function createSession(
     version,
     now.toISOString(),
     new Date(now.getTime() + SESSION_HOURS[kind] * 60 * 60 * 1000).toISOString(),
+    !staff && socialVerified ? 1 : 0,
     subjectId,
     version,
   ).run();

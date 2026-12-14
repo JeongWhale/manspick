@@ -444,3 +444,17 @@ export type ShootAction =
   | { type: 'cancel'; reason: string };
 
 export type ApiResponse<T> = { data: T } | { error: { code: string; message: string } };
+
+export interface CustomerSigninOptionsDTO {
+  providers: ('kakao' | 'google')[];
+}
+
+export type CustomerSigninResultDTO =
+  { status: 'signed-in'; session: SessionDTO } | { status: 'verify-phone' };
+
+export interface CustomerSignupCodeDTO {
+  sent: true;
+  expiresAt: string;
+  // 로컬 시연 환경에서만 알림톡 대신 화면에 인증번호를 보여줍니다.
+  developmentCode?: string;
+}

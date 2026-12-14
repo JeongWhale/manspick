@@ -31,6 +31,8 @@
     // "STAFF_KAKAO_START_AT": "YYYY-MM-DDTHH:MM:SSZ",
     // 이전 주문에서 아직 발송을 시도하지 않은 고객 링크에 사용할 승인 템플릿입니다.
     // "SOLAPI_TEMPLATE_BOOKING_RECEIVED": "KA01TP...",
+    // 소셜 가입 고객의 휴대전화 확인용 인증번호 템플릿입니다. 변수는 #{인증번호}입니다.
+    // "SOLAPI_TEMPLATE_SIGNUP_CODE": "KA01TP...",
   },
   "d1_databases": [
     {

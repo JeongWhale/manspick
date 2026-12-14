@@ -40,6 +40,8 @@ export interface Env {
   SOLAPI_TEMPLATE_ASSIGNMENT?: string;
   SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED?: string;
   SOLAPI_TEMPLATE_BOOKING_RECEIVED?: string;
+  // 소셜 가입 고객의 휴대전화 확인용 인증번호 알림톡 템플릿입니다. 변수는 #{인증번호}입니다.
+  SOLAPI_TEMPLATE_SIGNUP_CODE?: string;
   BOOKING_LINK_ENCRYPTION_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

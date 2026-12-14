@@ -6,7 +6,7 @@
 | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | 1. [제품·업무·검수](docs/product-requirements.md)                                                                                 | 고객·직원 화면 경로, 현재 동작, 계약상 남은 확인 항목과 검수 시나리오 |
 | 2. [DB 구조](docs/database.md) · [Figma DB](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=4-16)            | 주문과 예약, 운영·직원 체험 데이터, 사진과 파일, 최신 마이그레이션    |
-| 3. [API 명세](docs/api-design.md) · [Figma API 최신판](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=65-2) | 현재 서버의 82개 경로·권한·요청·응답·실패 조건                        |
+| 3. [API 명세](docs/api-design.md) · [Figma API 최신판](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=65-2) | 현재 서버의 87개 경로·권한·요청·응답·실패 조건                        |
 | 4. [서버 운영](apps/server/README.md) · [디자인 시스템](packages/design-system/README.md)                                         | 배포·외부 연동·장애 처리, 공통 UI·자산·라이선스                       |
 
 Figma의 API 페이지에는 11월 29일자 59개 경로 표도 남아 있다. 위 링크는 12월 8일자 82개 경로 표를 직접 연다. 고객사 Figma 팀으로 옮길 때는 [편집용 SVG 원본](output/figma/manspick-api-reference.svg)도 사용할 수 있다.

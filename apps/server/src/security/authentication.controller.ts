@@ -10,6 +10,13 @@ import { issueCustomerLink } from './customer-link.ts';
 import { customerLogin, demoCustomerLogin } from './customer-login.ts';
 import { customerLinkEnvironment } from './workspace-customer.ts';
 import { beginSocial, finishSocial, socialOptions } from './customer-social.ts';
+import {
+  beginSignin,
+  finishSignin,
+  sendSignupCode,
+  signinOptions,
+  verifySignupCode,
+} from './customer-signup.ts';
 import { first } from '../database/statements.ts';
 import { hash } from './crypto.ts';
 import { customer } from './permissions.ts';
@@ -61,6 +68,54 @@ export class AuthenticationController {
         requiredText(body, 'code', 4096),
       ),
     );
+  }
+
+  @Public()
+  @Get('auth/customer/signin')
+  signinOptions(@ApiContext() context: RequestContext) {
+    return success(signinOptions(context.env));
+  }
+
+  @Public()
+  @Post('auth/customer/signin/:provider/start')
+  async beginSignin(@ApiContext() context: RequestContext, @Param('provider') provider: string) {
+    const result = await beginSignin(context.request, context.env, provider);
+    return success(result.data, 200, result.cookies);
+  }
+
+  @Public()
+  @Post('auth/customer/signin/:provider/finish')
+  async finishSignin(@ApiContext() context: RequestContext, @Param('provider') provider: string) {
+    const body = await jsonBody(context.request);
+    const result = await finishSignin(
+      context.request,
+      context.env,
+      provider,
+      requiredText(body, 'state', 128),
+      requiredText(body, 'code', 4096),
+    );
+    return success(result.data, 200, result.cookies);
+  }
+
+  @Public()
+  @Post('auth/customer/signup/code')
+  async signupCode(@ApiContext() context: RequestContext) {
+    const body = await jsonBody(context.request);
+    return success(
+      await sendSignupCode(context.request, context.env, requiredText(body, 'phone', 20)),
+    );
+  }
+
+  @Public()
+  @Post('auth/customer/signup/verify')
+  async signupVerify(@ApiContext() context: RequestContext) {
+    const body = await jsonBody(context.request);
+    const result = await verifySignupCode(
+      context.request,
+      context.env,
+      requiredText(body, 'code', 6),
+    );
+    return success(result.data, 200, result.cookies);
   }
 
   @Public()

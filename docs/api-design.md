@@ -1,6 +1,6 @@
 # 맨즈픽 API 명세
 
-2026-12-08 저장소 기준. HTTP 메서드와 경로 조합은 82개다. NestJS 컨트롤러 80개와 이전 직원 체험 세션 전용 경로 2개를 포함한다. 표의 경로 앞에는 모두 `/api`가 붙는다. 운영 환경에서 활성화되는 결제·로그인·발송 기능은 해당 환경의 설정에 따른다. [서비스 인수인계](../README.md) · [서버 모듈](../apps/server/src/app.module.ts) · [공용 요청·응답 타입](../packages/contracts/src/index.ts)
+2026-12-14 저장소 기준. HTTP 메서드와 경로 조합은 87개다. NestJS 컨트롤러 85개와 이전 직원 체험 세션 전용 경로 2개를 포함한다. 표의 경로 앞에는 모두 `/api`가 붙는다. 운영 환경에서 활성화되는 결제·로그인·발송 기능은 해당 환경의 설정에 따른다. [서비스 인수인계](../README.md) · [서버 모듈](../apps/server/src/app.module.ts) · [공용 요청·응답 타입](../packages/contracts/src/index.ts)
 
 ## 호출 방법
 
@@ -22,23 +22,28 @@
 
 ### 접속과 인증
 
-| 메서드·경로                                   | 권한      | 동작                           | 주요 입력                    | 성공 응답                           |
-| --------------------------------------------- | --------- | ------------------------------ | ---------------------------- | ----------------------------------- |
-| `GET /health`                                 | 공개      | API 상태 및 D1 연결 확인       | —                            | ok, storage, demo, externalMessages |
-| `GET /statuses`                               | 공개      | 상태 코드와 단계명             | —                            | statuses, stages                    |
-| `GET /session`                                | 로그인    | 현재 세션                      | 세션 쿠키                    | SessionDTO                          |
-| `POST /auth/logout`                           | 공개      | 로그아웃                       | 현재 쿠키                    | ok, 만료 쿠키                       |
-| `POST /auth/customer`                         | 공개      | 개인 링크 로그인               | token, last4                 | 세션 정보와 고객 쿠키               |
-| `POST /auth/customer/resume`                  | 고객      | 기존 링크와 로그인한 예약 대조 | token                        | shootId 또는 null                   |
-| `GET /auth/customer/social`                   | 고객      | 소셜 계정 연결 상태            | —                            | providers, verified                 |
-| `POST /auth/customer/social/:provider/start`  | 고객      | 소셜 인증 시작                 | provider = kakao 또는 google | 인증 URL                            |
-| `POST /auth/customer/social/:provider/finish` | 고객      | 소셜 계정 연결 완료            | state, code                  | verified                            |
-| `GET /auth/staff/options`                     | 공개      | 사용 가능한 직원 로그인 방식   | —                            | StaffLoginOptionsDTO                |
-| `POST /auth/staff/login`                      | 공개      | 아이디와 비밀번호로 로그인     | username, password           | 직원 세션 정보와 쿠키               |
-| `POST /auth/staff/request`                    | 공개      | 이메일 로그인 링크 신청        | email                        | 202 · accepted                      |
-| `POST /auth/staff/confirm`                    | 공개      | 이메일 링크로 로그인           | token                        | 직원 세션 정보와 쿠키               |
-| `POST /auth/staff/password`                   | 직원 본인 | 비밀번호 변경                  | currentPassword, newPassword | ok, 기존 쿠키 만료                  |
-| `POST /auth/customer-link/:shootId`           | 직원      | 고객 링크 재발급               | 대상 촬영 ID                 | url, recipientPhone                 |
+| 메서드·경로                                   | 권한      | 동작                             | 주요 입력                    | 성공 응답                                                    |
+| --------------------------------------------- | --------- | -------------------------------- | ---------------------------- | ------------------------------------------------------------ |
+| `GET /health`                                 | 공개      | API 상태 및 D1 연결 확인         | —                            | ok, storage, demo, externalMessages                          |
+| `GET /statuses`                               | 공개      | 상태 코드와 단계명               | —                            | statuses, stages                                             |
+| `GET /session`                                | 로그인    | 현재 세션                        | 세션 쿠키                    | SessionDTO                                                   |
+| `POST /auth/logout`                           | 공개      | 로그아웃                         | 현재 쿠키                    | ok, 만료 쿠키                                                |
+| `POST /auth/customer`                         | 공개      | 개인 링크 로그인                 | token, last4                 | 세션 정보와 고객 쿠키                                        |
+| `POST /auth/customer/resume`                  | 고객      | 기존 링크와 로그인한 예약 대조   | token                        | shootId 또는 null                                            |
+| `GET /auth/customer/social`                   | 고객      | 소셜 계정 연결 상태              | —                            | providers, verified                                          |
+| `POST /auth/customer/social/:provider/start`  | 고객      | 소셜 인증 시작                   | provider = kakao 또는 google | 인증 URL                                                     |
+| `POST /auth/customer/social/:provider/finish` | 고객      | 소셜 계정 연결 완료              | state, code                  | verified                                                     |
+| `GET /auth/customer/signin`                   | 공개      | 공통 로그인에 연결된 소셜 제공자 | —                            | providers                                                    |
+| `POST /auth/customer/signin/:provider/start`  | 공개      | 소셜 가입·로그인 시작            | provider = kakao 또는 google | 인증 URL, 브라우저 확인 쿠키                                 |
+| `POST /auth/customer/signin/:provider/finish` | 공개      | 소셜 가입·로그인 완료            | state, code                  | 기존 회원: 세션과 쿠키 · 신규: verify-phone과 가입 대기 쿠키 |
+| `POST /auth/customer/signup/code`             | 가입 대기 | 주문한 휴대전화로 인증번호 발송  | phone                        | sent, expiresAt                                              |
+| `POST /auth/customer/signup/verify`           | 가입 대기 | 인증번호 확인 후 가입·예약 연결  | code(6자리)                  | 세션 정보와 고객 쿠키                                        |
+| `GET /auth/staff/options`                     | 공개      | 사용 가능한 직원 로그인 방식     | —                            | StaffLoginOptionsDTO                                         |
+| `POST /auth/staff/login`                      | 공개      | 아이디와 비밀번호로 로그인       | username, password           | 직원 세션 정보와 쿠키                                        |
+| `POST /auth/staff/request`                    | 공개      | 이메일 로그인 링크 신청          | email                        | 202 · accepted                                               |
+| `POST /auth/staff/confirm`                    | 공개      | 이메일 링크로 로그인             | token                        | 직원 세션 정보와 쿠키                                        |
+| `POST /auth/staff/password`                   | 직원 본인 | 비밀번호 변경                    | currentPassword, newPassword | ok, 기존 쿠키 만료                                           |
+| `POST /auth/customer-link/:shootId`           | 직원      | 고객 링크 재발급                 | 대상 촬영 ID                 | url, recipientPhone                                          |
 
 [로그인 및 소셜 연결](../apps/server/src/security/authentication.controller.ts)
 

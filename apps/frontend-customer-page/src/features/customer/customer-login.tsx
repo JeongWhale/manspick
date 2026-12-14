@@ -1,16 +1,18 @@
-// 공통 로그인 화면에서 선택한 방법으로 테스트 계정에 접속하고 최근 로그인 방법을 기억합니다.
+// 공통 로그인 화면에서 연결된 카카오·구글 계정으로 가입·로그인하고, 연결 전에는 테스트 계정을 선택하게 합니다.
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { googleSignInLogo, sourceImages } from '@manspick/design-system/assets';
 import { Badge, Button, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { Dialog, SectionHeader } from '@manspick/design-system/patterns';
+import type { CustomerSigninOptionsDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { CustomerShell } from '../shell';
 import styles from './customer-login.module.css';
 import { customerPath } from './routes';
+import { socialModeKey } from './social-return';
 
 const providers = { kakao: '카카오톡', google: '구글' } as const;
 type Provider = keyof typeof providers;
@@ -43,6 +45,41 @@ export function CustomerLogin({ demoEnabled }: { demoEnabled: boolean }) {
   );
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
+  const [connected, setConnected] = useState<Provider[]>();
+  const [startError, setStartError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api<CustomerSigninOptionsDTO>('/auth/customer/signin')
+      .then(({ providers }) => {
+        if (active) setConnected(providers);
+      })
+      .catch(() => {
+        // 연결 정보를 읽지 못하면 기존 안내 모달로 이어갑니다.
+        if (active) setConnected([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 연결된 제공자는 인증 화면으로 보내고, 돌아오면 가입 여부에 따라 로그인하거나 번호를 확인합니다.
+  async function startSignin(method: Provider) {
+    setPending(method);
+    setStartError('');
+    try {
+      const { url } = await api<{ url: string }>(`/auth/customer/signin/${method}/start`, {
+        method: 'POST',
+        body: '{}',
+      });
+      sessionStorage.removeItem('manspick-social-return');
+      sessionStorage.setItem(socialModeKey, 'signin');
+      window.location.assign(url);
+    } catch (failure) {
+      setStartError((failure as Error).message);
+      setPending('');
+    }
+  }
 
   async function signIn(last4: string) {
     if (!provider || pending) return;
@@ -84,7 +121,11 @@ export function CustomerLogin({ demoEnabled }: { demoEnabled: boolean }) {
           <SectionHeader
             className={styles.heading}
             title="맨즈픽 로그인"
-            description="촬영 일정과 준비 사항을 확인하세요."
+            description={
+              connected?.length
+                ? '촬영 일정과 준비 사항을 확인하세요. 처음이라면 카카오·구글 계정으로 바로 가입할 수 있어요.'
+                : '촬영 일정과 준비 사항을 확인하세요.'
+            }
           />
           <div className={styles.methods}>
             {(['kakao', 'google'] as const).map((method) => (
@@ -109,15 +150,18 @@ export function CustomerLogin({ demoEnabled }: { demoEnabled: boolean }) {
                 }
                 aria-labelledby={`login-${method}`}
                 aria-describedby={recent === method ? 'recent-provider' : undefined}
-                disabled={recent === undefined || Boolean(pending)}
+                disabled={recent === undefined || connected === undefined || Boolean(pending)}
+                loading={pending === method}
                 onClick={() => {
                   setError('');
-                  setProvider(method);
+                  if (connected?.includes(method)) void startSignin(method);
+                  else setProvider(method);
                 }}
               >
                 <span id={`login-${method}`}>{providers[method]} 로그인</span>
               </Button>
             ))}
+            {startError && <Notice tone="error">{startError}</Notice>}
           </div>
         </div>
       </section>

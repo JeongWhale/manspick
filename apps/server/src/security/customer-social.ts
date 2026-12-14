@@ -32,7 +32,7 @@ export function enabledProviders(env: Env) {
     .map(([key]) => key);
 }
 
-function configuration(env: Env, request: Request, provider: string) {
+export function configuration(env: Env, request: Request, provider: string) {
   if (provider !== 'google' && provider !== 'kakao')
     throw new DomainError('UNKNOWN_PROVIDER', '로그인 방식을 확인해주세요.');
   const config = providers(env)[provider];
@@ -49,6 +49,46 @@ function configuration(env: Env, request: Request, provider: string) {
     secret: config.secret,
     redirect: origin + '/social/' + provider,
   };
+}
+
+export function socialFailure() {
+  return new DomainError('SOCIAL_FAILED', '로그인 제공자에서 계정을 확인하지 못했습니다.', 401);
+}
+
+// 제공자의 일회용 코드를 토큰으로 바꾸고 제공자 안에서 변하지 않는 계정 번호를 확인합니다.
+export async function providerSubject(
+  config: ReturnType<typeof configuration>,
+  provider: string,
+  code: string,
+) {
+  const token = await fetch(config.token, {
+    method: 'POST',
+    redirect: 'error',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: config.client,
+      client_secret: config.secret,
+      redirect_uri: config.redirect,
+      code,
+    }),
+  });
+  if (!token.ok) throw socialFailure();
+  const { access_token: access } = await token.json<{ access_token?: string }>();
+  if (typeof access !== 'string' || !access) throw socialFailure();
+  const response = await fetch(config.profile, {
+    headers: { Authorization: 'Bearer ' + access },
+    redirect: 'error',
+  });
+  if (!response.ok) throw socialFailure();
+  const profile = await response.json<{ sub?: string; id?: number }>();
+  const subject =
+    provider === 'google'
+      ? profile.sub
+      : Number.isSafeInteger(profile.id)
+        ? String(profile.id)
+        : undefined;
+  if (typeof subject !== 'string' || !subject) throw socialFailure();
+  return subject;
 }
 
 export async function customerSessionHash(request: Request) {
@@ -128,36 +168,7 @@ export async function finishSocial(
       403,
     );
 
-  const error = () =>
-    new DomainError('SOCIAL_FAILED', '로그인 제공자에서 계정을 확인하지 못했습니다.', 401);
-
-  const token = await fetch(config.token, {
-    method: 'POST',
-    redirect: 'error',
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: config.client,
-      client_secret: config.secret,
-      redirect_uri: config.redirect,
-      code,
-    }),
-  });
-  if (!token.ok) throw error();
-  const { access_token: access } = await token.json<{ access_token?: string }>();
-  if (typeof access !== 'string' || !access) throw error();
-  const response = await fetch(config.profile, {
-    headers: { Authorization: 'Bearer ' + access },
-    redirect: 'error',
-  });
-  if (!response.ok) throw error();
-  const profile = await response.json<{ sub?: string; id?: number }>();
-  const subject =
-    provider === 'google'
-      ? profile.sub
-      : Number.isSafeInteger(profile.id)
-        ? String(profile.id)
-        : undefined;
-  if (typeof subject !== 'string' || !subject) throw error();
+  const subject = await providerSubject(config, provider, code);
   const account = await first<{ customer_id: string }>(
     env,
     'SELECT COALESCE((SELECT customer_id FROM customer_social_accounts WHERE provider=? AND provider_subject=?),s.customer_id) AS customer_id FROM shoots s WHERE s.id=?',
@@ -165,7 +176,7 @@ export async function finishSocial(
     subject,
     actor.id,
   );
-  if (!account) throw error();
+  if (!account) throw socialFailure();
   const guard = id();
   await batch(env, [
     statement(

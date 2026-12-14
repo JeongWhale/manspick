@@ -1,0 +1,30 @@
+/* 회원가입 휴대전화 확인 단계를 로그인 화면과 같은 패널 안에 좁게 배치합니다. */
+.shell.shell {
+  max-width: 560px;
+}
+.shell > main {
+  align-content: start;
+  padding-block: var(--mp-space-24) var(--mp-space-40);
+}
+.panel {
+  display: grid;
+  gap: var(--mp-space-24);
+  padding: var(--mp-space-32) var(--mp-space-24);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-24);
+  background: var(--mp-color-bg-surface);
+}
+.form {
+  display: grid;
+  gap: var(--mp-space-12);
+}
+@media (min-width: 800px) {
+  .shell > main {
+    min-height: calc(100svh - 56px);
+    align-content: center;
+    padding-block: var(--mp-space-40);
+  }
+  .panel {
+    padding: var(--mp-space-40);
+  }
+}
