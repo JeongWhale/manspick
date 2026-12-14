@@ -1,4 +1,4 @@
-// manspick-site@54f4a375의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
+// manspick-site@69eac3d의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { SourceIcon } from './source-icon';
@@ -19,7 +19,7 @@ export function SourceOffer() {
             <h2 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tighter leading-tight text-white break-keep">
               {'\n          신청부터 전달까지,'}
               <br />
-              <span className="text-accent-400">{'딱 4단계.'}</span>
+              <span className="text-accent-400">{'딱 5단계.'}</span>
               {'\n        '}
             </h2>
             {'\n        '}
@@ -127,6 +127,26 @@ export function SourceOffer() {
               {'\n        '}
             </div>
             <div
+              className="reveal relative flex items-start md:items-center gap-5 md:gap-12 mb-12 md:mb-16 pl-14 md:pl-0 md:flex-row"
+              style={{ transitionDelay: '240ms' } as CSSProperties}
+            >
+              <div className="hidden md:block md:w-1/2 md:pr-12"></div>
+              <div className="absolute left-0 md:left-1/2 md:-translate-x-1/2 w-10 h-10 rounded-full bg-accent-500/15 border-2 border-accent-500 flex items-center justify-center text-accent-400 text-sm font-bold z-10">
+                <SourceIcon name="solar/magic-stick-3-bold" />
+              </div>
+              <div className="md:w-1/2 md:pl-12">
+                <p className="text-accent-400 text-xs font-bold uppercase tracking-widest mb-1">
+                  {'Step 04'}
+                </p>
+                <h3 className="text-xl font-bold text-white">{'프리미엄 보정'}</h3>
+                <p className="text-sm text-zinc-400 mt-2 break-keep">
+                  {'보정본은 촬영 후 3일 이내 전달.'}
+                  <br />
+                  {'수정 요청은 3회까지 가능합니다.'}
+                </p>
+              </div>
+            </div>
+            <div
               className="reveal relative flex items-start md:items-center gap-5 md:gap-12 pl-14 md:pl-0 md:flex-row"
               style={{ transitionDelay: '320ms' } as CSSProperties}
             >
@@ -134,13 +154,13 @@ export function SourceOffer() {
               <div className="md:w-1/2 md:text-right md:pr-12">
                 {'\n            '}
                 <p className="text-accent-400 text-xs font-bold uppercase tracking-widest mb-1">
-                  {'Step 04'}
+                  {'Step 05'}
                 </p>
                 {'\n            '}
                 <h3 className="text-xl font-bold text-white">{'최종 전달'}</h3>
                 {'\n            '}
                 <p className="text-sm text-zinc-400 mt-2 break-keep">
-                  {'네이버 클라우드로 촬영 사진을 전달합니다.'}
+                  {'보정본 전달, 원본은 리뷰 작성 시 제공.'}
                   <br />
                   {'만족하지 못하면 무료 재촬영까지 보장합니다.'}
                 </p>
@@ -177,7 +197,7 @@ export function SourceOffer() {
             </h2>
             {'\n        '}
             <p className="text-base md:text-lg text-zinc-400 leading-relaxed mt-5 md:mt-6 break-keep">
-              {'\n          모든 패키지에 의상 가이드, 12종 코디북,'}
+              {'\n          모든 패키지에 의상 가이드, 12종 코디북, 사진 보정, 수정 3회,'}
               <br className="hidden md:inline" />
               {' 불만족 시 무료 재촬영이 포함됩니다.\n        '}
             </p>
@@ -301,13 +321,27 @@ export function SourceOffer() {
                     name="solar/check-circle-bold"
                     className="text-accent-400 mt-0.5 flex-shrink-0"
                   />
-                  {' 원본 300장+ 전량 제공'}
+                  {' 원본 300장+ 제공 (리뷰 작성 시)'}
                 </li>
                 {'\n            '}
                 <li className="text-xs text-zinc-500 uppercase tracking-widest font-semibold pt-2">
                   {'촬영 후'}
                 </li>
                 {'\n            '}
+                <li className="flex items-start gap-2">
+                  <SourceIcon
+                    name="solar/check-circle-bold"
+                    className="text-accent-400 mt-0.5 flex-shrink-0"
+                  />
+                  {' 프리미엄 보정 5장+@'}
+                </li>
+                <li className="flex items-start gap-2">
+                  <SourceIcon
+                    name="solar/check-circle-bold"
+                    className="text-accent-400 mt-0.5 flex-shrink-0"
+                  />
+                  {' 보정 수정 3회'}
+                </li>
                 <li className="flex items-start gap-2">
                   <SourceIcon
                     name="solar/check-circle-bold"
@@ -463,13 +497,27 @@ export function SourceOffer() {
                     name="solar/check-circle-bold"
                     className="text-accent-400 mt-0.5 flex-shrink-0"
                   />
-                  {' 원본 500장+ 전량 제공'}
+                  {' 원본 500장+ 제공 (리뷰 작성 시)'}
                 </li>
                 {'\n            '}
                 <li className="text-xs text-zinc-400 uppercase tracking-widest font-semibold pt-2">
                   {'촬영 후'}
                 </li>
                 {'\n            '}
+                <li className="flex items-start gap-2">
+                  <SourceIcon
+                    name="solar/check-circle-bold"
+                    className="text-accent-400 mt-0.5 flex-shrink-0"
+                  />
+                  {' 프리미엄 보정 7장+@'}
+                </li>
+                <li className="flex items-start gap-2">
+                  <SourceIcon
+                    name="solar/check-circle-bold"
+                    className="text-accent-400 mt-0.5 flex-shrink-0"
+                  />
+                  {' 보정 수정 3회'}
+                </li>
                 <li className="flex items-start gap-2">
                   <SourceIcon
                     name="solar/check-circle-bold"
@@ -629,13 +677,27 @@ export function SourceOffer() {
                     name="solar/check-circle-bold"
                     className="text-accent-400 mt-0.5 flex-shrink-0"
                   />
-                  {' 원본 700장+ 전량 제공'}
+                  {' 원본 700장+ 제공 (리뷰 작성 시)'}
                 </li>
                 {'\n            '}
                 <li className="text-xs text-zinc-500 uppercase tracking-widest font-semibold pt-2">
                   {'촬영 후'}
                 </li>
                 {'\n            '}
+                <li className="flex items-start gap-2">
+                  <SourceIcon
+                    name="solar/check-circle-bold"
+                    className="text-accent-400 mt-0.5 flex-shrink-0"
+                  />
+                  {' 프리미엄 보정 12장+@'}
+                </li>
+                <li className="flex items-start gap-2">
+                  <SourceIcon
+                    name="solar/check-circle-bold"
+                    className="text-accent-400 mt-0.5 flex-shrink-0"
+                  />
+                  {' 보정 수정 3회'}
+                </li>
                 <li className="flex items-start gap-2">
                   <SourceIcon
                     name="solar/check-circle-bold"
@@ -717,7 +779,7 @@ export function SourceOffer() {
                     />
                     {'\n                '}
                     <span className="text-zinc-300 break-keep leading-tight">
-                      <span className="text-white font-semibold">{'포즈 디렉팅'}</span>
+                      <span className="text-white font-semibold">{'수정 3회'}</span>
                     </span>
                     {'\n              '}
                   </div>
@@ -840,6 +902,23 @@ export function SourceOffer() {
               </p>
               {'\n        '}
             </details>
+            <details className="reveal glass rounded-2xl p-5 md:p-6 group">
+              <summary
+                data-analytics-target="faq-retouch"
+                className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
+              >
+                <span className="break-keep">{'보정이 마음에 안 들면 어떻게 하나요?'}</span>
+                <SourceIcon
+                  name="solar/alt-arrow-down-linear"
+                  className="text-zinc-400 transition group-open:rotate-180"
+                />
+              </summary>
+              <p className="text-zinc-400 text-sm leading-relaxed mt-4 break-keep">
+                {
+                  '모든 패키지에 보정 수정 3회가 포함됩니다. 그래도 만족하지 못하실 경우 무료 재촬영까지 보장합니다. 불만족으로 끝나는 경우는 만들지 않습니다.'
+                }
+              </p>
+            </details>
             {'\n        '}
             <details className="reveal glass rounded-2xl p-5 md:p-6 group">
               {'\n          '}
@@ -901,7 +980,7 @@ export function SourceOffer() {
                   className="flex items-center justify-between cursor-pointer text-white font-semibold list-none"
                 >
                   {'\n              '}
-                  <span className="break-keep">{'사진은 어떻게 받을 수 있나요?'}</span>
+                  <span className="break-keep">{'사진은 언제 받을 수 있나요?'}</span>
                   {'\n              '}
                   <SourceIcon
                     name="solar/alt-arrow-down-linear"
@@ -912,7 +991,7 @@ export function SourceOffer() {
                 {'\n            '}
                 <p className="text-zinc-400 text-sm leading-relaxed mt-4 break-keep">
                   {
-                    '\n              촬영 후 안내받은 네이버 클라우드 링크에서 사진을 받으실 수 있습니다.\n            '
+                    '\n              보정본은 촬영 후 3일 이내에 전달됩니다. 원본 사진은 리뷰 작성 시 전달해 드립니다.\n            '
                   }
                 </p>
                 {'\n          '}
@@ -1010,7 +1089,7 @@ export function SourceOffer() {
                 {'\n            '}
                 <p className="text-zinc-400 text-sm leading-relaxed mt-4 break-keep">
                   {
-                    '\n              소개팅앱, 결혼정보회사, 인스타그램, 링크드인, 카카오톡 프로필 등 용도에 맞춰 촬영합니다. 사전 컨설팅 때 사용 목적을 알려주시면 맞춤 촬영 컨셉을 제안드립니다.\n            '
+                    '\n              물론입니다. 소개팅앱, 결혼정보회사, 인스타그램, 링크드인, 카카오톡 프로필 등 용도에 맞게 비율·분위기를 다르게 보정해 드립니다. 사전 컨설팅 때 사용 목적을 알려주시면 맞춤 촬영 컨셉을 제안드립니다.\n            '
                   }
                 </p>
                 {'\n          '}
@@ -1159,7 +1238,7 @@ export function SourceOffer() {
                 name="solar/refresh-bold"
                 className="text-accent-400 text-base sm:text-sm shrink-0"
               />
-              <span className="break-keep">촬영 디렉팅</span>
+              <span className="break-keep">수정 3회</span>
             </span>
             {'\n        '}
             <span className="flex flex-col sm:flex-row items-center gap-1 sm:gap-1.5 text-center">

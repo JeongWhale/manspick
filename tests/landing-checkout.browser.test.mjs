@@ -45,8 +45,8 @@ test(
         const hair = page.getByRole('switch', { name: '헤어 스타일링 & 데일리 메이크업 추가' });
         await page.locator('label').filter({ has: hair }).click();
         assert.equal(await hair.isChecked(), true);
-        const link = page.locator('a[hidden]').filter({ hasText: '바로 결제하기' });
-        assert.equal(await link.isVisible(), false);
+        const link = page.getByRole('link', { name: '바로 결제하기' });
+        assert.equal(await link.isVisible(), true);
         await page.goto(new URL(await link.getAttribute('href'), site).href);
         await page.getByRole('button', { name: '255,000원 결제하기' }).waitFor();
         assert.equal(await page.getByLabel('주문 내용').isVisible(), true);

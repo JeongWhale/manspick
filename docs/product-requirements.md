@@ -13,7 +13,7 @@
 | 고객 `/user/home/survey/1` ~ `/4`, `/user/home/survey-complete`          | 응답 입력이 멈추면 자동 저장하고, 제출할 때 필수 응답과 사진을 검사한다. 실패하면 입력 내용을 화면에 보존한다.                                                                                                          | 테스트 주문의 고객으로 재접속해 저장·제출·권한 확인                                                                                              |
 | 고객 `/user/home/preparation`, `/user/home/plan`, `/user/home/shoot-day` | 준비 가이드·의상 사진, 공유된 기획과 당일 안내를 본다. 미확정 후보가 모두 지났거나 담당자가 맡을 수 없으면 새 후보를 제출할 수 있다.                                                                                    | 담당자가 확정한 시간·장소가 고객 화면과 일치하는지 대조. [재조율](../apps/server/src/booking/replace-time-options.ts)                            |
 
-랜딩 `/terms`·`/privacy`는 사전 생성 페이지다. 도메인 전환 때 대표 주소, OG, 사이트맵, 검색 허용과 개인정보 처리 안내를 점검한다. 사진을 교체하면 원본과 크기별 자산을 갱신하고, 파비콘은 `node scripts/generate-site-icons.mjs --check`로 확인한다. [랜딩 원본](https://github.com/JeongWhale/manspick-site/tree/60d427a5ab7eb0460e1059eaadeecd49bc987c75) · [SEO 설정](../apps/frontend-landing-page/src/features/seo/settings.ts) · [공용 자산](../packages/design-system/README.md#자산-출처와-갱신) · [Chart.js 라이선스](../apps/frontend-landing-page/public/vendor/chartjs/LICENSE.md)
+랜딩 `/terms`·`/privacy`는 사전 생성 페이지다. 도메인 전환 때 대표 주소, OG, 사이트맵, 검색 허용과 개인정보 처리 안내를 점검한다. 사진을 교체하면 원본과 크기별 자산을 갱신하고, 파비콘은 `node scripts/generate-site-icons.mjs --check`로 확인한다. [랜딩 원본](https://github.com/JeongWhale/manspick-site/tree/69eac3d77b61a96a885569a6a07bfedac84e65f4) · [SEO 설정](../apps/frontend-landing-page/src/features/seo/settings.ts) · [공용 자산](../packages/design-system/README.md#자산-출처와-갱신) · [Chart.js 라이선스](../apps/frontend-landing-page/public/vendor/chartjs/LICENSE.md)
 
 ## 직원 운영 화면
 

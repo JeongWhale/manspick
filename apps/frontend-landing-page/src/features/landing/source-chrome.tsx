@@ -1,4 +1,4 @@
-// manspick-site@54f4a375의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
+// manspick-site@69eac3d의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { SourceImage } from './source-image';
@@ -155,7 +155,7 @@ export function SourceNavigation() {
             </a>
             {'\n        '}
             <a data-analytics-target="nav-how" href="#how" className="hover:text-white transition">
-              {'3가지 노하우'}
+              {'5가지 노하우'}
             </a>
             {'\n        '}
             <a
@@ -270,7 +270,7 @@ export function SourceNavigation() {
           >
             {'\n        '}
             <SourceIcon name="solar/bolt-bold" className="text-accent-400 text-lg" />
-            {'\n        3가지 노하우\n      '}
+            {'\n        5가지 노하우\n      '}
           </a>
           {'\n      '}
           <a
@@ -957,7 +957,7 @@ export function SourceFooter() {
               </p>
               {'\n          '}
               <p className="text-sm text-zinc-500 leading-relaxed max-w-sm break-keep">
-                {'\n            촬영 디렉터가 의상부터 포즈까지 알아서 다 해드립니다.'}
+                {'\n            7명의 전문가가 패션·헤어·보정까지 알아서 다 해드립니다.'}
                 <br />
                 {'113만 유튜버부터 대기업 임원, 변호사, 의사까지 —\n          '}
               </p>
@@ -1029,7 +1029,7 @@ export function SourceFooter() {
                     href="#how"
                     className="hover:text-white transition"
                   >
-                    {'3가지 노하우'}
+                    {'5가지 노하우'}
                   </a>
                 </li>
                 {'\n            '}
@@ -1231,7 +1231,7 @@ export function SourceFooter() {
                       href="#how"
                       className="hover:text-white transition"
                     >
-                      {'3가지 노하우'}
+                      {'5가지 노하우'}
                     </a>
                   </li>
                   {'\n              '}

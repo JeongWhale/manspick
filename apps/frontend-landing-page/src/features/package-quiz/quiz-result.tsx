@@ -225,20 +225,23 @@ export function QuizResult({
                 <small>원</small>
               </strong>
             </div>
-            <a
-              href={kakaoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.bookingLink}
-              onClick={() => void trackConsult('result-kakao')}
-            >
-              이 구성으로 상담하기
-              <Icon name="solar/arrow-right-linear" size={16} />
-            </a>
-            {/* 원본처럼 결제 연동을 공개할 때까지 직접 결제 진입점은 숨깁니다. */}
-            <a hidden href={`/checkout?${checkoutQuery}`}>
-              바로 결제하기
-            </a>
+            <div className={styles.bookingActions}>
+              <a
+                href={kakaoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.bookingLink}
+                onClick={() => void trackConsult('result-kakao')}
+              >
+                이 구성으로 상담하기
+                <Icon name="solar/arrow-right-linear" size={16} />
+              </a>
+              {/* manspick-site@12b17da처럼 결제사(코밴) 심사를 위해 직접 결제 진입점을 노출합니다. */}
+              <a href={`/checkout?${checkoutQuery}`} className={styles.payNowLink}>
+                <Icon name="solar/wallet-bold" size={14} />
+                바로 결제하기
+              </a>
+            </div>
           </div>
           <p className={styles.captureHint}>
             <Icon name="solar/camera-bold" size={12} />

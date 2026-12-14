@@ -68,6 +68,8 @@ export const marketingIncludes: Record<string, string[]> = {
     '1시간30분 촬영 · 1벌 · 스팟7',
     '포즈·표정 디렉팅',
     '원본 300장+',
+    '프리미엄 보정 5장',
+    '수정 3회',
     '무료 재촬영',
   ],
   hybrid: [
@@ -77,6 +79,8 @@ export const marketingIncludes: Record<string, string[]> = {
     '2시간 촬영 · 2벌 · 스팟14',
     '포즈·표정 디렉팅',
     '원본 500장+',
+    '프리미엄 보정 7장',
+    '수정 3회',
     '무료 재촬영',
   ],
   allday: [
@@ -88,6 +92,8 @@ export const marketingIncludes: Record<string, string[]> = {
     '차량 이동',
     '포즈·표정 디렉팅',
     '원본 700장+',
+    '프리미엄 보정 12장',
+    '수정 3회',
     '무료 재촬영',
   ],
 };

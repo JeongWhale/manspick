@@ -531,6 +531,34 @@
 .bookingLink:hover {
   background: #1e5fd6;
 }
+.bookingActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.bookingActions > .bookingLink {
+  justify-content: center;
+}
+/* manspick-site@12b17da의 #pay-now: 테두리만 있는 작은 보조 버튼입니다. */
+.payNowLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--mp-site-color-rgba-255-255-255-0-15);
+  border-radius: 9999px;
+  color: rgb(var(--mp-site-color-rgb-212-212-216));
+  font-size: var(--mp-type-caption-size);
+  line-height: 16px;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+.payNowLink:hover {
+  background: var(--mp-site-color-rgba-255-255-255-0-05);
+}
 .captureHint {
   display: inline-flex;
   align-items: center;

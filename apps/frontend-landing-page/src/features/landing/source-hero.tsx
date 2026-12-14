@@ -1,4 +1,4 @@
-// manspick-site@54f4a375의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
+// manspick-site@69eac3d의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
 import type { CSSProperties } from 'react';
 import { SourceImage } from './source-image';
 import { sourceImageSizes } from './source-image-sizes';
@@ -52,7 +52,7 @@ export function SourceHero() {
             >
               {'\n          '}
               <span className="text-white font-medium">
-                촬영 디렉터가 의상부터 포즈까지
+                7명의 전문가가 패션·헤어·보정까지
                 <br className="sm:hidden" /> 알아서 다 해드립니다.
               </span>
               <br />

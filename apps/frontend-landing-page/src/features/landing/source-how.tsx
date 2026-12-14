@@ -1,8 +1,24 @@
-// manspick-site@54f4a375의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
+// manspick-site@69eac3d의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
 import type { CSSProperties } from 'react';
 import { SourceImage } from './source-image';
 import { sourceImageSizes } from './source-image-sizes';
 import { SourceIcon } from './source-icon';
+
+const retouchPoints = [
+  { icon: 'solar/user-bold', text: '"나이보다 최소 5살 어려보이는 피부 보정"' },
+  { icon: 'solar/scale-bold', text: '"원래 몸무게보다 최소 -5KG 체형 보정"' },
+  { icon: 'solar/magic-stick-3-bold', text: '"AI로 불필요한 요소 변경/제거"' },
+] as const;
+
+// 원본처럼 윗줄은 보정 전(어둡게), 아랫줄은 보정 후 사진을 배치합니다.
+const retouchImages = [
+  { name: 'retouch-before-1.jpg', alt: '보정 전 1', offset: false, dim: true },
+  { name: 'retouch-before-2.jpg', alt: '보정 전 2', offset: true, dim: true },
+  { name: 'retouch-before-3.jpg', alt: '보정 전 3', offset: false, dim: true },
+  { name: 'retouch-after-1.jpg', alt: '보정 후 1', offset: false, dim: false },
+  { name: 'retouch-after-2.jpg', alt: '보정 후 2', offset: true, dim: false },
+  { name: 'retouch-after-3.jpg', alt: '보정 후 3', offset: false, dim: false },
+] as const;
 
 export function SourceHow() {
   return (
@@ -21,14 +37,14 @@ export function SourceHow() {
               {'\n          이성이 먼저 연락하게 되는 사진,'}
               <br />
               {'맨즈픽의 '}
-              <span className="text-accent-400">{'3가지 노하우'}</span>
+              <span className="text-accent-400">{'5가지 노하우'}</span>
               {'\n        '}
             </h2>
             {'\n        '}
             <p className="text-base md:text-lg text-zinc-400 leading-relaxed mt-5 md:mt-6 break-keep">
               {'\n          "그냥 단순히 찍어주는 것"으로는 절대 안 나옵니다.'}
               <br />
-              {'공간 선택, 의상 준비, 구도까지 촬영에 필요한 세 가지를 안내합니다.\n        '}
+              {'공간, 의상, 보정, 검증, 구도 — 다섯 단계 모두에 노하우가 들어갑니다.\n        '}
             </p>
             {'\n      '}
           </div>
@@ -265,12 +281,122 @@ export function SourceHow() {
             </div>
             {'\n      '}
           </div>
+          <div className="reveal grid grid-cols-1 lg:grid-cols-12 gap-12 md:gap-14 lg:gap-16 items-center mb-20 md:mb-24 lg:mb-28">
+            <div className="lg:col-span-4">
+              <p className="font-display text-6xl sm:text-7xl md:text-8xl font-bold num-outline tracking-tighter mb-2 md:mb-3">
+                {'03'}
+              </p>
+              <p className="text-accent-400 text-sm font-semibold uppercase tracking-widest mb-2">
+                {'Retouching'}
+              </p>
+              <h3 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight leading-tight mb-5 md:mb-6 break-keep">
+                {'얼굴/체형의 장점을 살리는'}
+                <br />
+                {'자연스러운 보정'}
+              </h3>
+              <p className="text-zinc-400 text-[15px] sm:text-base md:text-lg leading-[1.75] break-keep mb-6 md:mb-7">
+                {
+                  '절대 어설프게 티나는 보정을 하지 않습니다. 장점은 극대화하고, 불필요한 구조나 요소들을 정리합니다.'
+                }
+              </p>
+              <ul className="space-y-3 text-sm">
+                {retouchPoints.map(({ icon, text }) => (
+                  <li key={text} className="flex items-center gap-3 text-zinc-200">
+                    <span className="w-7 h-7 rounded-full bg-accent-500/15 flex items-center justify-center flex-shrink-0">
+                      <SourceIcon name={icon} className="text-accent-400 text-sm" />
+                    </span>
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="lg:col-span-8 grid grid-cols-3 gap-4 items-start">
+              {retouchImages.map(({ name, alt, offset, dim }) => (
+                <div
+                  key={name}
+                  className={`relative aspect-square rounded-2xl overflow-hidden glass${offset ? ' lg:translate-y-8' : ''}`}
+                >
+                  <SourceImage
+                    name={name}
+                    sizes={sourceImageSizes.retouch}
+                    alt={alt}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {dim ? (
+                    <div className="absolute inset-0 bg-black/40 pointer-events-none"></div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="reveal grid grid-cols-1 lg:grid-cols-12 gap-12 md:gap-14 lg:gap-16 items-center mb-20 md:mb-24 lg:mb-28">
+            <div className="lg:col-span-7 order-2 lg:order-1 relative aspect-[4/3]">
+              <div className="absolute bottom-0 left-0 w-[62%] aspect-[4/5] rounded-3xl overflow-hidden glass shadow-2xl rotate-[-4deg]">
+                <SourceImage
+                  name="cross-check-1.jpg"
+                  sizes={sourceImageSizes.crossCheck}
+                  alt="20대 여성 보정가 교차검증 1"
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div className="absolute top-0 right-0 w-[62%] aspect-[4/5] rounded-3xl overflow-hidden glass shadow-2xl rotate-[4deg]">
+                <SourceImage
+                  name="cross-check-2.jpg"
+                  sizes={sourceImageSizes.crossCheck}
+                  alt="20대 여성 보정가 교차검증 2"
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-transparent to-transparent"></div>
+                <div className="absolute bottom-4 left-4 right-4">
+                  <div className="glass-strong rounded-2xl px-4 py-3">
+                    <p className="text-white font-semibold text-sm flex items-center gap-2">
+                      <SourceIcon
+                        name="solar/double-alt-arrow-right-bold"
+                        className="text-accent-400"
+                      />
+                      {'20대 여성 보정가 교차검증'}
+                    </p>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      {'남녀 모두에게 호감인 컷만 드립니다'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="lg:col-span-5 order-1 lg:order-2">
+              <p className="font-display text-6xl sm:text-7xl md:text-8xl font-bold num-outline tracking-tighter mb-2 md:mb-3">
+                {'04'}
+              </p>
+              <p className="text-accent-400 text-sm font-semibold uppercase tracking-widest mb-2">
+                {'Cross Check'}
+              </p>
+              <h3 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight leading-tight mb-5 md:mb-6 break-keep">
+                {'남녀 호불호 없는 사진을 위한,'}
+                <br />
+                {'20대 여성 보정가와 교차검증'}
+              </h3>
+              <p className="text-zinc-400 text-[15px] sm:text-base md:text-lg leading-[1.75] break-keep mb-5 md:mb-6">
+                {'"여자들이 좋아하는 사진을 얻고 싶으시다구요?" '}
+                <br />
+                <br />
+                {
+                  '맨즈픽은 20대 여성 보정가팀과 인플루언서팀의 시선을 담아 남녀노소 호불호 없는 프로필 사진을 제공합니다. 최종 컷은 두 시선을 모두 통과한 결과물입니다.'
+                }
+              </p>
+            </div>
+          </div>
           <div className="reveal grid grid-cols-1 lg:grid-cols-12 gap-12 md:gap-14 lg:gap-16 items-center">
             {'\n        '}
             <div className="lg:col-span-5">
               {'\n          '}
               <p className="font-display text-6xl sm:text-7xl md:text-8xl font-bold num-outline tracking-tighter mb-2 md:mb-3">
-                {'\n            03'}
+                {'\n            05'}
               </p>
               {'\n          '}
               <p className="text-accent-400 text-sm font-semibold uppercase tracking-widest mb-2">
@@ -429,7 +555,7 @@ export function SourceHow() {
             {'\n      '}
           </div>
           {'\n\n      '}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6">
             {'\n        '}
             {'\n        '}
             <button
@@ -507,14 +633,62 @@ export function SourceHow() {
               </div>
               {'\n        '}
             </button>
-            {'\n\n        '}
-            {'\n        '}
+            <button
+              type="button"
+              className="team-card reveal relative rounded-2xl md:rounded-3xl overflow-hidden aspect-[3/4] flex flex-col justify-end text-left group"
+              data-analytics-target="team-retouch"
+              data-team="retouch"
+              style={{ transitionDelay: '100ms' } as CSSProperties}
+            >
+              <SourceImage
+                name="cross-check-2.jpg"
+                sizes={sourceImageSizes.team}
+                alt="보정팀 작업물"
+                className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+                loading="lazy"
+                decoding="async"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>
+              <div className="relative p-5 sm:p-6 md:p-7">
+                <p className="text-accent-400 text-xs font-semibold uppercase tracking-widest mb-2">
+                  {'Retouching'}
+                </p>
+                <p className="font-display text-2xl font-bold text-white mb-1">{'보정팀'}</p>
+                <p className="font-display text-4xl sm:text-5xl font-black text-white tracking-tighter leading-none mb-3">
+                  {'8,400+'}
+                  <span className="text-lg font-normal text-zinc-400 ml-1">{'컷'}</span>
+                </p>
+                <ul className="space-y-1.5 text-[13px] text-zinc-300">
+                  {[
+                    '피부·체형·배경 디테일 보정',
+                    '20대 여성 보정가 교차검증',
+                    '인물보정 스튜디오 경력 5년+',
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2">
+                      <SourceIcon
+                        name="solar/check-circle-bold"
+                        className="text-accent-400 text-sm shrink-0"
+                      />
+                      {` ${item}`}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex items-center gap-2 text-accent-400 text-xs font-semibold uppercase tracking-widest">
+                  <SourceIcon name="solar/gallery-wide-bold-duotone" />
+                  <span>{'갤러리 보기'}</span>
+                  <SourceIcon
+                    name="solar/arrow-right-linear"
+                    className="group-hover:translate-x-1 transition-transform"
+                  />
+                </div>
+              </div>
+            </button>
             <button
               type="button"
               className="team-card reveal relative rounded-2xl md:rounded-3xl overflow-hidden aspect-[3/4] flex flex-col justify-end text-left group"
               data-analytics-target="team-hair"
               data-team="hair"
-              style={{ transitionDelay: '100ms' } as CSSProperties}
+              style={{ transitionDelay: '200ms' } as CSSProperties}
             >
               {'\n          '}
               <SourceImage

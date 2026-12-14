@@ -135,7 +135,11 @@ export function attachLandingAnalytics(root: HTMLElement) {
     if (!pageViewId || !Object.hasOwn(landingSectionLabels, section)) return;
     // 작은 화면에서는 섹션 일부만 보이는 상태에서도 해당 버튼을 누를 수 있습니다.
     reach(section);
-    if (['lead-open', 'business-open', 'team-influencer', 'team-hair'].includes(target))
+    if (
+      ['lead-open', 'business-open', 'team-influencer', 'team-retouch', 'team-hair'].includes(
+        target,
+      )
+    )
       modalOrigin = section;
     send('section_click', { section, target });
   }
