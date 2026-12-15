@@ -1,4 +1,4 @@
-// 원본 manspick-site@69eac3d의 이용약관 문구와 배치를 보존합니다.
+// 원본 manspick-site@69eac3d의 이용약관 문구와 배치를 바탕으로, 이후 바뀐 운영 기준(보정 수정 횟수·지각 처리)을 반영합니다.
 import { pageMetadata } from '../../features/seo';
 import Link from 'next/link';
 import '@manspick/design-system/styles/site-tokens.css';
@@ -142,6 +142,13 @@ export default function Page() {
                   <li>
                     <strong className="text-zinc-200">{'촬영 당일 취소 또는 노쇼:'}</strong>
                     {' 환불 불가 (서비스 이용료 100% 차감)'}
+                  </li>
+                  {'\n              '}
+                  <li>
+                    <strong className="text-zinc-200">
+                      {'촬영 시작 시각보다 30분 이상 지각:'}
+                    </strong>
+                    {' 촬영 당일 노쇼와 동일하게 처리 (환불 불가)'}
                   </li>
                   {'\n            '}
                 </ul>
