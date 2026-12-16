@@ -11,6 +11,7 @@ import { customerLogin, demoCustomerLogin } from './customer-login.ts';
 import { customerLinkEnvironment } from './workspace-customer.ts';
 import { beginSocial, finishSocial, socialOptions } from './customer-social.ts';
 import {
+  accountBooking,
   beginSignin,
   finishSignin,
   sendSignupCode,
@@ -110,11 +111,19 @@ export class AuthenticationController {
   @Post('auth/customer/signup/verify')
   async signupVerify(@ApiContext() context: RequestContext) {
     const body = await jsonBody(context.request);
-    const result = await verifySignupCode(
-      context.request,
-      context.env,
-      requiredText(body, 'code', 6),
-    );
+    const result = await verifySignupCode(context.request, context.env, {
+      code: requiredText(body, 'code', 6),
+      name: requiredText(body, 'name', 40),
+      termsConsent: body.termsConsent === true,
+      privacyConsent: body.privacyConsent === true,
+      marketingConsent: body.marketingConsent === true,
+    });
+    return success(result.data, 200, result.cookies);
+  }
+
+  @Post('auth/customer/booking')
+  async accountBooking(@ApiContext() context: RequestContext) {
+    const result = await accountBooking(context.request, context.env, context.actor);
     return success(result.data, 200, result.cookies);
   }
 

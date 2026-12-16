@@ -31,6 +31,8 @@ export const primitiveTokens = {
     channelPreview: '#B3C9D9',
     dangerText: '#FFB1B1',
     kakaoYellow: '#FEE500',
+    // 네이버 로그인 BI 가이드의 브랜드 초록입니다.
+    naverGreen: '#03C75A',
   },
   space: { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32, 40: 40 },
   radius: { 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, full: 9999 },

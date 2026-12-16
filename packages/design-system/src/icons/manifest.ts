@@ -9,6 +9,7 @@ import customerWarning from '../assets/icons/customer/warning.svg?url';
 import siteInstagram from '../assets/icons/site/instagram.svg?url';
 import solarGalleryWideBoldDuotone from '../assets/icons/site/gallery-wide-bold-duotone.svg?url';
 import riKakaoTalkFill from '../assets/icons/ri/kakao-talk-fill.svg?url';
+import siNaver from '../assets/icons/si/naver.svg?url';
 import siteKakaoTalkFill from '../assets/icons/site/kakao-talk-fill.svg?url';
 import solarAltArrowDownLinear from '../assets/icons/solar/alt-arrow-down-linear.svg?url';
 import solarArrowDownLinear from '../assets/icons/solar/arrow-down-linear.svg?url';
@@ -135,6 +136,11 @@ export const siteIconManifest = {
   'solar/gallery-wide-bold-duotone': solarGalleryWideBoldDuotone,
 } as const;
 
+// 고객 로그인 버튼의 소셜 브랜드 로고입니다. Figma 내보내기와 별도로 출처를 README에 남깁니다.
+const brandIconManifest = {
+  'si/naver': siNaver,
+} as const;
+
 // 고객 화면의 앱 바와 촬영 준비 카드에서 내보낸 원본 도형입니다.
 const customerIconManifest = {
   'customer/chevron': customerChevron,
@@ -180,12 +186,17 @@ export const iconAliases = {
 } as const satisfies Record<string, FigmaIconName | keyof typeof compatibilityIconManifest>;
 export type IconAlias = keyof typeof iconAliases;
 export type IconName =
-  FigmaIconName | IconAlias | keyof typeof siteIconManifest | keyof typeof customerIconManifest;
+  | FigmaIconName
+  | IconAlias
+  | keyof typeof siteIconManifest
+  | keyof typeof brandIconManifest
+  | keyof typeof customerIconManifest;
 
 const sourceManifest = { ...figmaIconManifest, ...compatibilityIconManifest };
 export const iconManifest: Readonly<Record<IconName, string>> = Object.freeze({
   ...figmaIconManifest,
   ...siteIconManifest,
+  ...brandIconManifest,
   ...customerIconManifest,
   ...Object.fromEntries(
     Object.entries(iconAliases).map(([alias, original]) => [alias, sourceManifest[original]]),

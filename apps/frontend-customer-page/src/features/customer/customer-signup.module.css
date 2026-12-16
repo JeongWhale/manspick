@@ -18,6 +18,48 @@
   display: grid;
   gap: var(--mp-space-12);
 }
+.consents {
+  display: grid;
+  row-gap: var(--mp-space-4);
+  padding: var(--mp-space-8) var(--mp-space-16);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-16);
+  background: var(--mp-color-bg-glass);
+}
+.consents label {
+  display: flex;
+  min-height: var(--mp-space-40);
+  align-items: center;
+  gap: 10px;
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
+}
+.consents label > span {
+  min-width: 0;
+  flex: 1;
+  word-break: keep-all;
+}
+.consents a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.consents small {
+  flex: none;
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-caption-size);
+}
+.consents .required {
+  color: var(--mp-color-text-accent);
+}
+.consents input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
 @media (min-width: 800px) {
   .shell > main {
     min-height: calc(100svh - 56px);

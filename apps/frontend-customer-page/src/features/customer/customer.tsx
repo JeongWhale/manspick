@@ -1,12 +1,19 @@
-// 로그인 세션 또는 기존 예약 링크로 본인의 촬영과 설문을 엽니다.
+// 로그인 세션 또는 기존 예약 링크로 본인의 촬영과 설문을 열고, 예약 없는 회원에게는 예약 안내를 보여줍니다.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Loading, Notice } from '@manspick/design-system/components';
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  Loading,
+  Notice,
+} from '@manspick/design-system/components';
 import { TextField } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { api, action, ApiError } from '@manspick/web/client';
 import type {
+  CustomerAccountBookingDTO,
   BookingOverviewDTO,
   BookingSurveyDTO,
   AssetDTO,
@@ -27,6 +34,9 @@ import layout from '../shell/customer-shell.module.css';
 import styles from './customer.module.css';
 
 const uploadKeys = new WeakMap<File, Map<string, string>>();
+const landingOrigin =
+  process.env.NEXT_PUBLIC_LANDING_APP_ORIGIN?.trim().replace(/\/+$/, '') ||
+  (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : 'https://www.manspick.co.kr');
 
 export function CustomerApp({ token }: { token?: string }) {
   const [shoot, setShoot] = useState<ShootDetail>();
@@ -34,6 +44,8 @@ export function CustomerApp({ token }: { token?: string }) {
   const [surveyData, setSurveyData] = useState<BookingSurveyDTO & { uploads: AssetDTO[] }>();
   const [shootId, setShootId] = useState('');
   const [verified, setVerified] = useState(false);
+  // 예약 없이 로그인한 회원의 이름입니다.
+  const [member, setMember] = useState<string>();
   const [last4, setLast4] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -165,13 +177,27 @@ export function CustomerApp({ token }: { token?: string }) {
           })
         : await api<SessionDTO>('/session');
       if (!active) return;
-      if (!session.shootId) {
+      let current = session.shootId;
+      // 회원 계정으로만 로그인했다면 그 뒤 결제한 예약이 있는지 확인해 예약 세션으로 바꿉니다.
+      if (!current && !token && 'actor' in session && session.actor.customerId) {
+        const account = await api<CustomerAccountBookingDTO>('/auth/customer/booking', {
+          method: 'POST',
+          body: '{}',
+        });
+        if (!active) return;
+        current = account.shootId;
+        if (!current) {
+          setMember(session.actor.name);
+          return;
+        }
+      }
+      if (!current) {
         if (!token) window.location.replace('/user/login');
         return;
       }
-      await refreshOverview(session.shootId);
+      await refreshOverview(current);
       if (!active) return;
-      setShootId(session.shootId);
+      setShootId(current);
       setVerified(true);
       if (token) sessionStorage.removeItem('manspick-social-resume');
     }
@@ -371,6 +397,35 @@ export function CustomerApp({ token }: { token?: string }) {
     const load = !overview ? refreshOverview : isSurvey ? refreshSurvey : refresh;
     void load(shootId).catch((cause) => setError(cause.message));
   }
+
+  if (member !== undefined && !verified && !token)
+    return (
+      <CustomerShell
+        accountAction={
+          <button
+            type="button"
+            className={layout.accountAction}
+            aria-label="안전하게 로그아웃"
+            title="안전하게 로그아웃"
+            disabled={busy}
+            onClick={logout}
+          >
+            <Icon name="logout" size={16} />
+          </button>
+        }
+        footer={<KakaoButton onClick={onHelp} />}
+      >
+        <section className={layout.stack}>
+          <p className={layout.overline}>MY SHOOT</p>
+          <EmptyState
+            title={member ? `${member}님, 가입을 환영해요` : '가입을 환영해요'}
+            description="아직 예약한 촬영이 없어요. 패키지를 고르고 결제할 때 가입한 휴대전화 번호를 입력하면, 이 화면에서 촬영 준비를 이어갈 수 있어요."
+            action={<ButtonLink href={landingOrigin + '/'}>촬영 패키지 보러 가기</ButtonLink>}
+          />
+          {error && <Notice tone="error">{error}</Notice>}
+        </section>
+      </CustomerShell>
+    );
 
   if (!verified && !token)
     return (

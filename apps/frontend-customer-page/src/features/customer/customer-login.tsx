@@ -1,4 +1,4 @@
-// 공통 로그인 화면에서 연결된 카카오·구글 계정으로 가입·로그인하고, 연결 전에는 테스트 계정을 선택하게 합니다.
+// 공통 로그인 화면에서 연결된 카카오·네이버·구글 계정으로 가입·로그인하고, 연결 전에는 테스트 계정을 선택하게 합니다.
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -14,7 +14,7 @@ import styles from './customer-login.module.css';
 import { customerPath } from './routes';
 import { socialModeKey } from './social-return';
 
-const providers = { kakao: '카카오톡', google: '구글' } as const;
+const providers = { kakao: '카카오톡', naver: '네이버', google: '구글' } as const;
 type Provider = keyof typeof providers;
 const recentProviderKey = 'manspick-login-provider';
 const portrait = sourceImages['location-3.jpg'];
@@ -123,20 +123,22 @@ export function CustomerLogin({ demoEnabled }: { demoEnabled: boolean }) {
             title="맨즈픽 로그인"
             description={
               connected?.length
-                ? '촬영 일정과 준비 사항을 확인하세요. 처음이라면 카카오·구글 계정으로 바로 가입할 수 있어요.'
+                ? '촬영 일정과 준비 사항을 확인하세요. 처음이라면 카카오·네이버·구글 계정으로 바로 가입할 수 있어요.'
                 : '촬영 일정과 준비 사항을 확인하세요.'
             }
           />
           <div className={styles.methods}>
-            {(['kakao', 'google'] as const).map((method) => (
+            {(['kakao', 'naver', 'google'] as const).map((method) => (
               <Button
                 key={method}
                 fullWidth
-                variant={method === 'kakao' ? 'kakao' : 'secondary'}
+                variant={method === 'google' ? 'secondary' : method}
                 className={method === 'google' ? styles.google : undefined}
                 leadingIcon={
                   method === 'kakao' ? (
                     <Icon name="ri/kakao-talk-fill" size={20} />
+                  ) : method === 'naver' ? (
+                    <Icon name="si/naver" size={14} />
                   ) : (
                     <Image src={googleSignInLogo} width={20} height={20} alt="" unoptimized />
                   )

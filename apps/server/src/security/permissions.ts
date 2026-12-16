@@ -26,9 +26,18 @@ export function administrator(actor: Actor) {
     throw new DomainError('FORBIDDEN', '관리자 권한이 필요합니다.', 403);
 }
 
+// 예약 화면의 요청은 촬영 예약에 묶인 고객 세션만 할 수 있습니다.
 export function customer(actor: Actor) {
   if (actor.kind !== 'customer')
     throw new DomainError('FORBIDDEN', '고객 본인의 요청만 가능합니다.', 403);
+  if (actor.customerId && !actor.shootId)
+    throw new DomainError('NO_BOOKING', '연결된 촬영 예약이 없습니다.', 404);
+}
+
+// 예약이 없어도 되는 회원 계정 요청은 소셜 가입한 고객 계정 세션만 할 수 있습니다.
+export function customerAccount(actor: Actor): asserts actor is Actor & { customerId: string } {
+  if (actor.kind !== 'customer' || !actor.customerId)
+    throw new DomainError('FORBIDDEN', '회원 로그인이 필요합니다.', 403);
 }
 
 export function director(actor: Actor) {

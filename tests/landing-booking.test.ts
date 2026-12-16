@@ -105,6 +105,7 @@ test('landing checkout requires both consents and stores the buyer for its issue
       approved_at: null,
       shoot_id: null,
       booking_error: null,
+      customer_id: null,
     },
   );
 });
@@ -146,6 +147,11 @@ test('a verified Kovan approval books the buyer once and directors see the custo
   assert.equal(order.transaction_id, 'kovan:kovan-tid-1');
   assert.ok(order.approved_at);
   const shootId = String(order.shoot_id);
+  // 비회원 결제도 예약한 고객은 남기지만 회원 주문으로 연결하지는 않습니다.
+  assert.equal(
+    order.customer_id,
+    db.prepare('SELECT customer_id FROM shoots WHERE id=?').get(shootId)?.customer_id,
+  );
   const shoot = db
     .prepare(
       `SELECT s.status,s.director_id,s.starts_at,s.total_amount,c.name,c.phone,o.customer_id AS member,
@@ -304,4 +310,30 @@ test('a signed Lucy approval books its issued order and a busy phone is flagged 
     )
     .get(first);
   assert.deepEqual({ ...payment }, { provider: 'lucy', amount: 85000 });
+});
+
+test('a member who joined with the same phone gets the landing order linked to the account', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  const live = { ...env, ...kovan };
+  db.exec(`INSERT INTO customers(id,name,phone,member_terms_agreed_at) VALUES('member-1','회원','01077771234','2026-12-16T00:00:00Z');
+    INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject) VALUES('social-1','member-1','naver','naver-1');`);
+  const { orderNo, form } = await kovanCheckout(live);
+  assert.equal(
+    (await landing(live, 'kovan-notify', kovanApproval(orderNo, form.fields), true)).status,
+    200,
+  );
+  const linked = db
+    .prepare(
+      `SELECT l.customer_id AS landing,s.customer_id AS shoot,o.customer_id AS member,c.name
+       FROM landing_orders l JOIN shoots s ON s.id=l.shoot_id JOIN orders o ON o.id=s.id
+       JOIN customers c ON c.id=s.customer_id WHERE l.order_no=?`,
+    )
+    .get(orderNo);
+  // 회원 이름은 결제 때 입력한 이름으로 바꾸지 않습니다.
+  assert.deepEqual(
+    { ...linked },
+    { landing: 'member-1', shoot: 'member-1', member: 'member-1', name: '회원' },
+  );
 });

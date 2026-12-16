@@ -152,8 +152,14 @@ async function createBooking(
         item.itemId,
       ),
     ),
-    // 소셜 계정 인증 전의 비회원 주문이므로 회원 연결은 비워 둡니다.
-    statement(env, "UPDATE orders SET customer_id=NULL,sales_channel='pg' WHERE id=?", shootId),
+    // 결제한 번호가 이미 휴대전화 인증을 마친 회원이면 회원 주문으로, 아니면 비회원 주문으로 둡니다.
+    statement(
+      env,
+      `UPDATE orders SET sales_channel='pg',customer_id=(SELECT c.id FROM customers c WHERE c.phone=?
+        AND EXISTS(SELECT 1 FROM customer_social_accounts a WHERE a.customer_id=c.id)) WHERE id=?`,
+      row.buyer_phone,
+      shootId,
+    ),
     statement(
       env,
       `INSERT INTO payments(id,shoot_id,kind,channel,amount,state,provider,provider_transaction_id,confirmed_at)
@@ -189,8 +195,9 @@ async function createBooking(
     ),
     statement(
       env,
-      `UPDATE landing_orders SET shoot_id=?,transaction_id=?,approved_at=COALESCE(approved_at,?),booking_error=NULL
+      `UPDATE landing_orders SET shoot_id=?,customer_id=(SELECT customer_id FROM shoots WHERE id=?),transaction_id=?,approved_at=COALESCE(approved_at,?),booking_error=NULL
        WHERE order_no=? AND shoot_id IS NULL`,
+      shootId,
       shootId,
       tid,
       now,

@@ -60,6 +60,8 @@ yarn storybook:build    # 정적 결과물은 .local/storybook-static
 
 Solar의 제작자는 Damir Tuarshe / 480 Design이다. 랜딩의 카카오톡·Instagram 아이콘은 Iconify가 제공하는 Remix Design의 `ri:kakao-talk-fill`과 Pictogrammers의 `mdi:instagram`을 쓴다. MDI의 Brand/Logos에는 별도 상표 조건이 적용된다. [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) · [Remix Icon 라이선스](https://github.com/Remix-Design/RemixIcon/blob/master/License) · [MDI 라이선스](https://pictogrammers.com/docs/general/license/)
 
+고객 로그인의 네이버 로고 `si/naver`는 Simple Icons 16.41.0의 `naver.svg`(CC0 1.0) 도형을 그대로 쓰고, 버튼 변형 `naver`의 바탕 `--mp-color-brand-naver`(#03C75A)는 같은 데이터가 출처로 든 네이버 로그인 BI 가이드의 색이다. 가이드의 흰 글자는 이 바탕에서 대비 2.25:1로 접근성 검사를 통과하지 못해 어두운 글자와 로고를 쓴다. 네이버 상표 사용에는 네이버의 BI 가이드가 적용된다. [Simple Icons](https://github.com/simple-icons/simple-icons) · [네이버 로그인 BI 가이드](https://developers.naver.com/docs/login/bi/bi.md)
+
 ### 폰트
 
 Pretendard v1.3.9의 가변 서브셋과 Geist Sans v1.8.2를 자체 호스팅한다. 랜딩 문구의 글리프는 `Manspick Landing Sans`와 `Manspick Landing Display`에 담고 새 문자·사용자 입력은 원본 폰트로 폴백한다. 파생본의 고유 이름과 원본의 저작권 고지, Geist의 두 라이선스 파일을 보존한다. [Pretendard](https://github.com/orioncactus/pretendard/tree/v1.3.9) · [서브셋 해시](src/assets/fonts/pretendard/manifest.json) · [Geist](https://github.com/vercel/geist-font/tree/v1.8.2) · [Pretendard OFL](src/assets/fonts/OFL-Pretendard.txt) · [Geist OFL](src/assets/fonts/OFL-Geist.txt) · [Geist LICENSE](src/assets/fonts/LICENSE-Geist.txt)

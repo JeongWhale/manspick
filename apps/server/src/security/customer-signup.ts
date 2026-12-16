@@ -1,9 +1,13 @@
-// 공통 로그인 화면의 카카오·구글 가입과 로그인, 처음 가입한 계정의 휴대전화 확인을 처리합니다.
+// 공통 로그인 화면의 카카오·네이버·구글 회원 가입과 로그인, 처음 가입한 계정의 휴대전화 확인을 처리합니다.
+// 예약이 없어도 회원 계정으로 로그인하고, 예약이 있으면 가장 최근 예약 세션으로 로그인합니다.
 import { DomainError } from '@manspick/domain';
 import type {
+  Actor,
+  CustomerAccountBookingDTO,
   CustomerSigninOptionsDTO,
   CustomerSigninResultDTO,
   CustomerSignupCodeDTO,
+  CustomerSocialProvider,
 } from '@manspick/contracts';
 import { batch, first, statement } from '../database/statements.ts';
 import { sendAlimtalk } from '../notifications/send-alimtalk.ts';
@@ -11,9 +15,16 @@ import { localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { bookingCustomerName } from '../shoots/access.ts';
 import { hash, id, randomToken } from './crypto.ts';
-import { configuration, enabledProviders, providerSubject } from './customer-social.ts';
+import {
+  authorizeUrl,
+  configuration,
+  enabledProviders,
+  providerNames,
+  providerSubject,
+} from './customer-social.ts';
+import { customerAccount } from './permissions.ts';
 import { normalizePhone } from './phone.ts';
-import { cookieValue, createSession } from './sessions.ts';
+import { cookieValue, createSession, customerTokenHash } from './sessions.ts';
 
 const STATE_COOKIE = 'manspick_oauth';
 const SIGNUP_COOKIE = 'manspick_signup';
@@ -23,9 +34,17 @@ const CODE_MS = 5 * 60 * 1000;
 const MAX_CODE_SENDS = 5;
 const MAX_CODE_FAILURES = 5;
 const PHONE_SENDS_PER_HOUR = 5;
-const providerNames = { kakao: '카카오', google: '구글' } as const;
+const NAME_MAX = 40;
 
-type Provider = keyof typeof providerNames;
+type Provider = CustomerSocialProvider;
+
+export interface SignupAgreement {
+  code: string;
+  name: string;
+  termsConsent: boolean;
+  privacyConsent: boolean;
+  marketingConsent: boolean;
+}
 
 interface Signup {
   token_hash: string;
@@ -55,7 +74,7 @@ function unavailable(env: Env) {
 function expiredSignup() {
   return new DomainError(
     'SIGNUP_EXPIRED',
-    '가입 확인 시간이 지났습니다. 카카오 또는 구글 로그인부터 다시 시작해주세요.',
+    '가입 확인 시간이 지났습니다. 소셜 로그인부터 다시 시작해주세요.',
     401,
   );
 }
@@ -97,27 +116,31 @@ async function latestShoot(env: Env, customerId: string) {
   );
 }
 
-function noBooking() {
-  return new DomainError(
-    'NO_BOOKING',
-    '연결할 촬영 예약을 찾지 못했습니다. 주문 후 다시 로그인하거나 상담 채널로 문의해주세요.',
-    404,
-  );
-}
-
-async function openSession(
-  request: Request,
-  env: Env,
-  shoot: { id: string; name: string; token_version: number },
-) {
-  const session = await createSession(
-    request,
-    env,
-    { kind: 'customer', id: shoot.id, shootId: shoot.id, role: 'customer', name: shoot.name },
-    shoot.token_version,
-    { socialVerified: true },
-  );
-  if (!session) throw noBooking();
+// 예약이 있으면 가장 최근 예약에, 없으면 회원 계정에만 묶인 세션을 엽니다.
+async function openSession(request: Request, env: Env, customerId: string) {
+  const shoot = await latestShoot(env, customerId);
+  const account = shoot
+    ? null
+    : await first<{ name: string }>(env, 'SELECT name FROM customers WHERE id=?', customerId);
+  const actor: Actor = shoot
+    ? {
+        kind: 'customer',
+        id: shoot.id,
+        shootId: shoot.id,
+        customerId,
+        role: 'customer',
+        name: shoot.name,
+      }
+    : { kind: 'customer', id: customerId, customerId, role: 'customer', name: account?.name ?? '' };
+  const session = await createSession(request, env, actor, shoot?.token_version ?? 0, {
+    socialVerified: true,
+  });
+  if (!session)
+    throw new DomainError(
+      'SESSION_FAILED',
+      '로그인을 완료하지 못했습니다. 다시 시도해주세요.',
+      409,
+    );
   return session;
 }
 
@@ -149,7 +172,7 @@ async function codeHash(signup: Pick<Signup, 'token_hash'>, phone: string, code:
 
 export function signinOptions(env: Env): CustomerSigninOptionsDTO {
   if (env.STAFF_WORKSPACE === 'demo') return { providers: [] };
-  return { providers: enabledProviders(env) as Provider[] };
+  return { providers: enabledProviders(env) };
 }
 
 export async function beginSignin(request: Request, env: Env, provider: string) {
@@ -171,15 +194,10 @@ export async function beginSignin(request: Request, env: Env, provider: string) 
       new Date(now.getTime() + STATE_MS).toISOString(),
     ),
   ]);
-  const url = new URL(config.authorize);
-  url.search = new URLSearchParams({
-    client_id: config.client,
-    redirect_uri: config.redirect,
-    response_type: 'code',
-    state,
-    ...(provider === 'google' ? { scope: 'openid' } : {}),
-  }).toString();
-  return { data: { url: url.href }, cookies: [cookie(request, STATE_COOKIE, browser, STATE_MS)] };
+  return {
+    data: { url: authorizeUrl(config, provider, state) },
+    cookies: [cookie(request, STATE_COOKIE, browser, STATE_MS)],
+  };
 }
 
 export async function finishSignin(
@@ -207,7 +225,7 @@ export async function finishSignin(
       '로그인 요청이 만료되었습니다. 다시 시도해주세요.',
       403,
     );
-  const subject = await providerSubject(config, provider, code);
+  const subject = await providerSubject(config, provider, code, state);
   const account = await first<{ customer_id: string }>(
     env,
     'SELECT customer_id FROM customer_social_accounts WHERE provider=? AND provider_subject=?',
@@ -216,7 +234,6 @@ export async function finishSignin(
   );
   if (account) {
     const shoot = await latestShoot(env, account.customer_id);
-    if (!shoot) throw noBooking();
     await batch(env, [
       statement(
         env,
@@ -228,10 +245,10 @@ export async function finishSignin(
         env,
         "INSERT INTO analytics_events(id,event_name,booking_id) VALUES(?,'login',?)",
         id(),
-        shoot.id,
+        shoot?.id ?? null,
       ),
     ]);
-    const session = await openSession(request, env, shoot);
+    const session = await openSession(request, env, account.customer_id);
     return {
       data: { status: 'signed-in', session: session.data },
       cookies: [session.cookie, clearState, cookie(request, SIGNUP_COOKIE, '', 0)],
@@ -252,7 +269,7 @@ export async function finishSignin(
   };
 }
 
-// 주문한 번호일 때만 인증번호를 보내고, 번호가 없을 때도 같은 응답을 돌려 주문 여부를 드러내지 않습니다.
+// 회원 가입할 휴대전화로 인증번호를 보냅니다. 예약 여부와 관계없이 같은 방식으로 보냅니다.
 export async function sendSignupCode(
   request: Request,
   env: Env,
@@ -273,7 +290,7 @@ export async function sendSignupCode(
   if (signup.code_sends >= MAX_CODE_SENDS)
     throw new DomainError(
       'TOO_MANY_CODES',
-      '인증번호 요청이 많습니다. 카카오 또는 구글 로그인부터 다시 시작해주세요.',
+      '인증번호 요청이 많습니다. 소셜 로그인부터 다시 시작해주세요.',
       429,
     );
   if ((await countRequest(env, `signup-code:${await hash(phone)}`, 3600000)) > PHONE_SENDS_PER_HOUR)
@@ -283,22 +300,16 @@ export async function sendSignupCode(
       429,
     );
 
-  const ordered = await first<{ id: string }>(
-    env,
-    "SELECT c.id FROM customers c WHERE c.phone=? AND EXISTS(SELECT 1 FROM shoots s WHERE s.customer_id=c.id AND s.status!='cancelled')",
-    phone,
-  );
   const code = verificationCode();
   const expiresAt = new Date(Date.now() + CODE_MS).toISOString();
   await statement(
     env,
     'UPDATE customer_signups SET phone=?,code_hash=?,code_expires_at=?,code_sends=code_sends+1,failures=0 WHERE token_hash=?',
     phone,
-    ordered ? await codeHash(signup, phone, code) : null,
+    await codeHash(signup, phone, code),
     expiresAt,
     signup.token_hash,
   ).run();
-  if (!ordered) return { sent: true, expiresAt };
   if (local) return { sent: true, expiresAt, developmentCode: code };
   const result = await sendAlimtalk(env, {
     deliveryKey: `signup-code:${id()}`,
@@ -315,8 +326,24 @@ export async function sendSignupCode(
   return { sent: true, expiresAt };
 }
 
-export async function verifySignupCode(request: Request, env: Env, code: string) {
+// 가입 동의와 이름을 확인합니다. 인증번호 시도 횟수에 넣지 않도록 번호 확인보다 먼저 검사합니다.
+function agreement(input: SignupAgreement) {
+  if (input.termsConsent !== true || input.privacyConsent !== true)
+    throw new DomainError(
+      'CONSENT_REQUIRED',
+      '서비스 이용약관과 개인정보 수집·이용에 동의해주세요.',
+      400,
+    );
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (!name || name.length > NAME_MAX)
+    throw new DomainError('INVALID_NAME', `이름을 ${NAME_MAX}자 이내로 입력해주세요.`, 400);
+  return { name, marketing: input.marketingConsent === true };
+}
+
+export async function verifySignupCode(request: Request, env: Env, input: SignupAgreement) {
   unavailable(env);
+  const { name, marketing } = agreement(input);
+  const { code } = input;
   const signup = await currentSignup(request, env);
   const now = new Date().toISOString();
   const matches =
@@ -335,7 +362,7 @@ export async function verifySignupCode(request: Request, env: Env, code: string)
       ).run();
       throw new DomainError(
         'SIGNUP_LOCKED',
-        '인증번호를 여러 번 틀렸습니다. 카카오 또는 구글 로그인부터 다시 시작해주세요.',
+        '인증번호를 여러 번 틀렸습니다. 소셜 로그인부터 다시 시작해주세요.',
         429,
       );
     }
@@ -346,23 +373,24 @@ export async function verifySignupCode(request: Request, env: Env, code: string)
     ).run();
     throw new DomainError(
       'INVALID_CODE',
-      '인증번호가 맞지 않거나 만료되었습니다. 주문할 때 입력한 번호인지 확인해주세요.',
+      '인증번호가 맞지 않거나 만료되었습니다. 휴대전화 번호를 확인해주세요.',
       401,
     );
   }
 
-  const customer = await first<{ id: string }>(
+  const phone = signup.phone!;
+  const existing = await first<{ id: string }>(
     env,
     'SELECT id FROM customers WHERE phone=?',
-    signup.phone!,
+    phone,
   );
-  const shoot = customer && (await latestShoot(env, customer.id));
-  if (!customer || !shoot) throw noBooking();
-  const linked = await first<{ provider: Provider; provider_subject: string }>(
-    env,
-    'SELECT provider,provider_subject FROM customer_social_accounts WHERE customer_id=?',
-    customer.id,
-  );
+  const linked =
+    existing &&
+    (await first<{ provider: Provider; provider_subject: string }>(
+      env,
+      'SELECT provider,provider_subject FROM customer_social_accounts WHERE customer_id=?',
+      existing.id,
+    ));
   if (
     linked &&
     (linked.provider !== signup.provider || linked.provider_subject !== signup.provider_subject)
@@ -373,45 +401,81 @@ export async function verifySignupCode(request: Request, env: Env, code: string)
       409,
     );
 
+  // 처음 보는 번호는 회원 고객을 만들고, 주문으로 이미 있던 고객은 이름을 그대로 두고 계정만 연결합니다.
+  const customer = '(SELECT id FROM customers WHERE phone=?)';
+  const shoot = existing && (await latestShoot(env, existing.id));
   const guard = id();
   await batch(env, [
     statement(
       env,
-      `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=? AND (provider!=? OR provider_subject!=?)) AND NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE provider=? AND provider_subject=? AND customer_id!=?)`,
-      guard,
-      customer.id,
-      signup.provider,
-      signup.provider_subject,
-      signup.provider,
-      signup.provider_subject,
-      customer.id,
+      'INSERT INTO customers(id,name,phone) VALUES(?,?,?) ON CONFLICT(phone) DO NOTHING',
+      id(),
+      name,
+      phone,
     ),
     statement(
       env,
-      `INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject) VALUES(?,?,?,?) ON CONFLICT(provider,provider_subject) DO UPDATE SET last_login_at=CURRENT_TIMESTAMP`,
-      id(),
-      customer.id,
+      `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=${customer} AND (provider!=? OR provider_subject!=?)) AND NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE provider=? AND provider_subject=? AND customer_id!=${customer})`,
+      guard,
+      phone,
       signup.provider,
       signup.provider_subject,
+      signup.provider,
+      signup.provider_subject,
+      phone,
+    ),
+    statement(
+      env,
+      `INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject) SELECT ?,id,?,? FROM customers WHERE phone=? ON CONFLICT(provider,provider_subject) DO UPDATE SET last_login_at=CURRENT_TIMESTAMP`,
+      id(),
+      signup.provider,
+      signup.provider_subject,
+      phone,
+    ),
+    statement(
+      env,
+      'UPDATE customers SET member_terms_agreed_at=COALESCE(member_terms_agreed_at,?),marketing_consent=?,marketing_consent_at=? WHERE phone=?',
+      now,
+      marketing ? 1 : 0,
+      marketing ? now : null,
+      phone,
     ),
     statement(
       env,
       "INSERT INTO analytics_events(id,event_name,booking_id) VALUES(?,'signup',?)",
       id(),
-      shoot.id,
+      shoot ? shoot.id : null,
     ),
+    // 같은 번호로 받은 기존 주문을 모두 회원 주문으로 연결합니다.
     statement(
       env,
-      "UPDATE orders SET customer_id=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=(SELECT order_id FROM bookings WHERE id=?) AND customer_id IS NULL",
-      customer.id,
-      shoot.id,
+      `UPDATE orders SET customer_id=${customer},updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE customer_id IS NULL AND id IN (SELECT b.order_id FROM bookings b JOIN shoots s ON s.id=b.id WHERE s.customer_id=${customer})`,
+      phone,
+      phone,
     ),
     statement(env, 'DELETE FROM customer_signups WHERE token_hash=?', signup.token_hash),
     statement(env, 'DELETE FROM mutation_guards WHERE id=?', guard),
   ]);
-  const session = await openSession(request, env, shoot);
+  const member = await first<{ id: string }>(env, 'SELECT id FROM customers WHERE phone=?', phone);
+  const session = await openSession(request, env, member!.id);
   return {
     data: session.data,
     cookies: [session.cookie, cookie(request, SIGNUP_COOKIE, '', 0)],
   };
+}
+
+// 예약 없이 로그인한 회원이 그 뒤에 결제했다면, 계정 세션을 가장 최근 예약 세션으로 바꿉니다.
+export async function accountBooking(
+  request: Request,
+  env: Env,
+  actor: Actor,
+): Promise<{ data: CustomerAccountBookingDTO; cookies: string[] }> {
+  customerAccount(actor);
+  if (actor.shootId) return { data: { shootId: actor.shootId }, cookies: [] };
+  const shoot = await latestShoot(env, actor.customerId);
+  if (!shoot) return { data: { shootId: null }, cookies: [] };
+  const previous = await customerTokenHash(request, env);
+  const session = await openSession(request, env, actor.customerId);
+  if (previous) await statement(env, 'DELETE FROM sessions WHERE token_hash=?', previous).run();
+  return { data: { shootId: session.data.shootId ?? null }, cookies: [session.cookie] };
 }

@@ -1,4 +1,4 @@
-// 세션 쿠키를 발급하고 현재 로그인과 폐기를 서버에서 확인합니다.
+// 직원·예약·회원 계정 세션 쿠키를 발급하고 현재 로그인과 폐기를 서버에서 확인합니다.
 import { DomainError } from '@manspick/domain';
 import type { StaffRole } from '@manspick/domain';
 import type { Actor, SessionDTO } from '@manspick/contracts';
@@ -47,6 +47,12 @@ async function customerSessionHash(request: Request, env: Env, token: string) {
   return isProductionCustomerFixtureRequest(request, env) ? 'fixture:' + digest : digest;
 }
 
+// 현재 요청의 고객 세션 쿠키를 저장된 형태로 바꿉니다. 쿠키가 없으면 null입니다.
+export async function customerTokenHash(request: Request, env: Env) {
+  const token = cookieValue(request, COOKIE.customer);
+  return token ? customerSessionHash(request, env, token) : null;
+}
+
 export async function staffSessionGuard(request: Request, staffId: string) {
   return {
     condition: `EXISTS(SELECT 1 ${activeStaffSession} AND s.id=?)`,
@@ -73,15 +79,24 @@ async function currentActor(request: Request, env: Env): Promise<Actor | null> {
   const customerToken = surface === 'admin' ? '' : cookieValue(request, COOKIE.customer);
   if (!customerToken) return null;
   const fixture = isProductionCustomerFixtureRequest(request, env);
-  const shoot = await first<{ id: string; name: string; customer_id: string; phone: string }>(
+  const tokenHash = await customerSessionHash(request, env, customerToken);
+  // 회원 계정에 묶인 예약 세션은 그 계정의 예약일 때만 유효합니다.
+  const shoot = await first<{
+    id: string;
+    name: string;
+    customer_id: string;
+    phone: string;
+    account_id: string | null;
+  }>(
     env,
-    `SELECT s.id,${bookingCustomerName} AS name,s.customer_id,c.phone FROM sessions a JOIN shoots s ON s.id=a.shoot_id
+    `SELECT s.id,${bookingCustomerName} AS name,s.customer_id,c.phone,a.customer_id AS account_id FROM sessions a JOIN shoots s ON s.id=a.shoot_id
       JOIN customers c ON c.id=s.customer_id
-      WHERE a.token_hash=? AND a.kind='customer' AND a.expires_at>? AND a.token_version=s.token_version${fixture ? ' AND ' + customerFixtureSnapshot : ''}`,
-    await customerSessionHash(request, env, customerToken),
+      WHERE a.token_hash=? AND a.kind='customer' AND a.expires_at>? AND a.token_version=s.token_version
+      AND (a.customer_id IS NULL OR a.customer_id=s.customer_id)${fixture ? ' AND ' + customerFixtureSnapshot : ''}`,
+    tokenHash,
     now,
   );
-  if (!shoot) return null;
+  if (!shoot) return fixture ? null : accountActor(env, tokenHash, now);
   if (fixture) {
     const last4 = shoot.phone.slice(-4);
     if (
@@ -97,7 +112,28 @@ async function currentActor(request: Request, env: Env): Promise<Actor | null> {
     shootId: shoot.id,
     name: shoot.name,
     role: 'customer',
+    ...(shoot.account_id && { customerId: shoot.account_id }),
     ...(fixture && { [customerFixtureSession]: true }),
+  };
+}
+
+// 예약 없이 소셜 가입한 회원은 계정에만 묶인 세션으로 로그인합니다.
+async function accountActor(env: Env, tokenHash: string, now: string): Promise<Actor | null> {
+  const account = await first<{ id: string; name: string }>(
+    env,
+    `SELECT c.id,c.name FROM sessions a JOIN customers c ON c.id=a.customer_id
+      WHERE a.token_hash=? AND a.kind='customer' AND a.shoot_id IS NULL AND a.expires_at>?
+      AND EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=c.id)`,
+    tokenHash,
+    now,
+  );
+  if (!account) return null;
+  return {
+    kind: 'customer',
+    id: account.id,
+    customerId: account.id,
+    name: account.name,
+    role: 'customer',
   };
 }
 
@@ -116,27 +152,39 @@ export async function createSession(
 ): Promise<{ data: SessionDTO; cookie: string } | null> {
   const { kind } = actor;
   const staff = kind === 'staff';
-  const subjectId = staff ? actor.id : (actor.shootId ?? actor.id);
+  const account = staff ? null : (actor.customerId ?? null);
+  // 계정 없이 만든 고객 세션은 예전처럼 id를 촬영 번호로 봅니다.
+  const shootId = staff ? null : (actor.shootId ?? (account ? null : actor.id));
+  // 회원 계정 세션은 그 계정의 예약에만 묶고, 예약이 없으면 계정만 확인합니다.
   const subject = staff
-    ? 'SELECT 1 FROM staff WHERE id=? AND auth_version=? AND active=1'
-    : 'SELECT 1 FROM shoots WHERE id=? AND token_version=?';
+    ? {
+        sql: 'SELECT 1 FROM staff WHERE id=? AND auth_version=? AND active=1',
+        values: [actor.id, version],
+      }
+    : shootId
+      ? {
+          sql: `SELECT 1 FROM shoots WHERE id=? AND token_version=?${account ? ' AND customer_id=?' : ''}`,
+          values: [shootId, version, ...(account ? [account] : [])],
+        }
+      : { sql: 'SELECT 1 FROM customers WHERE id=?', values: [account] };
+  if (!staff && !shootId && !account) return null;
   const prefix = staff ? staffWorkspaceTokenPrefix : customerWorkspaceTokenPrefix;
   const token = (env.STAFF_WORKSPACE === 'demo' ? prefix : '') + randomToken();
   const now = new Date();
   const result = await statement(
     env,
-    `INSERT INTO sessions(token_hash,kind,staff_id,shoot_id,token_version,created_at,expires_at,social_verified)
-      SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(${subject})`,
+    `INSERT INTO sessions(token_hash,kind,staff_id,shoot_id,customer_id,token_version,created_at,expires_at,social_verified)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(${subject.sql})`,
     staff ? await hash(token) : await customerSessionHash(request, env, token),
     kind,
-    staff ? subjectId : null,
-    staff ? null : subjectId,
+    staff ? actor.id : null,
+    shootId,
+    account,
     version,
     now.toISOString(),
     new Date(now.getTime() + SESSION_HOURS[kind] * 60 * 60 * 1000).toISOString(),
     !staff && socialVerified ? 1 : 0,
-    subjectId,
-    version,
+    ...subject.values,
   ).run();
   if (!result.meta.changes) return null;
   return {

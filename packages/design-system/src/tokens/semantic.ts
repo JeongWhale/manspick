@@ -44,7 +44,11 @@ export const semanticTokens = {
       purpleLabel: primitiveTokens.color.purple300,
       pink: primitiveTokens.color.pink400,
     },
-    brand: { kakao: primitiveTokens.color.kakaoYellow, googleButton: primitiveTokens.color.white },
+    brand: {
+      kakao: primitiveTokens.color.kakaoYellow,
+      naver: primitiveTokens.color.naverGreen,
+      googleButton: primitiveTokens.color.white,
+    },
   },
   font: primitiveTokens.font,
   space: primitiveTokens.space,

@@ -49,13 +49,23 @@ export const Default: Story = {
 export const Variants: Story = {
   render: () => (
     <Stack>
-      {(['primary', 'secondary', 'kakao', 'ghost', 'danger'] as const).map((variant) => (
+      {(['primary', 'secondary', 'kakao', 'naver', 'ghost', 'danger'] as const).map((variant) => (
         <Button
           key={variant}
           variant={variant}
-          leadingIcon={variant === 'kakao' ? <Icon name="ri/kakao-talk-fill" /> : undefined}
+          leadingIcon={
+            variant === 'kakao' ? (
+              <Icon name="ri/kakao-talk-fill" />
+            ) : variant === 'naver' ? (
+              <Icon name="si/naver" size={16} />
+            ) : undefined
+          }
         >
-          {variant === 'kakao' ? '카카오로 문의하기' : variant}
+          {variant === 'kakao'
+            ? '카카오로 문의하기'
+            : variant === 'naver'
+              ? '네이버 로그인'
+              : variant}
         </Button>
       ))}
     </Stack>
