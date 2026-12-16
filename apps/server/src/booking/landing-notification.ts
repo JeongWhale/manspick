@@ -1,9 +1,9 @@
-// 루시페이먼츠 승인·취소 통보의 가맹점, 서명, 주문 금액을 확인하고 운영 로그에 남깁니다.
+// 루시페이먼츠 승인·취소 통보의 가맹점, 서명, 주문 금액을 확인하고 최초 승인을 예약으로 접수합니다.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, parseLandingOrderCode } from '@manspick/domain';
 import { jsonBody } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
-import { approveLandingCheckout } from './landing-attribution.ts';
+import { approveLandingOrder } from './landing-booking.ts';
 
 function field(value: unknown) {
   return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
@@ -56,9 +56,9 @@ export async function acceptLandingNotification(request: Request, env: Env) {
     throw new DomainError('INVALID_ORDER', '통보된 주문 구성을 확인할 수 없습니다.');
   if (Number(approved) !== order.amount || Number(signedAmount) > order.amount)
     throw new DomainError('AMOUNT_MISMATCH', '통보 금액이 주문 구성과 다릅니다.', 409);
-  // 결제창을 발급한 주문과 일치하는 최초 승인을 기록합니다. 이후 취소 시에도 최초 승인 시점은 유지합니다.
+  // 결제창을 발급한 주문과 일치하는 최초 승인을 기록하고 예약을 만듭니다. 이후 취소 시에도 최초 승인 시점은 유지합니다.
   if (field(body.status).toUpperCase() === 'APPROVE') {
-    await approveLandingCheckout(env, orderNo, tid, order);
+    await approveLandingOrder(env, 'lucy', orderNo, tid, order);
   }
   console.info(
     JSON.stringify({

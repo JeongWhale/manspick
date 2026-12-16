@@ -20,6 +20,8 @@ const buyer = {
   name: '테스트',
   tel: '010-0000-0000',
   mobile: true,
+  termsConsent: true,
+  privacyConsent: true,
 };
 
 function post(

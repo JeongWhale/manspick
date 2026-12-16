@@ -12,6 +12,9 @@ export type LandingCheckoutRequestDTO = LandingSelection & {
   name: string;
   tel: string;
   mobile: boolean;
+  /** 이용약관·취소환불 규정과 개인정보 수집·이용 필수 동의 */
+  termsConsent: true;
+  privacyConsent: true;
   provider?: LandingPaymentProvider;
   sessionId?: string;
   device?: 'mobile' | 'desktop';

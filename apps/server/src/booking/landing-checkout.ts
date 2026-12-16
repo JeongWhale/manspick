@@ -1,4 +1,4 @@
-// 원본 결제사 노출 설정에 따라 결제창을 발급하고 검증된 견적을 방문 통계에 연결합니다.
+// 원본 결제사 노출 설정에 따라 결제창을 발급하고 구매자와 검증된 견적을 승인·방문 통계에 연결합니다.
 import type {
   LandingCheckoutResultDTO,
   LandingPaymentProvider,
@@ -6,6 +6,7 @@ import type {
 } from '@manspick/contracts';
 import { buildLandingOrder, DomainError, type LandingOrder } from '@manspick/domain';
 import { attributeLandingCheckout } from './landing-attribution.ts';
+import { recordLandingOrder } from './landing-booking.ts';
 import { jsonBody } from '../http/input.ts';
 import { localDemo, type Env } from '../runtime/env.ts';
 import { issueKovan, kovanConfig } from './landing-kovan.ts';
@@ -85,14 +86,17 @@ export async function issueLandingCheckout(
   if (!order) throw new DomainError('INVALID_ORDER', '주문 구성을 확인할 수 없습니다.');
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   const phone = typeof input.tel === 'string' ? input.tel.replace(/[ -]/g, '') : '';
-  if (!name || name.length > 30 || !/^\d{10,11}$/.test(phone))
-    throw new DomainError('INVALID_BUYER', '이름과 연락처를 확인해주세요.');
+  if (!name || name.length > 30 || !/^01\d{8,9}$/.test(phone))
+    throw new DomainError('INVALID_BUYER', '이름과 휴대전화 번호를 확인해주세요.');
+  if (input.termsConsent !== true || input.privacyConsent !== true)
+    throw new DomainError('CONSENT_REQUIRED', '이용약관과 개인정보 수집·이용에 동의해주세요.');
 
   const result = await issuePayment(
     env,
     { order, origin, name, phone, mobile: input.mobile === true },
     input.provider,
   );
+  await recordLandingOrder(env, result.provider, result.orderNo, order, { name, phone });
   if (result.provider === 'kovan' || lucyConfig(env)?.base === lucyProduction)
     await attributeLandingCheckout(env, result.orderNo, order, input.sessionId);
   console.info(

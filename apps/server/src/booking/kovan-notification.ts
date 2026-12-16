@@ -1,7 +1,7 @@
-// 코밴의 승인·취소 통보와 브라우저 복귀를 검증하고 승인 통보만 방문 성과에 반영합니다.
+// 코밴의 승인·취소 통보와 브라우저 복귀를 검증하고 서명된 승인 통보만 예약과 방문 성과에 반영합니다.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, parseLandingOrderCode } from '@manspick/domain';
-import { approveLandingCheckout } from './landing-attribution.ts';
+import { approveLandingOrder } from './landing-booking.ts';
 import { jsonBody } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 
@@ -50,7 +50,7 @@ async function kovanResult(request: Request, env: Env) {
 export async function acceptKovanNotification(request: Request, env: Env) {
   const { orderNo, tid, verified, canceled, approval } = await kovanResult(request, env);
   if (verified && approval) {
-    await approveLandingCheckout(env, orderNo, 'kovan:' + tid, approval);
+    await approveLandingOrder(env, 'kovan', orderNo, 'kovan:' + tid, approval);
   }
   console.info(
     JSON.stringify({

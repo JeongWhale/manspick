@@ -156,6 +156,9 @@ export function CheckoutForm({ order }: { order: LandingOrder }) {
         name: name.trim(),
         tel: phone.replace(/\D/g, ''),
         mobile,
+        // 두 필수 동의 체크박스를 통과한 제출만 결제창을 요청합니다.
+        termsConsent: true,
+        privacyConsent: true,
         provider,
         ...attribution,
       };

@@ -28,7 +28,7 @@ erDiagram
 
 - 현재 앱이 촬영(`shoots`)을 생성할 때 DB 트리거가 같은 ID의 주문과 예약을 함께 생성한다. DB 제약만 보면 주문당 예약은 최대 1건이다. 보드의 ‘일정 대기’도 예약은 이미 있고 확정 일정이 비어 있는 상태다. [주문·예약 생성 트리거](../infra/migrations/0020_remove_retouch_workflow.sql) · [일정 확정](../apps/server/src/shoots/commands/schedule-confirmation.ts)
 - `orders`와 `order_items`에는 구매 당시 상품명, 수량, 가격을 보관한다. 고객이 외부 플랫폼에서 실제 지불했다고 입력한 금액은 `payments.amount`에 보관하므로 카탈로그 주문 금액과 다를 수 있다. 외부 판매 경로와 플랫폼 닉네임은 주문에, 인증한 소셜 계정은 고객에 연결한다. 인증 전에는 주문의 `customer_id`가 비어 있을 수 있다. [예약 접수](../apps/server/src/booking/start.ts)
-- 접수 경로에 따라 외부 플랫폼 선결제, 직원이 등록한 선결제(`prepaid_registration`), 모의 결제 승인(`test_checkout`)을 구분한다. 이 경로로 접수한 신규 예약은 기본 결제 확인과 설문 대기 상태로 저장된다. 운영 랜딩 결제창의 발급·승인 연결은 별도의 `landing_checkout_attributions`에서 확인한다. [선결제 전환](../infra/migrations/0033_prepaid_bookings.sql) · [랜딩 결제 연결](../apps/server/src/booking/landing-attribution.ts)
+- 접수 경로에 따라 외부 플랫폼 선결제, 직원이 등록한 선결제(`prepaid_registration`), 모의 결제 승인(`test_checkout`)을 구분한다. 이 경로로 접수한 신규 예약은 기본 결제 확인과 설문 대기 상태로 저장된다. 운영 랜딩 결제창의 발급·승인 연결은 별도의 `landing_checkout_attributions`에서 확인한다. 랜딩 결제는 발급 시 구매자·주문 구성·필수 동의를 `landing_orders`에 저장하고, 검증된 최초 승인으로 만든 예약을 `shoot_id`로 연결한다. 주문의 `customer_id`는 소셜 계정 인증 전이므로 비워 두고, 판매 목록에 없는 랜딩 옵션은 예약 프로필의 주문 구성에 남긴다. [랜딩 주문](../infra/migrations/0035_landing_orders.sql) [선결제 전환](../infra/migrations/0033_prepaid_bookings.sql) · [랜딩 결제 연결](../apps/server/src/booking/landing-attribution.ts)
 
 ## 업무별 테이블 찾기
 
@@ -41,7 +41,7 @@ erDiagram
 | 촬영 예약·배정   | `shoots`, `bookings`, `booking_time_options`, `booking_confirmations`, `booking_staff`, `slots`, `director_availability`, `director_days_off`, `director_item_skills`, `director_package_skills`       |
 | 준비·현장        | `booking_surveys`, `shoot_workspace`, `shoot_briefs`, `booking_tasks`, `booking_notes`, `shoot_places`, `neighborhoods`, `shoot_addons`, `shoot_sessions`, `guide_checks`, `uploads`, `booking_photos` |
 | 안내·변경 이력   | `message_templates`, `notifications`, `booking_notices`, `booking_link_notifications`, `staff_notifications`, `shoot_kakao_messages`, `solapi_deliveries`, `booking_events`, `audit_events`            |
-| 설정·캠페인·분석 | `settings`, `settings_history`, `template_settings`, `campaigns`, `campaign_entries`, `campaign_claims`, `analytics_events`, `landing_checkout_attributions`, `mutation_guards`                        |
+| 설정·캠페인·분석 | `settings`, `settings_history`, `template_settings`, `campaigns`, `campaign_entries`, `campaign_claims`, `analytics_events`, `landing_checkout_attributions`, `landing_orders`, `mutation_guards`      |
 
 ## 운영 시 확인할 관계
 

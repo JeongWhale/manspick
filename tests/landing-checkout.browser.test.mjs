@@ -77,6 +77,8 @@ test(
             name: '테스트',
             tel: '01000000000',
             mobile: width === 390,
+            termsConsent: true,
+            privacyConsent: true,
           });
           const response =
             width === 390
