@@ -4,7 +4,11 @@ import { DomainError } from '@manspick/domain';
 import { Public } from '../http/access.ts';
 import { ApiContext, type RequestContext } from '../http/context.ts';
 import { success } from '../http/responses.ts';
-import { issueLandingCheckout, landingPaymentProviders } from './landing-checkout.ts';
+import {
+  issueLandingCheckout,
+  landingPaymentProviders,
+  landingViewer,
+} from './landing-checkout.ts';
 import { acceptLandingNotification } from './landing-notification.ts';
 import { acceptKovanNotification, kovanReturn } from './kovan-notification.ts';
 
@@ -20,6 +24,13 @@ export class LandingPaymentController {
   providers(@ApiContext() { request, env }: RequestContext) {
     requireLanding(request);
     return success(landingPaymentProviders(env));
+  }
+
+  // 상단바 로그인 상태와 결제 화면의 회원 정보 자동 채움에 씁니다. 로그인하지 않았어도 오류 없이 응답합니다.
+  @Get('viewer')
+  async viewer(@ApiContext() { request, env }: RequestContext) {
+    requireLanding(request);
+    return success(await landingViewer(request, env));
   }
 
   @Post('checkout')

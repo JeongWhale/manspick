@@ -1,14 +1,11 @@
-// 링크에서 선택한 상품과 옵션을 읽어 서버에서 주문 요약을 만듭니다.
+// 링크에서 선택한 상품과 옵션을 읽어 서버에서 주문을 만들고 Figma ⑦(회원)·⑦-g(비회원, guest=1) 결제 화면을 보여줍니다.
 import Link from 'next/link';
-import { AppBar, AppBarBrand } from '@manspick/design-system/components/app-bar';
-import { InfoRow } from '@manspick/design-system/patterns/info-row';
+import { AppBar } from '@manspick/design-system/components/app-bar';
+import { manspickWordmark } from '@manspick/design-system/assets';
 import { buildLandingOrder } from '@manspick/domain';
-import { money } from '@manspick/web/format';
 import { CheckoutForm } from '../../features/checkout/checkout-form';
 import styles from '../../features/checkout/checkout.module.css';
-import { marketingIncludes } from '../../features/package-quiz/marketing-offers';
 import { pageMetadata } from '../../features/seo';
-import { kakaoUrl } from '../../features/site';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -36,50 +33,33 @@ export default async function CheckoutPage({
       <AppBar
         className={styles.bar}
         brand={
-          <Link href="/" aria-label="맨즈픽 홈">
-            <AppBarBrand />
+          <Link href="/" aria-label="맨즈픽 홈" className={styles.brand}>
+            <img src={manspickWordmark} alt="MANSPICK" width={118} height={15} />
           </Link>
         }
         actions={
-          <Link href={order ? `/recommend?pkg=${order.pkg}` : '/recommend'}>
+          <Link className={styles.back} href={order ? `/recommend?pkg=${order.pkg}` : '/recommend'}>
             ← 구성 다시 고르기
           </Link>
         }
       />
-      <main className={styles.main} id="main-content">
-        <h1>결제하기</h1>
-        <noscript>
-          <a href={kakaoUrl} className={styles.kakao}>
-            카카오톡으로 예약하기
-          </a>
-        </noscript>
-        {order ? (
-          <div className={styles.grid}>
-            <aside className={styles.card} aria-label="주문 내용">
-              <h2>주문 내용</h2>
-              <InfoRow label={`${order.pack.name} 패키지`} value={money(order.pack.price)} />
-              <ul className={styles.includes}>
-                {marketingIncludes[order.pkg].map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              {order.lines.length > 0 && <h3>추가 옵션</h3>}
-              {order.lines.map((line) => (
-                <InfoRow key={line.id} label={line.label} value={`+${money(line.price)}`} />
-              ))}
-              <InfoRow label="총 결제 금액" value={<strong>{money(order.amount)}</strong>} />
-            </aside>
-            <CheckoutForm key={order.code} order={order} />
+      {order ? (
+        <CheckoutForm key={order.code} order={order} guest={query.guest === '1'} />
+      ) : (
+        <main className={styles.main} id="main-content">
+          <div className={styles.head}>
+            <h1>결제하기</h1>
           </div>
-        ) : (
           <div className={styles.card}>
-            <p>선택된 구성이 없습니다. 먼저 나에게 맞는 패키지를 골라 주세요.</p>
+            <p className={styles.body}>
+              선택된 구성이 없습니다. 먼저 나에게 맞는 패키지를 골라 주세요.
+            </p>
             <Link className={styles.primaryLink} href="/recommend">
               맞춤 패키지 찾기
             </Link>
           </div>
-        )}
-      </main>
+        </main>
+      )}
       <footer className={styles.footer}>
         <p>맨즈픽(MANSPICK) · 대표 정현욱 · 사업자등록번호 804-18-02180</p>
         <p>

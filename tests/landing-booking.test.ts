@@ -21,7 +21,7 @@ const lucy = {
 const buyer = {
   pkg: 'hybrid',
   'clothes-rental': 2,
-  addons: ['hair', 'dslr'],
+  addons: ['hair', 'shopping'],
   name: '랜딩구매자',
   tel: '010-7777-1234',
   mobile: false,
@@ -94,7 +94,7 @@ test('landing checkout requires both consents and stores the buyer for its issue
     {
       order_no: orderNo,
       provider: 'kovan',
-      order_code: 'hybrid|2|0|hair,dslr',
+      order_code: 'hybrid|2|0|hair,shopping',
       amount,
       buyer_name: '랜딩구매자',
       buyer_phone: '01077771234',
@@ -106,6 +106,9 @@ test('landing checkout requires both consents and stores the buyer for its issue
       shoot_id: null,
       booking_error: null,
       customer_id: null,
+      cancelled_amount: 0,
+      cancelled_at: null,
+      service_notification_consent: 0,
     },
   );
 });
@@ -116,7 +119,7 @@ test('a verified Kovan approval books the buyer once and directors see the custo
   context.mock.method(console, 'info', () => {});
   const live = { ...env, ...kovan };
   const { orderNo, amount, form } = await kovanCheckout(live);
-  assert.equal(amount, 160000 + 25000 * 2 + 70000 + 120000);
+  assert.equal(amount, 160000 + 25000 * 2 + 70000 + 100000);
   const approval = kovanApproval(orderNo, form.fields);
   const shoots = db.prepare('SELECT COUNT(*) AS n FROM shoots');
   const before = shoots.get()?.n;
@@ -189,6 +192,7 @@ test('a verified Kovan approval books the buyer once and directors see the custo
     [
       { addon_id: 'hair', quantity: 1, unit_price: 70000 },
       { addon_id: 'rental', quantity: 2, unit_price: 25000 },
+      { addon_id: 'shopping', quantity: 1, unit_price: 100000 },
     ],
   );
   const profile = JSON.parse(
@@ -200,7 +204,7 @@ test('a verified Kovan approval books the buyer once and directors see the custo
   assert.equal(profile.bookingName, '랜딩구매자');
   assert.equal(profile.privacyConsent, true);
   assert.equal(profile.landingOrder.orderNo, orderNo);
-  assert.ok(profile.landingOrder.lines.some((line: { id: string }) => line.id === 'dslr'));
+  assert.ok(profile.landingOrder.lines.some((line: { id: string }) => line.id === 'shopping'));
 
   // 디렉터 계정은 관리 화면의 고객 목록·고객 상세·보드에서 새 고객을 확인합니다.
   const session = await createSession(
@@ -275,7 +279,7 @@ test('a signed Lucy approval books its issued order and a busy phone is flagged 
   }
   function notify(orderNo: string, tid: string) {
     const signature = createHmac('sha256', lucy.LUCY_NOTI_SECRET)
-      .update([lucy.LUCY_MID, tid, 'auth', '85000', '20261216'].join('|'))
+      .update([lucy.LUCY_MID, tid, 'auth', '95000', '20261216'].join('|'))
       .digest('hex');
     return landing(live, 'notify', {
       mid: lucy.LUCY_MID,
@@ -284,7 +288,7 @@ test('a signed Lucy approval books its issued order and a busy phone is flagged 
       status: 'APPROVE',
       order_no: orderNo,
       reserved_index_1: 'one|0|0|',
-      approve_amount: '85000',
+      approve_amount: '95000',
       approve_date: '2026-12-16',
       signature,
     });
@@ -309,7 +313,38 @@ test('a signed Lucy approval books its issued order and a busy phone is flagged 
       "SELECT p.provider,p.amount FROM payments p JOIN landing_orders l ON l.shoot_id=p.shoot_id WHERE l.order_no=? AND p.kind='base'",
     )
     .get(first);
-  assert.deepEqual({ ...payment }, { provider: 'lucy', amount: 85000 });
+  assert.deepEqual({ ...payment }, { provider: 'lucy', amount: 95000 });
+
+  // 같은 서명의 전액 취소 통보는 재전송돼도 한 번만 반영하고 예약을 취소합니다.
+  const cancelSignature = createHmac('sha256', lucy.LUCY_NOTI_SECRET)
+    .update([lucy.LUCY_MID, 'lucy-1', 'auth', '95000', '20261217'].join('|'))
+    .digest('hex');
+  const cancel = {
+    mid: lucy.LUCY_MID,
+    tid: 'lucy-1',
+    auth_no: 'auth',
+    status: 'CANCEL',
+    order_no: first,
+    reserved_index_1: 'one|0|0|',
+    approve_amount: '95000',
+    approve_date: '2026-12-16',
+    cancel_amount: '95000',
+    cancel_date: '2026-12-17',
+    signature: cancelSignature,
+  };
+  for (let i = 0; i < 2; i++) assert.equal((await landing(live, 'notify', cancel)).status, 200);
+  assert.deepEqual(
+    {
+      ...db
+        .prepare(
+          `SELECT s.status,p.cancelled_amount FROM landing_orders l JOIN shoots s ON s.id=l.shoot_id
+           JOIN payments p ON p.shoot_id=s.id AND p.kind='base' WHERE l.order_no=?`,
+        )
+        .get(first),
+    },
+    { status: 'cancelled', cancelled_amount: 95000 },
+  );
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM landing_order_cancellations').get()?.n, 1);
 });
 
 test('a member who joined with the same phone gets the landing order linked to the account', async (context) => {
@@ -336,4 +371,236 @@ test('a member who joined with the same phone gets the landing order linked to t
     { ...linked },
     { landing: 'member-1', shoot: 'member-1', member: 'member-1', name: '회원' },
   );
+});
+
+function kovanCancel(orderNo: string, orgTid: string, tid: string, amount: number) {
+  return {
+    RESULT_CODE: 'EC0000',
+    TID: tid,
+    ORG_TID: orgTid,
+    ORDERNO: orderNo,
+    MID: kovan.KOVAN_MID,
+    CANCEL_AMT: String(amount),
+    CHECK_HASH: createHmac('sha256', kovan.KOVAN_API_KEY)
+      .update('EC0000' + tid + orderNo)
+      .digest('base64'),
+  };
+}
+
+test('landing order numbers follow MP-YYYYMMDD-NNN and count up within the day', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  const live = { ...env, ...kovan };
+  const first = await kovanCheckout(live);
+  const second = await kovanCheckout(live);
+  assert.match(first.orderNo, /^MP-\d{8}-001$/);
+  assert.equal(second.orderNo, first.orderNo.replace(/-001$/, '-002'));
+  assert.equal(first.form.fields.orderno, first.orderNo);
+});
+
+test('a verified full Kovan cancellation cancels the booking once and records the payment', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  const live = { ...env, ...kovan };
+  const { orderNo, amount, form } = await kovanCheckout(live);
+  assert.equal(
+    (await landing(live, 'kovan-notify', kovanApproval(orderNo, form.fields), true)).status,
+    200,
+  );
+  const shootId = String(
+    db.prepare('SELECT shoot_id FROM landing_orders WHERE order_no=?').get(orderNo)?.shoot_id,
+  );
+  db.prepare(
+    "INSERT INTO slots(id,director_id,date,time,shoot_id) VALUES('slot-pg',(SELECT id FROM staff WHERE role='director' LIMIT 1),'2027-01-05','11:00',?)",
+  ).run(shootId);
+
+  // 서명이 없거나 다른 원거래의 취소는 반영하지 않습니다.
+  const unsigned = { ...kovanCancel(orderNo, 'kovan-tid-1', 'cancel-1', amount), CHECK_HASH: '' };
+  assert.equal((await landing(live, 'kovan-notify', unsigned, true)).status, 200);
+  const other = kovanCancel(orderNo, 'other-tid', 'cancel-x', amount);
+  assert.equal((await landing(live, 'kovan-notify', other, true)).status, 200);
+  assert.equal(
+    db.prepare('SELECT status FROM shoots WHERE id=?').get(shootId)?.status,
+    'survey_pending',
+  );
+
+  const cancel = kovanCancel(orderNo, 'kovan-tid-1', 'cancel-1', amount);
+  for (let i = 0; i < 2; i++)
+    assert.equal((await landing(live, 'kovan-notify', cancel, true)).status, 200);
+  assert.deepEqual(
+    { ...db.prepare('SELECT status,cancelled_reason FROM shoots WHERE id=?').get(shootId) },
+    { status: 'cancelled', cancelled_reason: '결제사 취소 통보' },
+  );
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM slots WHERE shoot_id=?').get(shootId)?.n, 0);
+  assert.deepEqual(
+    {
+      ...db
+        .prepare(
+          'SELECT state,cancelled_amount,cancelled_at IS NOT NULL AS cancelled FROM payments WHERE shoot_id=?',
+        )
+        .get(shootId),
+    },
+    { state: 'confirmed', cancelled_amount: amount, cancelled: 1 },
+  );
+  assert.equal(
+    db.prepare('SELECT cancelled_amount FROM landing_orders WHERE order_no=?').get(orderNo)
+      ?.cancelled_amount,
+    amount,
+  );
+  assert.equal(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM timeline WHERE shoot_id=? AND to_status='cancelled' AND actor_id='system'",
+      )
+      .get(shootId)?.n,
+    1,
+  );
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM landing_order_cancellations').get()?.n, 1);
+});
+
+test('a partial cancellation keeps the booking, and a cancellation before approval blocks it', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  const live = { ...env, ...kovan };
+  const paid = await kovanCheckout(live);
+  await landing(live, 'kovan-notify', kovanApproval(paid.orderNo, paid.form.fields), true);
+  const partial = kovanCancel(paid.orderNo, 'kovan-tid-1', 'cancel-p', 50000);
+  assert.equal((await landing(live, 'kovan-notify', partial, true)).status, 200);
+  const booked = db
+    .prepare('SELECT shoot_id,cancelled_amount,cancelled_at FROM landing_orders WHERE order_no=?')
+    .get(paid.orderNo);
+  assert.equal(booked?.cancelled_amount, 50000);
+  assert.equal(booked?.cancelled_at, null);
+  assert.equal(
+    db.prepare('SELECT status FROM shoots WHERE id=?').get(String(booked?.shoot_id))?.status,
+    'survey_pending',
+  );
+  assert.match(
+    String(
+      db
+        .prepare("SELECT reason FROM timeline WHERE shoot_id=? AND reason LIKE '%부분 취소%'")
+        .get(String(booked?.shoot_id))?.reason,
+    ),
+    /부분 취소 50,000원/,
+  );
+
+  const early = await kovanCheckout(live, { tel: '010-5555-1234' });
+  const cancel = kovanCancel(early.orderNo, 'kovan-tid-2', 'cancel-e', early.amount);
+  assert.equal((await landing(live, 'kovan-notify', cancel, true)).status, 200);
+  const approval = kovanApproval(early.orderNo, early.form.fields, 'kovan-tid-2');
+  assert.equal((await landing(live, 'kovan-notify', approval, true)).status, 200);
+  assert.equal(
+    db.prepare('SELECT shoot_id FROM landing_orders WHERE order_no=?').get(early.orderNo)?.shoot_id,
+    null,
+  );
+});
+
+test('a signed-in member pays with the verified account and the order is linked to it', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  const live = { ...env, ...kovan };
+  db.prepare(
+    "INSERT INTO customers(id,name,phone) VALUES('member-1','회원고객','01044445555')",
+  ).run();
+  db.prepare(
+    "INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject) VALUES('sa-1','member-1','kakao','kakao-subject')",
+  ).run();
+  const session = await createSession(
+    new Request(site + '/api/pay/checkout'),
+    live,
+    {
+      kind: 'customer',
+      id: 'member-1',
+      customerId: 'member-1',
+      name: '회원고객',
+      role: 'customer',
+    },
+    0,
+  );
+  const cookie = String(session?.cookie).split(';')[0]!;
+  const viewer = await handleRequest(
+    new Request(site + '/api/pay/viewer', {
+      headers: { 'X-Manspick-Surface': 'landing', Cookie: cookie },
+    }),
+    live,
+  );
+  assert.deepEqual(((await viewer.json()) as { data: unknown }).data, {
+    signedIn: true,
+    member: { name: '회원고객', phone: '01044445555' },
+  });
+  const guest = await handleRequest(
+    new Request(site + '/api/pay/viewer', { headers: { 'X-Manspick-Surface': 'landing' } }),
+    live,
+  );
+  assert.deepEqual(((await guest.json()) as { data: unknown }).data, {
+    signedIn: false,
+    member: null,
+  });
+
+  const response = await handleRequest(
+    new Request(site + '/api/pay/checkout', {
+      method: 'POST',
+      headers: {
+        'X-Manspick-Surface': 'landing',
+        Origin: site,
+        'Content-Type': 'application/json',
+        Cookie: cookie,
+      },
+      body: JSON.stringify({ ...buyer, provider: 'kovan', name: '다른이름', tel: '01099998888' }),
+    }),
+    live,
+  );
+  assert.equal(response.status, 200);
+  const { data } = (await response.json()) as {
+    data: { orderNo: string; form: { fields: Record<string, string> } };
+  };
+  assert.deepEqual(
+    {
+      ...db
+        .prepare('SELECT buyer_name,buyer_phone,customer_id FROM landing_orders WHERE order_no=?')
+        .get(data.orderNo),
+    },
+    { buyer_name: '회원고객', buyer_phone: '01044445555', customer_id: 'member-1' },
+  );
+  await landing(live, 'kovan-notify', kovanApproval(data.orderNo, data.form.fields), true);
+  const shootId = String(
+    db.prepare('SELECT shoot_id FROM landing_orders WHERE order_no=?').get(data.orderNo)?.shoot_id,
+  );
+  assert.equal(
+    db.prepare('SELECT customer_id FROM shoots WHERE id=?').get(shootId)?.customer_id,
+    'member-1',
+  );
+  assert.equal(
+    db.prepare('SELECT customer_id FROM orders WHERE id=?').get(shootId)?.customer_id,
+    'member-1',
+  );
+});
+
+test('a guest checkout keeps the service notification consent for the booking', async (context) => {
+  const { env, db } = setup();
+  context.after(() => db.close());
+  context.mock.method(console, 'info', () => {});
+  const live = { ...env, ...kovan };
+  const { orderNo, form } = await kovanCheckout(live, { serviceNotificationConsent: true });
+  assert.equal(
+    db
+      .prepare('SELECT service_notification_consent AS c FROM landing_orders WHERE order_no=?')
+      .get(orderNo)?.c,
+    1,
+  );
+  await landing(live, 'kovan-notify', kovanApproval(orderNo, form.fields), true);
+  const shootId = String(
+    db.prepare('SELECT shoot_id FROM landing_orders WHERE order_no=?').get(orderNo)?.shoot_id,
+  );
+  const profile = JSON.parse(
+    String(
+      db.prepare('SELECT profile_json FROM shoot_workspace WHERE shoot_id=?').get(shootId)
+        ?.profile_json,
+    ),
+  );
+  assert.equal(profile.serviceNotificationConsent, true);
 });

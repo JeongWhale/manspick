@@ -65,11 +65,11 @@ test('inactive or unavailable packages are never recommended or directly selecte
     assert.equal(directPackage(value, limited), undefined);
 });
 
-test('consultation prices and all seven source options remain separate from booking catalog', () => {
+test('consultation prices and the four sold options remain separate from booking catalog', () => {
   assert.deepEqual(
     marketingPackages.map((p) => [p.id, p.price]),
     [
-      ['one', 85000],
+      ['one', 95000],
       ['hybrid', 160000],
       ['allday', 500000],
     ],
@@ -79,11 +79,8 @@ test('consultation prices and all seven source options remain separate from book
     [
       ['rental', 25000],
       ['outfit', 50000],
-      ['lecture', 50000],
       ['hair', 70000],
-      ['ai', 70000],
       ['shopping', 100000],
-      ['dslr', 120000],
     ],
   );
   assert.equal(

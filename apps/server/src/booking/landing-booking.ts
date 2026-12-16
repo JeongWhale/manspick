@@ -17,9 +17,12 @@ type LandingOrderRow = {
   order_no: string;
   buyer_name: string;
   buyer_phone: string;
+  customer_id: string | null;
+  service_notification_consent: number;
   transaction_id: string | null;
   approved_at: string | null;
   shoot_id: string | null;
+  cancelled_at: string | null;
 };
 
 export async function recordLandingOrder(
@@ -27,19 +30,26 @@ export async function recordLandingOrder(
   provider: LandingProvider,
   orderNo: string,
   order: LandingOrder,
-  buyer: { name: string; phone: string },
+  buyer: {
+    name: string;
+    phone: string;
+    customerId?: string | null;
+    serviceNotificationConsent?: boolean;
+  },
 ) {
   // 구매자를 저장하지 못하면 승인 후 예약을 만들 수 없으므로 결제창을 넘기지 않습니다.
   await statement(
     env,
-    `INSERT INTO landing_orders(order_no,provider,order_code,amount,buyer_name,buyer_phone,terms_consent,privacy_consent)
-     VALUES(?,?,?,?,?,?,1,1)`,
+    `INSERT INTO landing_orders(order_no,provider,order_code,amount,buyer_name,buyer_phone,terms_consent,privacy_consent,customer_id,service_notification_consent)
+     VALUES(?,?,?,?,?,?,1,1,?,?)`,
     orderNo,
     provider,
     order.code,
     order.amount,
     buyer.name,
     buyer.phone,
+    buyer.customerId ?? null,
+    buyer.serviceNotificationConsent ? 1 : 0,
   ).run();
 }
 
@@ -51,7 +61,7 @@ async function issuedOrder(
 ) {
   return first<LandingOrderRow>(
     env,
-    `SELECT order_no,buyer_name,buyer_phone,transaction_id,approved_at,shoot_id FROM landing_orders
+    `SELECT order_no,buyer_name,buyer_phone,customer_id,service_notification_consent,transaction_id,approved_at,shoot_id,cancelled_at FROM landing_orders
      WHERE order_no=? AND provider=? AND order_code=? AND amount=?`,
     orderNo,
     provider,
@@ -101,7 +111,7 @@ async function createBooking(
     marketingConsent: false,
     privacyConsent: true,
     termsConsent: true,
-    serviceNotificationConsent: false,
+    serviceNotificationConsent: row.service_notification_consent === 1,
     landingOrder: { orderNo: row.order_no, lines: order.lines },
   };
   await batch(env, [
@@ -122,8 +132,9 @@ async function createBooking(
     statement(
       env,
       `INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount)
-       VALUES(?,(SELECT id FROM customers WHERE phone=?),?,'survey_pending',?,?,?)`,
+       VALUES(?,COALESCE(?,(SELECT id FROM customers WHERE phone=?)),?,'survey_pending',?,?,?)`,
       shootId,
+      row.customer_id,
       row.buyer_phone,
       // 기존 NOT NULL UNIQUE 열에 SHA-256 해시와 일치할 수 없는 미발급 값을 둡니다.
       'unissued:' + shootId,
@@ -152,12 +163,13 @@ async function createBooking(
         item.itemId,
       ),
     ),
-    // 결제한 번호가 이미 휴대전화 인증을 마친 회원이면 회원 주문으로, 아니면 비회원 주문으로 둡니다.
+    // 로그인한 회원이 결제했거나 결제한 번호가 이미 휴대전화 인증을 마친 회원이면 회원 주문으로, 아니면 비회원 주문으로 둡니다.
     statement(
       env,
-      `UPDATE orders SET sales_channel='pg',customer_id=(SELECT c.id FROM customers c WHERE c.phone=?
+      `UPDATE orders SET sales_channel='pg',customer_id=COALESCE(?,(SELECT c.id FROM customers c WHERE c.phone=?
         AND (EXISTS(SELECT 1 FROM customer_social_accounts a WHERE a.customer_id=c.id)
-          OR EXISTS(SELECT 1 FROM customer_credentials k WHERE k.customer_id=c.id))) WHERE id=?`,
+          OR EXISTS(SELECT 1 FROM customer_credentials k WHERE k.customer_id=c.id)))) WHERE id=?`,
+      row.customer_id,
       row.buyer_phone,
       shootId,
     ),
@@ -221,6 +233,8 @@ export async function approveLandingOrder(
   const row = await issuedOrder(env, provider, orderNo, order);
   if (!row) return null;
   if (row.shoot_id) return row.shoot_id;
+  // 승인 통보보다 전액 취소 통보가 먼저 반영된 주문은 예약으로 만들지 않습니다.
+  if (row.cancelled_at) return null;
   if (row.transaction_id && row.transaction_id !== tid) return null;
   // 다른 주문에 이미 연결된 거래 번호는 다시 사용하지 않습니다.
   if (

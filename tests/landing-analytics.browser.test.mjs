@@ -57,7 +57,14 @@ test(
         ].sort(),
       }));
       assert.deepEqual(markup.sections, Object.keys(landingSectionLabels));
-      assert.deepEqual(markup.targets, Object.keys(landingTargetLabels).sort());
+      // 비회원 홈에는 회원 전용 버튼이 없고, 없어진 모바일 메뉴는 지난 기록의 이름으로만 남습니다.
+      const memberOnly = new Set(['menu', 'nav-my-shoots', 'nav-logout']);
+      assert.deepEqual(
+        markup.targets,
+        Object.keys(landingTargetLabels)
+          .filter((target) => !memberOnly.has(target))
+          .sort(),
+      );
       const pages = () => events.filter((e) => e.event === 'landing_visit');
       const exits = () => events.filter((e) => e.event === 'section_exit');
       const clicked = (section, target) =>
@@ -66,15 +73,18 @@ test(
         );
       const mobile = pages()[0];
       assert.equal(mobile.device, 'mobile');
-      await page.locator('#mobile-menu-toggle').click();
-      await page.locator('#mobile-menu a[href="#faq"]').click();
+      const lookup = page.locator('#main-nav [data-analytics-target="nav-lookup"]');
+      await lookup.evaluate((element) =>
+        element.addEventListener('click', (event) => event.preventDefault(), { once: true }),
+      );
+      await lookup.click();
+      await page
+        .locator('#faq')
+        .evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
       await page.locator('[data-analytics-target="faq-first-shoot"]').click();
       await until(
-        () =>
-          clicked('hero', 'menu') &&
-          clicked('hero', 'nav-faq') &&
-          clicked('faq', 'faq-first-shoot'),
-        'mobile navigation and FAQ clicks',
+        () => clicked('hero', 'nav-lookup') && clicked('faq', 'faq-first-shoot'),
+        'mobile header and FAQ clicks',
       );
       await page
         .locator('#how')

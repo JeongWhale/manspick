@@ -6,7 +6,9 @@ import type { AddonDTO, PackageDTO } from '@manspick/contracts';
 import { Icon } from '@manspick/design-system/icons';
 import { buildLandingOrder } from '@manspick/domain';
 import { kakaoUrl } from '../site';
+import { customerLoginUrl } from '../site/customer-app';
 import { trackConsult } from '../site/use-landing-journey';
+import { useLandingViewer } from '../site/use-landing-viewer';
 import { addonIcons } from './quiz-data';
 import { marketingQuote, marketingIncludes } from './marketing-offers';
 import styles from './package-quiz.module.css';
@@ -39,6 +41,7 @@ export function QuizResult({
   const [showIncludes, setShowIncludes] = useState(false);
   const [footerSpace, setFooterSpace] = useState(0);
   const footer = useRef<HTMLElement>(null);
+  const { viewer } = useLandingViewer();
   useEffect(() => {
     if (!footer.current) return;
     const element = footer.current;
@@ -64,6 +67,9 @@ export function QuizResult({
     if (selection[key]) checkoutQuery.set(key, String(selection[key]));
   }
   if (selection.addons.length) checkoutQuery.set('addons', selection.addons.join(','));
+  const checkoutPath = `/checkout?${checkoutQuery}`;
+  // 결제는 휴대전화 확인을 마친 회원 계정으로만 바로 들어갑니다. 예약 링크로만 로그인한 경우도 로그인 화면을 거칩니다.
+  const payHref = viewer.member ? checkoutPath : customerLoginUrl(checkoutPath);
   const includes = [...marketingIncludes[selected.id], ...order.lines.map((item) => item.label)];
 
   return (
@@ -229,17 +235,18 @@ export function QuizResult({
               href={kakaoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={styles.bookingLink}
+              className={`${styles.bookingLink} ${styles.consultLink}`}
               onClick={() => void trackConsult('result-kakao')}
             >
               이 구성으로 상담하기
               <Icon name="solar/arrow-right-linear" size={16} />
             </a>
-            {/* 원본처럼 결제 연동을 공개할 때까지 직접 결제 진입점은 숨깁니다. */}
-            <a hidden href={`/checkout?${checkoutQuery}`}>
-              바로 결제하기
-            </a>
           </div>
+          {/* Figma ④ NEW 2 · ◇ 로그인 확인: 회원이면 ⑦ 결제하기로, 아니면 ⑤ 로그인(비회원 결제 포함)으로 보냅니다. */}
+          <a className={`${styles.bookingLink} ${styles.payLink}`} href={payHref}>
+            바로 결제하기
+            <Icon name="solar/arrow-right-linear" size={16} />
+          </a>
           <p className={styles.captureHint}>
             <Icon name="solar/camera-bold" size={12} />
             화면 캡처 후 카카오톡으로 보내주세요, 선택하신 구성 그대로 안내해 드릴게요.

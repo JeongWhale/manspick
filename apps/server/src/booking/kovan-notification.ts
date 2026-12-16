@@ -1,7 +1,9 @@
-// 코밴의 승인·취소 통보와 브라우저 복귀를 검증하고 서명된 승인 통보만 예약과 방문 성과에 반영합니다.
+// 코밴의 승인·취소 통보와 브라우저 복귀를 검증하고 서명된 승인은 예약과 방문 성과에, 서명된 취소는 주문·결제·예약 상태에 반영합니다.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, parseLandingOrderCode } from '@manspick/domain';
 import { approveLandingOrder } from './landing-booking.ts';
+import { reflectLandingCancellation } from './landing-cancellation.ts';
+import { isLandingOrderNo } from './landing-order-number.ts';
 import { jsonBody } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 
@@ -19,7 +21,7 @@ async function kovanResult(request: Request, env: Env) {
     throw new DomainError('INVALID_MID', '가맹점 정보가 다릅니다.', 403);
   const { RESULT_CODE: resultCode, TID: tid, CHECK_HASH: signature } = fields;
   const orderNo = fields.ORDERNO || fields.ORDER_NO;
-  if (!resultCode || !tid || !orderNo || !/^MP\d{8}[A-Z0-9]{1,10}$/.test(orderNo))
+  if (!resultCode || !tid || !orderNo || !isLandingOrderNo(orderNo, 'kovan'))
     throw new DomainError('INVALID_NOTIFICATION', '결제 통보 항목을 확인해주세요.');
   const expected = createHmac('sha256', key)
     .update(resultCode + tid + orderNo)
@@ -33,7 +35,7 @@ async function kovanResult(request: Request, env: Env) {
     throw new DomainError('INVALID_SIGNATURE', '결제 통보 서명이 유효하지 않습니다.', 401);
   const canceled = Boolean(fields.ORG_TID) || Number(fields.CANCEL_AMT) > 0;
   if (resultCode !== 'EC0000' || canceled)
-    return { orderNo, tid, verified, canceled, approval: null };
+    return { orderNo, tid, verified, canceled, approval: null, fields };
 
   const code = fields.RESERVED01;
   const approval =
@@ -44,14 +46,32 @@ async function kovanResult(request: Request, env: Env) {
   const amount = fields.APPROAMT || fields.APPROVAMT || '';
   if (!/^\d+$/.test(amount) || Number(amount) !== approval.amount)
     throw new DomainError('AMOUNT_MISMATCH', '통보 금액이 주문 구성과 다릅니다.', 409);
-  return { orderNo, tid, verified, canceled, approval };
+  return { orderNo, tid, verified, canceled, approval, fields };
 }
 
 export async function acceptKovanNotification(request: Request, env: Env) {
-  const { orderNo, tid, verified, canceled, approval } = await kovanResult(request, env);
+  const { orderNo, tid, verified, canceled, approval, fields } = await kovanResult(request, env);
   if (verified && approval) {
     await approveLandingOrder(env, 'kovan', orderNo, 'kovan:' + tid, approval);
   }
+  // 서명된 성공 취소만 반영합니다. 원거래 번호(ORG_TID)가 승인 때 저장한 거래와 같아야 합니다.
+  const cancelAmount = fields.CANCEL_AMT ?? '';
+  const cancellation =
+    verified &&
+    canceled &&
+    fields.RESULT_CODE === 'EC0000' &&
+    fields.ORG_TID &&
+    /^\d+$/.test(cancelAmount) &&
+    Number(cancelAmount) > 0
+      ? await reflectLandingCancellation(env, {
+          provider: 'kovan',
+          orderNo,
+          transactionId: 'kovan:' + fields.ORG_TID,
+          eventKey: 'kovan:' + tid,
+          amount: Number(cancelAmount),
+          cancelledOn: (fields.CANCEL_DATE || fields.TRANDT || '').replace(/\D/g, '').slice(0, 8),
+        })
+      : undefined;
   console.info(
     JSON.stringify({
       event: 'kovan_payment_notification',
@@ -59,6 +79,7 @@ export async function acceptKovanNotification(request: Request, env: Env) {
       verified,
       canceled,
       amount: approval?.amount,
+      ...(cancellation && { cancellation }),
     }),
   );
 }

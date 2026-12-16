@@ -32,4 +32,5 @@ export type {
   LandingCheckoutResultDTO,
   LandingPaymentProvider,
   LandingPaymentProvidersDTO,
+  LandingViewerDTO,
 } from './landing-payment.ts';

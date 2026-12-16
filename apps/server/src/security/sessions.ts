@@ -35,9 +35,11 @@ export function sessionCookie(request: Request, kind: SessionKind, value: string
   return `${COOKIE[kind]}=${value}; Path=/; HttpOnly; SameSite=Lax${secure}${clear ? '; Max-Age=0' : ''}`;
 }
 
+// 고객 화면(고객 앱·랜딩)에서는 같은 브라우저의 직원 로그인을 고객으로 보지 않습니다.
 function staffSessionHash(request: Request) {
+  const surface = request.headers.get('X-Manspick-Surface');
   const token =
-    request.headers.get('X-Manspick-Surface') === 'user' ? '' : cookieValue(request, COOKIE.staff);
+    surface === 'user' || surface === 'landing' ? '' : cookieValue(request, COOKIE.staff);
   return token ? hash(token) : null;
 }
 
@@ -60,7 +62,7 @@ export async function staffSessionGuard(request: Request, staffId: string) {
   };
 }
 
-async function currentActor(request: Request, env: Env): Promise<Actor | null> {
+export async function currentActor(request: Request, env: Env): Promise<Actor | null> {
   const surface = request.headers.get('X-Manspick-Surface');
   const now = new Date().toISOString();
   const staffToken = await staffSessionHash(request);
@@ -198,8 +200,10 @@ export async function createSession(
   };
 }
 
+// 랜딩의 로그아웃은 고객 로그인만 끝내고 같은 브라우저의 직원 로그인은 건드리지 않습니다.
 export async function logout(request: Request, env: Env) {
-  for (const name of Object.values(COOKIE)) {
+  const landing = request.headers.get('X-Manspick-Surface') === 'landing';
+  for (const name of landing ? [COOKIE.customer] : Object.values(COOKIE)) {
     const token = cookieValue(request, name);
     if (token)
       await statement(
@@ -210,6 +214,7 @@ export async function logout(request: Request, env: Env) {
           : await hash(token),
       ).run();
   }
+  if (landing) return [sessionCookie(request, 'customer', '', true)];
   return [sessionCookie(request, 'staff', '', true), sessionCookie(request, 'customer', '', true)];
 }
 

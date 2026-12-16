@@ -12,7 +12,7 @@
 ## 예약·결제를 연동할 때
 
 1. 고객 앱은 `GET /catalog`와 `GET /availability`에서 상품과 시간을 조회한다. `POST /bookings`에 `name`, `phone`, `packageId`, `timeOptions: [{date, time}]`, `paymentChannel`을 보낸다. `privacyConsent`와 `serviceNotificationConsent`는 모두 `true`여야 한다. 외부 선결제 경로(`kmong`, `frip`, `soomgo`, `smartstore`)는 `platformNickname`이 필요하다. 고객 예약의 `pg` 경로는 테스트 승인 기능이 활성화되어야 하며 서버가 `testCheckoutAmountKrw`와 상품 총액을 비교한다. [예약 접수](../apps/server/src/booking/start.ts)
-2. 공개 랜딩 결제는 별도 경로다. `GET /pay/providers`로 사용 가능한 공급자를 확인한 뒤 `POST /pay/checkout`에 선택 상품·옵션, 고객 이름과 휴대전화 번호, 이용약관·개인정보 필수 동의를 보낸다. 서버는 발급한 주문의 구매자와 구성을 `landing_orders`에 저장하고, 루시는 결제 URL을, 코밴은 결제창에 제출할 폼을 반환한다. 발급한 주문과 구성·금액이 일치하는 서명된 최초 승인 통보만 비회원 고객, 주문, 일정 미정 예약(`survey_pending`), 확인된 기본 결제를 한 번 만든다. 디렉터는 배정하지 않으며 직원 화면의 보드와 고객 검색에 바로 보인다. 같은 연락처에 진행 중인 예약이 있으면 예약을 만들지 않고 주문에 `ACTIVE_BOOKING`을 표시한다. 취소 통보는 아직 예약에 반영하지 않는다. [랜딩 계약](../packages/contracts/src/landing-payment.ts) · [승인 예약 접수](../apps/server/src/booking/landing-booking.ts) · [결제 유입 기록](../apps/server/src/booking/landing-attribution.ts)
+2. 공개 랜딩 결제는 별도 경로다. `GET /pay/providers`로 사용 가능한 공급자를 확인한 뒤 `POST /pay/checkout`에 선택 상품·옵션, 고객 이름과 휴대전화 번호, 이용약관·개인정보 필수 동의를 보낸다. 서버는 발급한 주문의 구매자와 구성을 `landing_orders`에 저장하고, 루시는 결제 URL을, 코밴은 결제창에 제출할 폼을 반환한다. 발급한 주문과 구성·금액이 일치하는 서명된 최초 승인 통보만 비회원 고객, 주문, 일정 미정 예약(`survey_pending`), 확인된 기본 결제를 한 번 만든다. 디렉터는 배정하지 않으며 직원 화면의 보드와 고객 검색에 바로 보인다. 같은 연락처에 진행 중인 예약이 있으면 예약을 만들지 않고 주문에 `ACTIVE_BOOKING`을 표시한다. 주문번호는 한국 날짜 기준 `MP-YYYYMMDD-NNN`(날짜별 일련번호)이다. 랜딩과 같은 주소에서 로그인한 회원이 결제하면 서버가 계정의 이름·휴대전화 번호로 구매자를 다시 채우고 주문을 그 회원에 연결한다. 비회원은 서비스 알림(알림톡·문자) 수신 동의를 함께 보내고 주문에 남긴다. 결제사 취소 통보는 서명·원거래 번호를 확인한 뒤 통보마다 한 번만 기록한다. 결제 금액 전체가 취소되면 예약을 취소(`결제사 취소 통보`)하고 일정 칸·대기 알림·담당 디렉터를 비우며 결제에 취소 금액과 시각을 남긴다. 부분 취소는 금액만 기록하고 예약 타임라인에 확인 필요를 남긴다. 승인보다 취소가 먼저 오면 그 주문으로 예약을 만들지 않는다. [랜딩 계약](../packages/contracts/src/landing-payment.ts) · [승인 예약 접수](../apps/server/src/booking/landing-booking.ts) · [결제 유입 기록](../apps/server/src/booking/landing-attribution.ts)
 3. 고객은 `GET /bookings/:id/survey`로 읽은 설문 버전을 `revision`에 넣어 저장하거나 제출한다. 배정 디렉터는 설문 제출 후 후보 ID와 장소를 보내 일정을 확정한다. 기존 확정 변경 시에는 이전 후보 ID와 확정 시각도 보낸다. 미확정 예약에서 기존 후보가 모두 불가능해지면 고객이 `previousOptionIds`와 새 후보를 함께 제출한다. [설문·확정](../apps/server/src/shoots/booking-resources.ts) · [후보 교체](../apps/server/src/booking/replace-time-options.ts)
 4. 직원이 안내 메시지를 보내려면 먼저 `preview`로 본문·수신자를 확인하고 반환된 `previewToken`으로 `send`를 호출한다. `complete`는 수동 처리 이력을 남긴다. 내부 메모에는 16~100자 `Idempotency-Key`가 필수다. 사진 업로드에는 재시도를 위해 UUID 형식의 같은 키를 쓸 수 있다. 사진은 JPEG·PNG·WebP, 장당 최대 10MB다. [안내 처리](../apps/server/src/activity/shoot-messages.ts) · [파일 처리](../apps/server/src/files/uploads.ts)
 
@@ -22,31 +22,31 @@
 
 ### 접속과 인증
 
-| 메서드·경로                                   | 권한      | 동작                             | 주요 입력                                                     | 성공 응답                                                    |
-| --------------------------------------------- | --------- | -------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| `GET /health`                                 | 공개      | API 상태 및 D1 연결 확인         | —                                                             | ok, storage, demo, externalMessages                          |
-| `GET /statuses`                               | 공개      | 상태 코드와 단계명               | —                                                             | statuses, stages                                             |
-| `GET /session`                                | 로그인    | 현재 세션                        | 세션 쿠키                                                     | SessionDTO                                                   |
-| `POST /auth/logout`                           | 공개      | 로그아웃                         | 현재 쿠키                                                     | ok, 만료 쿠키                                                |
-| `POST /auth/customer`                         | 공개      | 개인 링크 로그인                 | token, last4                                                  | 세션 정보와 고객 쿠키                                        |
-| `POST /auth/customer/resume`                  | 고객      | 기존 링크와 로그인한 예약 대조   | token                                                         | shootId 또는 null                                            |
-| `GET /auth/customer/social`                   | 고객      | 소셜 계정 연결 상태              | —                                                             | providers, verified                                          |
-| `POST /auth/customer/social/:provider/start`  | 고객      | 소셜 인증 시작                   | provider = kakao·naver·google                                 | 인증 URL                                                     |
-| `POST /auth/customer/social/:provider/finish` | 고객      | 소셜 계정 연결 완료              | state, code                                                   | verified                                                     |
-| `GET /auth/customer/signin`                   | 공개      | 공통 로그인에 연결된 소셜 제공자 | —                                                             | providers                                                    |
-| `POST /auth/customer/signin/:provider/start`  | 공개      | 소셜 가입·로그인 시작            | provider = kakao·naver·google                                 | 인증 URL, 브라우저 확인 쿠키                                 |
-| `POST /auth/customer/signin/:provider/finish` | 공개      | 소셜 가입·로그인 완료            | state, code                                                   | 기존 회원: 세션과 쿠키 · 신규: verify-phone과 가입 대기 쿠키 |
-| `POST /auth/customer/signup/email`            | 공개      | 이메일 회원가입 시작             | —                                                             | started, 가입 대기 쿠키                                      |
-| `POST /auth/customer/signup/code`             | 가입 대기 | 가입할 휴대전화로 인증번호 발송  | phone                                                         | sent, expiresAt                                              |
-| `POST /auth/customer/signup/verify`           | 가입 대기 | 인증번호 확인 후 회원 가입       | code, name, 필수 동의, 마케팅 (이메일 가입은 email, password) | 예약 있으면 예약 세션, 없으면 계정 세션과 고객 쿠키          |
-| `POST /auth/customer/login`                   | 공개      | 이메일·비밀번호 로그인           | email, password                                               | signed-in과 세션, 고객 쿠키                                  |
-| `POST /auth/customer/booking`                 | 회원      | 계정 세션을 최근 예약 세션으로   | —                                                             | shootId 또는 null, 예약이 있으면 새 고객 쿠키                |
-| `GET /auth/staff/options`                     | 공개      | 사용 가능한 직원 로그인 방식     | —                                                             | StaffLoginOptionsDTO                                         |
-| `POST /auth/staff/login`                      | 공개      | 아이디와 비밀번호로 로그인       | username, password                                            | 직원 세션 정보와 쿠키                                        |
-| `POST /auth/staff/request`                    | 공개      | 이메일 로그인 링크 신청          | email                                                         | 202 · accepted                                               |
-| `POST /auth/staff/confirm`                    | 공개      | 이메일 링크로 로그인             | token                                                         | 직원 세션 정보와 쿠키                                        |
-| `POST /auth/staff/password`                   | 직원 본인 | 비밀번호 변경                    | currentPassword, newPassword                                  | ok, 기존 쿠키 만료                                           |
-| `POST /auth/customer-link/:shootId`           | 직원      | 고객 링크 재발급                 | 대상 촬영 ID                                                  | url, recipientPhone                                          |
+| 메서드·경로                                   | 권한      | 동작                              | 주요 입력                                                     | 성공 응답                                                    |
+| --------------------------------------------- | --------- | --------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET /health`                                 | 공개      | API 상태 및 D1 연결 확인          | —                                                             | ok, storage, demo, externalMessages                          |
+| `GET /statuses`                               | 공개      | 상태 코드와 단계명                | —                                                             | statuses, stages                                             |
+| `GET /session`                                | 로그인    | 현재 세션                         | 세션 쿠키                                                     | SessionDTO                                                   |
+| `POST /auth/logout`                           | 공개      | 로그아웃(랜딩은 고객 쿠키만 만료) | 현재 쿠키                                                     | ok, 만료 쿠키                                                |
+| `POST /auth/customer`                         | 공개      | 개인 링크 로그인                  | token, last4                                                  | 세션 정보와 고객 쿠키                                        |
+| `POST /auth/customer/resume`                  | 고객      | 기존 링크와 로그인한 예약 대조    | token                                                         | shootId 또는 null                                            |
+| `GET /auth/customer/social`                   | 고객      | 소셜 계정 연결 상태               | —                                                             | providers, verified                                          |
+| `POST /auth/customer/social/:provider/start`  | 고객      | 소셜 인증 시작                    | provider = kakao·naver·google                                 | 인증 URL                                                     |
+| `POST /auth/customer/social/:provider/finish` | 고객      | 소셜 계정 연결 완료               | state, code                                                   | verified                                                     |
+| `GET /auth/customer/signin`                   | 공개      | 공통 로그인에 연결된 소셜 제공자  | —                                                             | providers                                                    |
+| `POST /auth/customer/signin/:provider/start`  | 공개      | 소셜 가입·로그인 시작             | provider = kakao·naver·google                                 | 인증 URL, 브라우저 확인 쿠키                                 |
+| `POST /auth/customer/signin/:provider/finish` | 공개      | 소셜 가입·로그인 완료             | state, code                                                   | 기존 회원: 세션과 쿠키 · 신규: verify-phone과 가입 대기 쿠키 |
+| `POST /auth/customer/signup/email`            | 공개      | 이메일 회원가입 시작              | —                                                             | started, 가입 대기 쿠키                                      |
+| `POST /auth/customer/signup/code`             | 가입 대기 | 가입할 휴대전화로 인증번호 발송   | phone                                                         | sent, expiresAt                                              |
+| `POST /auth/customer/signup/verify`           | 가입 대기 | 인증번호 확인 후 회원 가입        | code, name, 필수 동의, 마케팅 (이메일 가입은 email, password) | 예약 있으면 예약 세션, 없으면 계정 세션과 고객 쿠키          |
+| `POST /auth/customer/login`                   | 공개      | 이메일·비밀번호 로그인            | email, password                                               | signed-in과 세션, 고객 쿠키                                  |
+| `POST /auth/customer/booking`                 | 회원      | 계정 세션을 최근 예약 세션으로    | —                                                             | shootId 또는 null, 예약이 있으면 새 고객 쿠키                |
+| `GET /auth/staff/options`                     | 공개      | 사용 가능한 직원 로그인 방식      | —                                                             | StaffLoginOptionsDTO                                         |
+| `POST /auth/staff/login`                      | 공개      | 아이디와 비밀번호로 로그인        | username, password                                            | 직원 세션 정보와 쿠키                                        |
+| `POST /auth/staff/request`                    | 공개      | 이메일 로그인 링크 신청           | email                                                         | 202 · accepted                                               |
+| `POST /auth/staff/confirm`                    | 공개      | 이메일 링크로 로그인              | token                                                         | 직원 세션 정보와 쿠키                                        |
+| `POST /auth/staff/password`                   | 직원 본인 | 비밀번호 변경                     | currentPassword, newPassword                                  | ok, 기존 쿠키 만료                                           |
+| `POST /auth/customer-link/:shootId`           | 직원      | 고객 링크 재발급                  | 대상 촬영 ID                                                  | url, recipientPhone                                          |
 
 [로그인 및 소셜 연결](../apps/server/src/security/authentication.controller.ts)
 
@@ -74,6 +74,7 @@
 | 메서드·경로              | 권한             | 동작                    | 주요 입력                             | 성공 응답                              |
 | ------------------------ | ---------------- | ----------------------- | ------------------------------------- | -------------------------------------- |
 | `GET /pay/providers`     | 랜딩             | 사용 가능한 결제사 조회 | —                                     | buttons, ready                         |
+| `GET /pay/viewer`        | 랜딩             | 결제 화면 로그인 확인   | 현재 고객 쿠키                        | signedIn, member(name, phone)          |
 | `POST /pay/checkout`     | 랜딩             | 결제창 발급             | LandingCheckoutRequestDTO             | orderNo, amount, 결제 URL 또는 POST 폼 |
 | `POST /pay/notify`       | 루시 통보·랜딩   | 승인·취소 통보 처리     | 루시 통보 본문, 가맹점·서명·금액 검증 | 200 · {ok: true}                       |
 | `POST /pay/kovan-notify` | 코밴 통보·랜딩   | 거래 결과 통보 처리     | 코밴 통보 필드, 검증된 승인만 반영    | 200 · {ok: true}                       |

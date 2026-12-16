@@ -1,5 +1,5 @@
 // 루시페이먼츠의 가맹점 설정을 검사하고 토큰으로 결제창을 발급합니다.
-import { DomainError, koreaDate } from '@manspick/domain';
+import { DomainError } from '@manspick/domain';
 import type { Env } from '../runtime/env.ts';
 import type { CheckoutContext } from './landing-checkout.ts';
 
@@ -52,12 +52,11 @@ async function lucyPost(
 
 export async function issueLucy(
   { mid, key, base }: NonNullable<ReturnType<typeof lucyConfig>>,
-  { order, origin, name, phone, mobile }: CheckoutContext,
+  { order, orderNo, origin, name, phone, mobile }: CheckoutContext,
 ) {
   const ready = await lucyPost(base + '/api/pay/ready', key, { mid });
   if (typeof ready.token !== 'string' || !ready.token)
     throw new DomainError('LUCY_READY', '결제사 인증 토큰을 발급받지 못했습니다.', 502);
-  const orderNo = `MP${koreaDate().replaceAll('-', '')}-${crypto.randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
   const resultUrl = origin + '/pay-result';
   const checkout = await lucyPost(
     base + '/api/pay/checkout',

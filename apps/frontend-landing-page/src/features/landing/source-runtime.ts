@@ -163,22 +163,6 @@ function attachPointerEffects(scope: Scope) {
 }
 
 function attachNavigation(scope: Scope) {
-  const toggle = scope.query('#mobile-menu-toggle');
-  const menu = scope.query('#mobile-menu');
-  const setMenu = (open: boolean) => {
-    menu?.classList.toggle('hidden', !open);
-    toggle?.setAttribute('aria-expanded', String(open));
-    toggle?.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
-    scope.all<SVGSVGElement>('[data-menu-icon]').forEach((icon) => {
-      icon.style.display = (icon.dataset.menuIcon === 'close') === open ? 'inline-block' : 'none';
-    });
-  };
-  setMenu(false);
-  scope.on(toggle, 'click', () => setMenu(menu?.classList.contains('hidden') ?? false));
-  scope.all('.mobile-nav-link').forEach((link) => scope.on(link, 'click', () => setMenu(false)));
-  scope.on(window, 'resize', () => {
-    if (window.innerWidth >= 1024) setMenu(false);
-  });
   scope.on(scope.query('#back-to-top'), 'click', () => {
     window.scrollTo({ top: 0, behavior: scope.reduced ? 'instant' : 'smooth' });
   });

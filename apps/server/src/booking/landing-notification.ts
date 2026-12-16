@@ -1,9 +1,11 @@
-// 루시페이먼츠 승인·취소 통보의 가맹점, 서명, 주문 금액을 확인하고 최초 승인을 예약으로 접수합니다.
+// 루시페이먼츠 승인·취소 통보의 가맹점, 서명, 주문 금액을 확인하고 최초 승인은 예약으로, 취소는 주문·결제·예약 상태로 반영합니다.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, parseLandingOrderCode } from '@manspick/domain';
 import { jsonBody } from '../http/input.ts';
 import type { Env } from '../runtime/env.ts';
 import { approveLandingOrder } from './landing-booking.ts';
+import { reflectLandingCancellation } from './landing-cancellation.ts';
+import { isLandingOrderNo } from './landing-order-number.ts';
 
 function field(value: unknown) {
   return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
@@ -52,20 +54,33 @@ export async function acceptLandingNotification(request: Request, env: Env) {
 
   const order = parseLandingOrderCode(body.reserved_index_1);
   const orderNo = field(body.order_no);
-  if (!order || order.code !== body.reserved_index_1 || !/^MP\d{8}-[A-Z0-9]{8,32}$/.test(orderNo))
+  if (!order || order.code !== body.reserved_index_1 || !isLandingOrderNo(orderNo, 'lucy'))
     throw new DomainError('INVALID_ORDER', '통보된 주문 구성을 확인할 수 없습니다.');
   if (Number(approved) !== order.amount || Number(signedAmount) > order.amount)
     throw new DomainError('AMOUNT_MISMATCH', '통보 금액이 주문 구성과 다릅니다.', 409);
   // 결제창을 발급한 주문과 일치하는 최초 승인을 기록하고 예약을 만듭니다. 이후 취소 시에도 최초 승인 시점은 유지합니다.
-  if (field(body.status).toUpperCase() === 'APPROVE') {
+  const status = field(body.status).toUpperCase();
+  if (status === 'APPROVE') {
     await approveLandingOrder(env, 'lucy', orderNo, tid, order);
   }
+  // 같은 취소 통보의 서명은 같으므로 재전송은 한 번만 반영됩니다.
+  const cancellation = canceled
+    ? await reflectLandingCancellation(env, {
+        provider: 'lucy',
+        orderNo,
+        transactionId: tid,
+        eventKey: `lucy:${tid}:${signature.toLowerCase()}`,
+        amount: Number(signedAmount),
+        cancelledOn: date,
+      })
+    : undefined;
   console.info(
     JSON.stringify({
       event: 'landing_payment_notification',
       orderNo,
       amount: Number(signedAmount),
       canceled,
+      ...(cancellation && { cancellation }),
     }),
   );
 }
