@@ -37,6 +37,8 @@ yarn dev:server
 
 가맹점 통보 URL은 고객이 접속하는 [랜딩 도메인](https://manspick-landing.manspick.workers.dev)에 위 경로를 붙여 결제사에 등록합니다. 루시페이먼츠 운영 전환에는 결제사의 IP 허용이 필요합니다. 코밴은 주문번호·시각·금액에 HMAC 서명을 붙인 폼으로 PC·모바일 결제창을 엽니다. 결과 복귀 주소 `/api/pay/kovan-return`은 요청마다 전달합니다. 코밴에서 서명을 생략하는 결제수단은 주문 금액이 맞으면 고객에게 확인 중으로 표시하며, 운영자는 결제사 관리자에서 승인 여부를 확인합니다.
 
+발급한 주문의 서명된 최초 승인 통보는 비회원 고객과 일정 미정 예약을 한 번 만들고 직원 보드·고객 검색에 표시합니다. 로컬에서는 `cp infra/.dev.vars.example infra/.dev.vars`로 가짜 코밴 설정을 넣고 `yarn dev`를 다시 실행한 뒤 `yarn pay:simulate --name 김테스트 --phone 01012345678`로 결제창 발급과 승인 통보를 시연합니다. 어드민(`localhost:3002`)에 `director1`로 로그인해 고객 검색에서 확인합니다. 스크립트는 로컬 API에만 요청합니다. [승인 예약 접수](src/booking/landing-booking.ts) · [시연 스크립트](../../scripts/simulate-landing-payment.mjs)
+
 운영 결제창을 발급할 때 익명 랜딩 세션과 주문을 연결합니다. 해당 주문의 최초 승인 통보가 맞춤설계 전환 지표에 반영됩니다. 직원용 `GET /api/analytics/metrics?days=7&device=all`은 최근 7일과 직전 7일을 한국 날짜로 비교합니다. 기간은 7·30일, 기기는 `all`·`mobile`·`desktop` 중 선택합니다.
 
 - Worker가 isolate에서 Nest 앱을 한 번 부팅하고 `cloudflare:node`의 `handleAsNodeRequest()`로 Express에 요청을 전달합니다. 원본 Fetch 요청과 바인딩은 `AsyncLocalStorage`로 요청마다 분리합니다. Origin과 접근 권한을 먼저 확인한 뒤 본문을 한 번만 읽습니다. [Worker 진입점](src/runtime/worker-handler.ts) · [HTTP 설정](src/http/app.ts)
