@@ -156,7 +156,8 @@ async function createBooking(
     statement(
       env,
       `UPDATE orders SET sales_channel='pg',customer_id=(SELECT c.id FROM customers c WHERE c.phone=?
-        AND EXISTS(SELECT 1 FROM customer_social_accounts a WHERE a.customer_id=c.id)) WHERE id=?`,
+        AND (EXISTS(SELECT 1 FROM customer_social_accounts a WHERE a.customer_id=c.id)
+          OR EXISTS(SELECT 1 FROM customer_credentials k WHERE k.customer_id=c.id))) WHERE id=?`,
       row.buyer_phone,
       shootId,
     ),

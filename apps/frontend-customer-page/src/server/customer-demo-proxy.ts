@@ -190,7 +190,9 @@ const publicProductionRoutes = new Set([
   'POST /api/analytics/events',
   'GET /api/auth/customer/signin',
   'POST /api/auth/customer/signin/kakao/start',
+  'POST /api/auth/customer/signin/naver/start',
   'POST /api/auth/customer/signin/google/start',
+  'POST /api/auth/customer/signup/email',
   'POST /api/auth/customer/signup/code',
 ]);
 // 실제 고객 세션을 발급하는 경로는 성공하면 체험 쿠키를 지웁니다.
@@ -198,8 +200,10 @@ const productionLoginRoutes = new Set([
   'POST /api/auth/customer',
   'POST /api/auth/customer/resume',
   'POST /api/auth/customer/signin/kakao/finish',
+  'POST /api/auth/customer/signin/naver/finish',
   'POST /api/auth/customer/signin/google/finish',
   'POST /api/auth/customer/signup/verify',
+  'POST /api/auth/customer/login',
 ]);
 
 export async function customerApiRequest(

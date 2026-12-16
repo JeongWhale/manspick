@@ -1,10 +1,12 @@
-// 공통 로그인의 카카오·네이버·구글 회원 가입이 휴대전화 확인 후에만 완료되고, 예약이 있으면 예약에, 없으면 회원 계정에 로그인되는지 확인합니다.
+// 공통 로그인의 카카오·네이버·구글·이메일 회원 가입이 휴대전화 확인 후에만 완료되고, 예약이 있으면 예약에, 없으면 회원 계정에 로그인되는지 확인합니다.
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { setup } from './helpers/booking-db.ts';
 import {
   accountBooking,
+  beginEmailSignup,
   beginSignin,
+  emailLogin,
   finishSignin,
   sendSignupCode,
   signinOptions,
@@ -352,5 +354,127 @@ test('naver sign-in sends its state to the token request and reads the nested pr
         .get(),
     },
     { provider: 'naver', provider_subject: 'naver-subject-1' },
+  );
+});
+
+// 이메일 회원가입을 시작해 같은 브라우저의 쿠키로 휴대전화 확인까지 마칩니다.
+async function joinByEmail(
+  env: ReturnType<typeof setup>['env'],
+  phone: string,
+  email = 'Member@Example.com',
+  password = 'secret123',
+) {
+  const start = await beginEmailSignup(new Request(origin), env);
+  const jar = cookieJar(start.cookies);
+  const { developmentCode } = await sendSignupCode(requestWith(jar), env, phone);
+  const verified = await verifySignupCode(requestWith(jar), env, {
+    ...signupInput(developmentCode!),
+    email,
+    password,
+  });
+  cookieJar(verified.cookies, jar);
+  return { verified, jar };
+}
+
+test('email members join with a confirmed phone and sign in with their password', async (t) => {
+  const { db, env } = configured(t);
+  const { verified } = await joinByEmail(env, '010-5555-0202');
+  const customerId = verified.data.actor.customerId!;
+  const stored = db
+    .prepare('SELECT email,password_hash FROM customer_credentials WHERE customer_id=?')
+    .get(customerId) as { email: string; password_hash: string };
+  assert.equal(stored.email, 'member@example.com');
+  assert.match(stored.password_hash, /^pbkdf2-sha512\$100000\$/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM customer_signups').get()?.n, 0);
+
+  const login = await emailLogin(new Request(origin), env, ' MEMBER@example.com ', 'secret123');
+  assert.equal(login.data.status, 'signed-in');
+  const jar = cookieJar(login.cookies);
+  const actor = await actorOf(env, jar);
+  assert.equal(actor.customerId, customerId);
+  assert.equal(actor.shootId, undefined);
+
+  // 틀린 비밀번호와 없는 이메일은 같은 오류로 답합니다.
+  for (const [email, password] of [
+    ['member@example.com', 'wrong1234'],
+    ['nobody@example.com', 'secret123'],
+  ])
+    await assert.rejects(emailLogin(new Request(origin), env, email, password), {
+      code: 'INVALID_LOGIN',
+    });
+});
+
+test('email signup checks the address and password before counting a code attempt', async (t) => {
+  const { db, env } = configured(t);
+  const start = await beginEmailSignup(new Request(origin), env);
+  const jar = cookieJar(start.cookies);
+  const code = (await sendSignupCode(requestWith(jar), env, '01055550303')).developmentCode!;
+  await assert.rejects(
+    verifySignupCode(requestWith(jar), env, {
+      ...signupInput(code),
+      email: 'not-an-email',
+      password: 'secret123',
+    }),
+    { code: 'INVALID_EMAIL' },
+  );
+  for (const password of ['short1', 'lettersonly', '12345678'])
+    await assert.rejects(
+      verifySignupCode(requestWith(jar), env, {
+        ...signupInput(code),
+        email: 'ok@example.com',
+        password,
+      }),
+      { code: 'WEAK_PASSWORD' },
+    );
+  assert.equal(db.prepare('SELECT failures FROM customer_signups').get()?.failures, 0);
+});
+
+test('one phone joins with only one method and an email is used once', async (t) => {
+  const { env } = configured(t);
+  await joinByEmail(env, '01055550404', 'first@example.com');
+
+  // 이메일로 가입한 번호는 소셜 가입으로 다시 가입할 수 없습니다.
+  const social = await signIn(env);
+  const code = (await sendSignupCode(requestWith(social.jar), env, '01055550404')).developmentCode!;
+  await assert.rejects(verifySignupCode(requestWith(social.jar), env, signupInput(code)), {
+    code: 'ALREADY_REGISTERED',
+    message: /이메일로 가입/,
+  });
+
+  // 소셜로 가입한 번호는 이메일로 다시 가입할 수 없습니다.
+  const google = await signIn(env);
+  await join(env, google.jar, '01055550505');
+  await assert.rejects(joinByEmail(env, '01055550505', 'second@example.com'), {
+    code: 'ALREADY_REGISTERED',
+    message: /구글 계정으로 가입/,
+  });
+
+  // 같은 이메일은 다른 번호로도 다시 쓸 수 없습니다.
+  await assert.rejects(joinByEmail(env, '01055550606', 'FIRST@example.com'), {
+    code: 'EMAIL_TAKEN',
+  });
+});
+
+test('email login attempts are limited per address', async (t) => {
+  const { env } = configured(t);
+  await joinByEmail(env, '01055550707', 'limit@example.com');
+  for (let attempt = 0; attempt < 10; attempt += 1)
+    await assert.rejects(
+      emailLogin(
+        new Request(origin, { headers: { 'CF-Connecting-IP': `10.0.0.${attempt}` } }),
+        env,
+        'limit@example.com',
+        'wrong1234',
+      ),
+      { code: 'INVALID_LOGIN' },
+    );
+  await assert.rejects(
+    emailLogin(
+      new Request(origin, { headers: { 'CF-Connecting-IP': '10.0.1.1' } }),
+      env,
+      'limit@example.com',
+      'secret123',
+    ),
+    { code: 'RATE_LIMITED' },
   );
 });

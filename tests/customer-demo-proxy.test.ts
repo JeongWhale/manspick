@@ -87,8 +87,12 @@ test('production and non-production modes retain their own API, even with a demo
     ['auth/customer/signin', 'GET'],
     ['auth/customer/signin/kakao/start', 'POST'],
     ['auth/customer/signup/code', 'POST'],
+    ['auth/customer/signin/naver/start', 'POST'],
+    ['auth/customer/signup/email', 'POST'],
     ['auth/customer/signin/google/finish', 'POST'],
+    ['auth/customer/signin/naver/finish', 'POST'],
     ['auth/customer/signup/verify', 'POST'],
+    ['auth/customer/login', 'POST'],
   ]) {
     const res = await customerApiRequest(
       request(path, { method }),
@@ -107,7 +111,9 @@ test('production and non-production modes retain their own API, even with a demo
       [
         'auth/customer',
         'auth/customer/signin/google/finish',
+        'auth/customer/signin/naver/finish',
         'auth/customer/signup/verify',
+        'auth/customer/login',
       ].includes(path),
     );
   }

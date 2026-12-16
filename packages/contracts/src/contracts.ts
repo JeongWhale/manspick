@@ -470,6 +470,14 @@ export interface CustomerSignupVerifyRequestDTO {
   termsConsent: true;
   privacyConsent: true;
   marketingConsent: boolean;
+  /** 이메일 회원가입에서만 보냅니다. */
+  email?: string;
+  password?: string;
+}
+
+export interface CustomerEmailLoginRequestDTO {
+  email: string;
+  password: string;
 }
 
 // 회원 계정 세션을 가장 최근 예약에 연결한 결과입니다. 예약이 없으면 null입니다.

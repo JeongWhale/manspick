@@ -51,7 +51,9 @@ export function Button({
       data-variant={variant}
       data-size={size}
       data-full-width={fullWidth || undefined}
-      data-contrast-exception={variant === 'primary' ? 'figma-blue500' : undefined}
+      data-contrast-exception={
+        variant === 'primary' ? 'figma-blue500' : variant === 'naver' ? 'figma-naver' : undefined
+      }
     >
       {loading ? <span className={styles.spinner} aria-hidden="true" /> : leadingIcon}
       {children}

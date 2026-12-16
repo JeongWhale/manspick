@@ -24,9 +24,11 @@ const preview: Preview = {
           {
             id: 'color-contrast',
             // 2026-11-06 사용자 결정: 원본 blue500/흰 글자(4.17:1)를 유지합니다.
+            // 2026-12-16 사용자 결정: Figma 로그인의 네이버 초록/흰 글자(2.25:1)를 그대로 씁니다.
             // 이 명시적 조합의 대비만 예외로 두고 이름·키보드 등 나머지 검사는 유지합니다.
             selector:
-              '*:not([data-contrast-exception="figma-blue500"]):not([data-contrast-exception="figma-blue500"] *)',
+              '*:not([data-contrast-exception="figma-blue500"]):not([data-contrast-exception="figma-blue500"] *)' +
+              ':not([data-contrast-exception="figma-naver"]):not([data-contrast-exception="figma-naver"] *)',
           },
         ],
       },

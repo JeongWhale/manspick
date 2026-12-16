@@ -1,4 +1,4 @@
-// 열림 상태에 따라 대화상자나 서랍을 띄우는 공통 컴포넌트입니다.
+// 열림 상태에 따라 대화상자·서랍·아래에서 올라오는 시트를 띄우는 공통 컴포넌트입니다.
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
@@ -11,7 +11,8 @@ export type DialogProps = {
   description?: string;
   children?: ReactNode;
   actions?: ReactNode;
-  presentation?: 'modal' | 'drawer' | 'confirmation';
+  /** sheet: Figma 회원 혜택 바텀시트(613:823)처럼 손잡이와 아래쪽 닫기 문구를 둡니다. */
+  presentation?: 'modal' | 'drawer' | 'confirmation' | 'sheet';
   closeLabel?: string;
   className?: string;
 };
@@ -48,6 +49,7 @@ export function Dialog({
         if (event.target === event.currentTarget && open) onOpenChange(false);
       }}
     >
+      {presentation === 'sheet' && <div className={styles.grabber} aria-hidden="true" />}
       <div className={styles.dialogHeading}>
         <h2
           id={titleId}
@@ -56,7 +58,7 @@ export function Dialog({
         >
           {title}
         </h2>
-        {presentation !== 'confirmation' && (
+        {presentation !== 'confirmation' && presentation !== 'sheet' && (
           <button type="button" className={styles.dialogClose} onClick={() => onOpenChange(false)}>
             {closeLabel}
           </button>
@@ -71,6 +73,11 @@ export function Dialog({
         {children}
       </div>
       {actions && <div className={styles.dialogActions}>{actions}</div>}
+      {presentation === 'sheet' && (
+        <button type="button" className={styles.sheetClose} onClick={() => onOpenChange(false)}>
+          {closeLabel}
+        </button>
+      )}
     </dialog>
   );
 }

@@ -24,6 +24,7 @@ export function CustomerShell({
   stepLabels = customerStages,
   footer,
   onHome,
+  progress,
 }: {
   children: ReactNode;
   className?: string;
@@ -35,6 +36,8 @@ export function CustomerShell({
   stepLabels?: readonly string[];
   footer?: ReactNode;
   onHome?: () => void;
+  /** 상단바 바로 아래 전체 폭으로 두는 진행 표시(결제 흐름 단계 등)입니다. */
+  progress?: ReactNode;
 }) {
   return (
     <div className={`${styles.shell} ${className}`}>
@@ -81,6 +84,7 @@ export function CustomerShell({
           )
         }
       />
+      {progress}
       {step !== undefined && stepLabels[step - 1] && (
         <StepHeader
           className={styles.stepHeader}

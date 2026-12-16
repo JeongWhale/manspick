@@ -37,6 +37,8 @@
   --mp-primitive-space-40: 40px;
   --mp-primitive-radius-8: 8px;
   --mp-primitive-radius-12: 12px;
+  /* Figma 고객 로그인·회원가입 입력칸과 로그인 버튼 모서리 */
+  --mp-primitive-radius-14: 14px;
   --mp-primitive-radius-16: 16px;
   --mp-primitive-radius-20: 20px;
   --mp-primitive-radius-24: 24px;
@@ -97,6 +99,7 @@
   --mp-space-40: var(--mp-primitive-space-40);
   --mp-radius-8: var(--mp-primitive-radius-8);
   --mp-radius-12: var(--mp-primitive-radius-12);
+  --mp-radius-14: var(--mp-primitive-radius-14);
   --mp-radius-16: var(--mp-primitive-radius-16);
   --mp-radius-20: var(--mp-primitive-radius-20);
   --mp-radius-24: var(--mp-primitive-radius-24);

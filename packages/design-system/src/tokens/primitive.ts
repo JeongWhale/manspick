@@ -35,7 +35,8 @@ export const primitiveTokens = {
     naverGreen: '#03C75A',
   },
   space: { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32, 40: 40 },
-  radius: { 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, full: 9999 },
+  // 14: Figma 고객 로그인·회원가입(528:142, 541:236)의 입력칸·로그인 버튼 모서리
+  radius: { 8: 8, 12: 12, 14: 14, 16: 16, 20: 20, 24: 24, full: 9999 },
   font: {
     body: "'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', sans-serif",
     display: "'Geist', 'Pretendard', sans-serif",

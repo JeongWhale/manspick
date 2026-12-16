@@ -1,4 +1,5 @@
-// 공통 로그인 화면의 카카오·네이버·구글 회원 가입과 로그인, 처음 가입한 계정의 휴대전화 확인을 처리합니다.
+// 공통 로그인 화면의 카카오·네이버·구글·이메일 회원 가입과 로그인, 처음 가입한 계정의 휴대전화 확인을 처리합니다.
+// 한 고객(휴대전화)은 소셜 계정 하나 또는 이메일 계정 하나로만 가입합니다.
 // 예약이 없어도 회원 계정으로 로그인하고, 예약이 있으면 가장 최근 예약 세션으로 로그인합니다.
 import { DomainError } from '@manspick/domain';
 import type {
@@ -14,7 +15,7 @@ import { sendAlimtalk } from '../notifications/send-alimtalk.ts';
 import { localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { bookingCustomerName } from '../shoots/access.ts';
-import { hash, id, randomToken } from './crypto.ts';
+import { hash, hashStaffPassword, id, randomToken, verifyStaffPassword } from './crypto.ts';
 import {
   authorizeUrl,
   configuration,
@@ -35,8 +36,12 @@ const MAX_CODE_SENDS = 5;
 const MAX_CODE_FAILURES = 5;
 const PHONE_SENDS_PER_HOUR = 5;
 const NAME_MAX = 40;
+const EMAIL_MAX = 254;
+const PASSWORD_MAX = 128;
+const LOGINS_PER_EMAIL = 10;
 
 type Provider = CustomerSocialProvider;
+type SignupMethod = Provider | 'email';
 
 export interface SignupAgreement {
   code: string;
@@ -44,12 +49,15 @@ export interface SignupAgreement {
   termsConsent: boolean;
   privacyConsent: boolean;
   marketingConsent: boolean;
+  /** 이메일 가입에서만 받습니다. */
+  email?: string;
+  password?: string;
 }
 
 interface Signup {
   token_hash: string;
-  provider: Provider;
-  provider_subject: string;
+  provider: SignupMethod;
+  provider_subject: string | null;
   phone: string | null;
   code_hash: string | null;
   code_expires_at: string | null;
@@ -74,9 +82,45 @@ function unavailable(env: Env) {
 function expiredSignup() {
   return new DomainError(
     'SIGNUP_EXPIRED',
-    '가입 확인 시간이 지났습니다. 소셜 로그인부터 다시 시작해주세요.',
+    '가입 확인 시간이 지났습니다. 처음부터 다시 시작해주세요.',
     401,
   );
+}
+
+// 이미 가입한 번호로 다른 방법의 가입을 막을 때 어느 방법으로 로그인하면 되는지 알려줍니다.
+function alreadyRegistered(method: SignupMethod) {
+  const name = method === 'email' ? '이메일' : providerNames[method];
+  return new DomainError(
+    'ALREADY_REGISTERED',
+    method === 'email'
+      ? '이 번호는 이미 이메일로 가입되어 있습니다. 이메일 로그인을 이용해주세요.'
+      : `이 번호는 이미 ${name} 계정으로 가입되어 있습니다. ${name} 로그인을 이용해주세요.`,
+    409,
+  );
+}
+
+function invalidLogin() {
+  return new DomainError('INVALID_LOGIN', '이메일 또는 비밀번호를 확인해주세요.', 401);
+}
+
+// 이메일은 앞뒤 공백을 지우고 소문자로 맞춰 저장·비교합니다.
+function normalizeEmail(value: unknown) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (email.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw new DomainError('INVALID_EMAIL', '이메일 주소를 확인해주세요.', 400);
+  return email;
+}
+
+function checkPassword(value: unknown) {
+  const password = typeof value === 'string' ? value : '';
+  if (
+    password.length < 8 ||
+    password.length > PASSWORD_MAX ||
+    !/[A-Za-z]/.test(password) ||
+    !/\d/.test(password)
+  )
+    throw new DomainError('WEAK_PASSWORD', '비밀번호는 8자 이상, 영문·숫자를 섞어 주세요.', 400);
+  return password;
 }
 
 // 같은 키의 요청을 정해진 시간 동안 세고 현재까지의 횟수를 돌려줍니다.
@@ -269,6 +313,24 @@ export async function finishSignin(
   };
 }
 
+// 이메일 회원가입을 시작합니다. 소셜 가입과 같은 가입 대기와 휴대전화 확인을 씁니다.
+export async function beginEmailSignup(request: Request, env: Env) {
+  unavailable(env);
+  await limitAddress(request, env);
+  const token = randomToken();
+  const now = new Date();
+  await batch(env, [
+    statement(env, 'DELETE FROM customer_signups WHERE expires_at<=?', now.toISOString()),
+    statement(
+      env,
+      "INSERT INTO customer_signups(token_hash,provider,provider_subject,expires_at) VALUES(?,'email',NULL,?)",
+      await hash(token),
+      new Date(now.getTime() + SIGNUP_MS).toISOString(),
+    ),
+  ]);
+  return { data: { started: true }, cookies: [cookie(request, SIGNUP_COOKIE, token, SIGNUP_MS)] };
+}
+
 // 회원 가입할 휴대전화로 인증번호를 보냅니다. 예약 여부와 관계없이 같은 방식으로 보냅니다.
 export async function sendSignupCode(
   request: Request,
@@ -290,7 +352,7 @@ export async function sendSignupCode(
   if (signup.code_sends >= MAX_CODE_SENDS)
     throw new DomainError(
       'TOO_MANY_CODES',
-      '인증번호 요청이 많습니다. 소셜 로그인부터 다시 시작해주세요.',
+      '인증번호 요청이 많습니다. 처음부터 다시 시작해주세요.',
       429,
     );
   if ((await countRequest(env, `signup-code:${await hash(phone)}`, 3600000)) > PHONE_SENDS_PER_HOUR)
@@ -345,6 +407,11 @@ export async function verifySignupCode(request: Request, env: Env, input: Signup
   const { name, marketing } = agreement(input);
   const { code } = input;
   const signup = await currentSignup(request, env);
+  // 이메일 가입은 입력 형식을 인증번호 시도보다 먼저 확인합니다.
+  const credentials =
+    signup.provider === 'email'
+      ? { email: normalizeEmail(input.email), password: checkPassword(input.password) }
+      : null;
   const now = new Date().toISOString();
   const matches =
     /^\d{6}$/.test(code) &&
@@ -362,7 +429,7 @@ export async function verifySignupCode(request: Request, env: Env, input: Signup
       ).run();
       throw new DomainError(
         'SIGNUP_LOCKED',
-        '인증번호를 여러 번 틀렸습니다. 소셜 로그인부터 다시 시작해주세요.',
+        '인증번호를 여러 번 틀렸습니다. 처음부터 다시 시작해주세요.',
         429,
       );
     }
@@ -395,9 +462,27 @@ export async function verifySignupCode(request: Request, env: Env, input: Signup
     linked &&
     (linked.provider !== signup.provider || linked.provider_subject !== signup.provider_subject)
   )
+    throw alreadyRegistered(linked.provider);
+  if (
+    existing &&
+    (await first(
+      env,
+      'SELECT 1 AS found FROM customer_credentials WHERE customer_id=?',
+      existing.id,
+    ))
+  )
+    throw alreadyRegistered('email');
+  if (
+    credentials &&
+    (await first(
+      env,
+      'SELECT 1 AS found FROM customer_credentials WHERE email=?',
+      credentials.email,
+    ))
+  )
     throw new DomainError(
-      'ALREADY_REGISTERED',
-      `이 번호는 이미 ${providerNames[linked.provider]} 계정으로 가입되어 있습니다. ${providerNames[linked.provider]} 로그인을 이용해주세요.`,
+      'EMAIL_TAKEN',
+      '이미 가입된 이메일입니다. 로그인하거나 다른 이메일을 입력해주세요.',
       409,
     );
 
@@ -405,6 +490,47 @@ export async function verifySignupCode(request: Request, env: Env, input: Signup
   const customer = '(SELECT id FROM customers WHERE phone=?)';
   const shoot = existing && (await latestShoot(env, existing.id));
   const guard = id();
+  // 동시에 들어온 가입이 규칙을 어기면 묶음 전체가 취소되도록 마지막 확인을 같은 묶음에 넣습니다.
+  const account = credentials
+    ? [
+        statement(
+          env,
+          `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=${customer}) AND NOT EXISTS(SELECT 1 FROM customer_credentials WHERE customer_id=${customer} OR email=?)`,
+          guard,
+          phone,
+          phone,
+          credentials.email,
+        ),
+        statement(
+          env,
+          'INSERT INTO customer_credentials(customer_id,email,password_hash) SELECT id,?,? FROM customers WHERE phone=?',
+          credentials.email,
+          await hashStaffPassword(credentials.password),
+          phone,
+        ),
+      ]
+    : [
+        statement(
+          env,
+          `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=${customer} AND (provider!=? OR provider_subject!=?)) AND NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE provider=? AND provider_subject=? AND customer_id!=${customer}) AND NOT EXISTS(SELECT 1 FROM customer_credentials WHERE customer_id=${customer})`,
+          guard,
+          phone,
+          signup.provider,
+          signup.provider_subject,
+          signup.provider,
+          signup.provider_subject,
+          phone,
+          phone,
+        ),
+        statement(
+          env,
+          `INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject) SELECT ?,id,?,? FROM customers WHERE phone=? ON CONFLICT(provider,provider_subject) DO UPDATE SET last_login_at=CURRENT_TIMESTAMP`,
+          id(),
+          signup.provider,
+          signup.provider_subject,
+          phone,
+        ),
+      ];
   await batch(env, [
     statement(
       env,
@@ -413,25 +539,7 @@ export async function verifySignupCode(request: Request, env: Env, input: Signup
       name,
       phone,
     ),
-    statement(
-      env,
-      `INSERT INTO mutation_guards(id,ok) SELECT ?,NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=${customer} AND (provider!=? OR provider_subject!=?)) AND NOT EXISTS(SELECT 1 FROM customer_social_accounts WHERE provider=? AND provider_subject=? AND customer_id!=${customer})`,
-      guard,
-      phone,
-      signup.provider,
-      signup.provider_subject,
-      signup.provider,
-      signup.provider_subject,
-      phone,
-    ),
-    statement(
-      env,
-      `INSERT INTO customer_social_accounts(id,customer_id,provider,provider_subject) SELECT ?,id,?,? FROM customers WHERE phone=? ON CONFLICT(provider,provider_subject) DO UPDATE SET last_login_at=CURRENT_TIMESTAMP`,
-      id(),
-      signup.provider,
-      signup.provider_subject,
-      phone,
-    ),
+    ...account,
     statement(
       env,
       'UPDATE customers SET member_terms_agreed_at=COALESCE(member_terms_agreed_at,?),marketing_consent=?,marketing_consent_at=? WHERE phone=?',
@@ -460,6 +568,53 @@ export async function verifySignupCode(request: Request, env: Env, input: Signup
   const session = await openSession(request, env, member!.id);
   return {
     data: session.data,
+    cookies: [session.cookie, cookie(request, SIGNUP_COOKIE, '', 0)],
+  };
+}
+
+// 이메일·비밀번호로 로그인합니다. 없는 계정도 같은 계산을 거쳐 응답 시간으로 가입 여부를 알 수 없게 합니다.
+export async function emailLogin(
+  request: Request,
+  env: Env,
+  emailInput: unknown,
+  passwordInput: unknown,
+): Promise<{ data: CustomerSigninResultDTO; cookies: string[] }> {
+  unavailable(env);
+  const email = typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
+  const password = typeof passwordInput === 'string' ? passwordInput : '';
+  if (!email || email.length > EMAIL_MAX || !password || password.length > PASSWORD_MAX)
+    throw invalidLogin();
+  await limitAddress(request, env);
+  if ((await countRequest(env, `customer-login:${await hash(email)}`, 900000)) > LOGINS_PER_EMAIL)
+    throw new DomainError(
+      'RATE_LIMITED',
+      '로그인 시도가 많습니다. 15분 뒤 다시 시도해주세요.',
+      429,
+    );
+  const account = await first<{ customer_id: string; password_hash: string }>(
+    env,
+    'SELECT customer_id,password_hash FROM customer_credentials WHERE email=?',
+    email,
+  );
+  const matches = await verifyStaffPassword(password, account?.password_hash ?? null);
+  if (!account || !matches) throw invalidLogin();
+  const shoot = await latestShoot(env, account.customer_id);
+  await batch(env, [
+    statement(
+      env,
+      'UPDATE customer_credentials SET last_login_at=CURRENT_TIMESTAMP WHERE customer_id=?',
+      account.customer_id,
+    ),
+    statement(
+      env,
+      "INSERT INTO analytics_events(id,event_name,booking_id) VALUES(?,'login',?)",
+      id(),
+      shoot?.id ?? null,
+    ),
+  ]);
+  const session = await openSession(request, env, account.customer_id);
+  return {
+    data: { status: 'signed-in', session: session.data },
     cookies: [session.cookie, cookie(request, SIGNUP_COOKIE, '', 0)],
   };
 }

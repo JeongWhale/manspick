@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CustomerSigninResultDTO } from '@manspick/contracts';
 import { api } from '@manspick/web/client';
 import { ButtonLink, Loading, Notice } from '@manspick/design-system/components';
+import { afterLoginUrl } from './login-next';
 import { customerPath } from './routes';
 import { CustomerShell } from '../shell';
 
@@ -42,9 +43,7 @@ export function SocialReturn({ provider }: { provider: string }) {
           { method: 'POST', body },
         );
         rememberProvider(provider);
-        window.location.replace(
-          result.status === 'signed-in' ? customerPath(undefined, 'home') : signupPath,
-        );
+        window.location.replace(result.status === 'signed-in' ? afterLoginUrl() : signupPath);
         return;
       }
       if (!query.get('code') || !query.get('state'))

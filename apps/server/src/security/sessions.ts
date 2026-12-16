@@ -117,13 +117,14 @@ async function currentActor(request: Request, env: Env): Promise<Actor | null> {
   };
 }
 
-// 예약 없이 소셜 가입한 회원은 계정에만 묶인 세션으로 로그인합니다.
+// 예약 없이 소셜·이메일로 가입한 회원은 계정에만 묶인 세션으로 로그인합니다.
 async function accountActor(env: Env, tokenHash: string, now: string): Promise<Actor | null> {
   const account = await first<{ id: string; name: string }>(
     env,
     `SELECT c.id,c.name FROM sessions a JOIN customers c ON c.id=a.customer_id
       WHERE a.token_hash=? AND a.kind='customer' AND a.shoot_id IS NULL AND a.expires_at>?
-      AND EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=c.id)`,
+      AND (EXISTS(SELECT 1 FROM customer_social_accounts WHERE customer_id=c.id)
+        OR EXISTS(SELECT 1 FROM customer_credentials WHERE customer_id=c.id))`,
     tokenHash,
     now,
   );

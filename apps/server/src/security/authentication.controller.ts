@@ -12,7 +12,9 @@ import { customerLinkEnvironment } from './workspace-customer.ts';
 import { beginSocial, finishSocial, socialOptions } from './customer-social.ts';
 import {
   accountBooking,
+  beginEmailSignup,
   beginSignin,
+  emailLogin,
   finishSignin,
   sendSignupCode,
   signinOptions,
@@ -117,7 +119,24 @@ export class AuthenticationController {
       termsConsent: body.termsConsent === true,
       privacyConsent: body.privacyConsent === true,
       marketingConsent: body.marketingConsent === true,
+      ...(typeof body.email === 'string' && { email: body.email }),
+      ...(typeof body.password === 'string' && { password: body.password }),
     });
+    return success(result.data, 200, result.cookies);
+  }
+
+  @Public()
+  @Post('auth/customer/signup/email')
+  async beginEmailSignup(@ApiContext() context: RequestContext) {
+    const result = await beginEmailSignup(context.request, context.env);
+    return success(result.data, 200, result.cookies);
+  }
+
+  @Public()
+  @Post('auth/customer/login')
+  async emailLogin(@ApiContext() context: RequestContext) {
+    const body = await jsonBody(context.request);
+    const result = await emailLogin(context.request, context.env, body.email, body.password);
     return success(result.data, 200, result.cookies);
   }
 

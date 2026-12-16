@@ -1,0 +1,48 @@
+/* Figma 간편 로그인 묶음(547:256·554:246·528:166): 말풍선 배지, 카카오·네이버·구글 버튼(radius 14, padding 16). */
+.group {
+  display: grid;
+  gap: var(--mp-space-12);
+}
+.kakaoGroup {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.bubble {
+  display: grid;
+  margin: 0;
+  justify-items: start;
+}
+.bubble > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mp-space-4);
+  padding: var(--mp-space-4) 9px;
+  border-radius: var(--mp-radius-full);
+  background: var(--mp-color-border-accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--mp-color-border-accent) 35%, transparent);
+  color: var(--mp-color-text-on-accent);
+  font-size: var(--mp-type-caption-size);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.bubble img {
+  display: block;
+}
+.button[data-variant] {
+  width: 100%;
+  min-height: 0;
+  padding: var(--mp-space-16);
+  border: 0;
+  border-radius: var(--mp-radius-14);
+}
+.button[data-variant='kakao'] {
+  color: var(--mp-color-text-on-kakao);
+}
+.google[data-variant] {
+  background: var(--mp-color-text-primary);
+  color: var(--mp-color-text-on-light);
+}
+.google[data-variant]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mp-color-text-primary) 90%, var(--mp-color-bg-base));
+}
