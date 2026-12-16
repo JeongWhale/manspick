@@ -12,9 +12,11 @@ export default defineConfig(({ command, mode }) => {
   );
   return {
     define: {
-      'process.env.NEXT_PUBLIC_CUSTOMER_APP_ORIGIN': JSON.stringify(
-        process.env.NEXT_PUBLIC_CUSTOMER_APP_ORIGIN || '',
-      ),
+      // 값이 없으면 undefined로 두어 기본 고객 앱 주소를 쓰고, 빈 값이면 같은 도메인의 /user를 씁니다.
+      'process.env.NEXT_PUBLIC_CUSTOMER_APP_ORIGIN':
+        process.env.NEXT_PUBLIC_CUSTOMER_APP_ORIGIN === undefined
+          ? 'undefined'
+          : JSON.stringify(process.env.NEXT_PUBLIC_CUSTOMER_APP_ORIGIN),
       'process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN': JSON.stringify(
         process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN || '',
       ),
