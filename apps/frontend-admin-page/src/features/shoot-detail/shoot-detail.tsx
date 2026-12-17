@@ -1,4 +1,4 @@
-// 고객 상세와 디렉터 현장 업무를 역할별로 연결합니다.
+// 고객 상세와 디렉터 고객 정보(A3)·현장 업무를 역할별로 연결합니다.
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { StaffRole } from '@manspick/domain';
@@ -6,6 +6,7 @@ import { Button, Loading, Notice } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { CustomerManage, FieldChecklist } from '../director';
 import { customerHref, detailScreen } from '../workspace/model';
+import { DirectorCustomer } from './director-customer';
 import { ShootOverview } from './overview';
 import { InternalPhotos } from './internal-photos';
 import { ShootHeaderActions } from './shoot-header-actions';
@@ -53,6 +54,14 @@ export function ShootDetailScreen({
         ) : (
           <CustomerManage shoot={shoot} busy={locked} perform={perform} />
         )
+      ) : role === 'director' && !photosOpen ? (
+        <DirectorCustomer
+          shoot={shoot}
+          busy={locked}
+          perform={perform}
+          onOpenPhotos={() => setPhotosOpen(true)}
+          heading={Heading}
+        />
       ) : (
         <>
           <header className={styles.detailHeading}>

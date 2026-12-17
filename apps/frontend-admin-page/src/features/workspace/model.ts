@@ -2,6 +2,7 @@
 import type { StaffRole } from '@manspick/domain';
 
 export type View =
+  | 'dashboard'
   | 'board'
   | 'search'
   | 'calendar'
@@ -45,7 +46,22 @@ const menu: MenuItem[] = [
   { id: 'settings', label: '운영 설정', icon: 'settings', inDevelopment: true },
 ];
 
+// 디렉터는 Figma A2의 하단 탭·사이드바처럼 담당 업무만 모은 메뉴를 씁니다.
+const directorMenu: MenuItem[] = [
+  { id: 'dashboard', label: '대시보드', icon: 'board' },
+  { id: 'my-schedule', label: '내 고객', icon: 'people' },
+  { id: 'my-days-off', label: '스케줄', icon: 'calendar' },
+  { id: 'inbox', label: '알림', icon: 'bell' },
+  { id: 'profile', label: '내 정보', icon: 'solar/user-bold' },
+];
+
+/** 디렉터 전용 화면(대시보드·하단 탭)을 쓰는 세션인지 알려줍니다. 공개 체험(fixture)은 기존 화면을 유지합니다. */
+export function usesDirectorConsole(role: StaffRole, fixture = false): boolean {
+  return role === 'director' && !fixture;
+}
+
 export function visibleMenu(role: StaffRole, fixture = false): MenuItem[] {
+  if (usesDirectorConsole(role, fixture)) return directorMenu;
   if (!fixture) return menu;
   const accounts: MenuItem = { id: 'accounts', label: '직원 목록', icon: 'people' };
   return role === 'director' ? [board, personalSchedule, accounts] : [board, accounts];
@@ -59,8 +75,9 @@ const sections = {
   inbox: ['my-schedule', 'inbox'],
 } as const;
 
-export function menuParent(view: View): View {
+export function menuParent(view: View, directorConsole = false): View {
   if (view === 'today') return 'my-schedule';
+  if (directorConsole && (view === 'my-days-off' || view === 'inbox')) return view;
   if (Object.hasOwn(sections, view)) return sections[view as keyof typeof sections][0];
   return view;
 }
@@ -87,7 +104,10 @@ export function resolveView(requested: string | null, role: StaffRole, fixture =
       return fixture ? 'board' : 'my-days-off';
   }
   if (fixture) return 'board';
+  const home: View = role === 'director' ? 'dashboard' : 'board';
   switch (requested) {
+    case 'dashboard':
+      return home;
     case 'detail':
       return 'search';
     case 'notifications':
@@ -103,7 +123,7 @@ export function resolveView(requested: string | null, role: StaffRole, fixture =
     case 'inbox':
       return requested;
     default:
-      return 'board';
+      return home;
   }
 }
 

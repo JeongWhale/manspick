@@ -240,6 +240,11 @@ export function StaffAccounts({
           >
             {draft.kind === 'create' && (
               <>
+                {/* Figma A0: 관리자가 디렉터·운영 직원 계정을 먼저 만들고 아이디를 직접 전달합니다. */}
+                <p className={styles.muted}>
+                  직원이 쓸 아이디와 초기 비밀번호를 만들어요. 회사 이메일을 함께 등록하면 이메일
+                  로그인 링크도 받을 수 있어요.
+                </p>
                 <TextField
                   label="이름"
                   value={draft.name}
@@ -306,6 +311,12 @@ export function StaffAccounts({
             {draft.kind === 'revoke' && (
               <Notice tone="warning">
                 모든 기기에서 로그아웃되고 기존 로그인 링크도 사용할 수 없게 됩니다.
+              </Notice>
+            )}
+            {draft.kind === 'create' && (
+              <Notice>
+                관리자 역할은 여기서 만들 수 없어요. 지금은 아이디·초기 비밀번호를 운영 담당자가
+                직접 전달해요.
               </Notice>
             )}
             {saveError && <Notice tone="error">{saveError.message}</Notice>}

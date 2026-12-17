@@ -42,9 +42,14 @@ export function MySchedule({
     );
   }
 
+  // 디렉터 콘솔은 하단 탭 이름(내 고객·스케줄·알림)을 제목으로 씁니다.
+  const title =
+    actor.role === 'director' && !fixture
+      ? { 'my-schedule': '내 고객', 'my-days-off': '스케줄', inbox: '알림' }[active]
+      : '내 스케줄';
   return (
     <>
-      <PageHeading title="내 스케줄" />
+      <PageHeading title={title} />
       {fixture ? (
         shoots
       ) : (

@@ -585,3 +585,27 @@
     font-size: var(--mp-type-caption-size);
   }
 }
+/* Figma A0-b 상단 안내: 단계 표시·제목·설명을 격자 전체 폭으로 둡니다. */
+.assignmentIntro {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--mp-space-8);
+}
+.assignmentIntro p {
+  margin: 0;
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+}
+.assignmentIntro h2 {
+  margin: 0;
+  font-size: var(--mp-type-h1-size);
+  font-weight: var(--mp-type-h1-weight);
+  line-height: var(--mp-type-h1-line-height);
+  letter-spacing: var(--mp-type-h1-letter-spacing);
+}
+.assignmentIntro span {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
+}

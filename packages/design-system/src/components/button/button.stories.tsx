@@ -23,15 +23,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Navigation: Story = {
   render: () => (
-    <ButtonLink size="sm" href="#preview">
-      미리보기
-    </ButtonLink>
+    <Stack>
+      <ButtonLink size="sm" href="#preview">
+        미리보기
+      </ButtonLink>
+      <ButtonLink size="sm" variant="primary" href="#field">
+        현장 체크리스트
+      </ButtonLink>
+    </Stack>
   ),
 
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByRole('link', { name: '미리보기' });
     await expect(link).toHaveAttribute('href', '#preview');
     await expect(link).toHaveAttribute('data-variant', 'secondary');
+    const primary = within(canvasElement).getByRole('link', { name: '현장 체크리스트' });
+    await expect(primary).toHaveAttribute('data-variant', 'primary');
   },
 };
 

@@ -1,6 +1,7 @@
-// 역할별 운영 메뉴와 로그인한 직원 정보를 공통 사이드바에 보여줍니다.
+// 역할별 운영 메뉴와 로그인한 직원 정보를 공통 사이드바에 보여주고, 디렉터는 Figma A2처럼 모바일 하단 탭을 씁니다.
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { manspickWordmark } from '@manspick/design-system/assets';
 import { AppBar, AppBarBrand, Button, NavItem, Notice } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import type { Actor } from '@manspick/contracts';
@@ -9,6 +10,7 @@ import {
   developmentNotice,
   menuParent,
   roles,
+  usesDirectorConsole,
   viewHref,
   visibleMenu,
   type View,
@@ -44,17 +46,20 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
   }, [view]);
   if (actor.role === 'customer') return null;
   const roleLabel = actor.isCeo ? '대표' : roles.find((role) => role.id === actor.role)?.label;
+  const director = usesDirectorConsole(actor.role, fixture);
   const items = visibleMenu(actor.role, fixture);
   const activeMenu =
-    view === 'metrics' || view === 'shoot-detail' || (fixture && view === 'accounts')
-      ? view
-      : menuParent(view);
+    director && view === 'shoot-detail'
+      ? 'my-schedule'
+      : view === 'metrics' || view === 'shoot-detail' || (fixture && view === 'accounts')
+        ? view
+        : menuParent(view, director);
   const showDevelopmentNotice =
     view === 'metrics' ||
-    view === 'profile' ||
+    (view === 'profile' && !director) ||
     items.some((item) => item.id === activeMenu && item.inDevelopment);
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-console={director ? 'director' : undefined}>
       <aside className={styles.sidebar}>
         <AppBar
           className={styles.sidebarHeader}
@@ -62,9 +67,22 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
           brand={
             <>
               <Link href="/" aria-label="MANSPICK OS 운영 홈">
-                <AppBarBrand />
+                {director ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- 디자인 시스템의 SVG 워드마크라 이미지 최적화가 필요 없습니다.
+                  <img
+                    className={styles.wordmark}
+                    src={manspickWordmark}
+                    alt="MANSPICK"
+                    width={118}
+                    height={15}
+                  />
+                ) : (
+                  <AppBarBrand />
+                )}
               </Link>
-              <span className={styles.roleCaption}>{fixture ? '가상 예약 배정' : roleLabel}</span>
+              <span className={styles.roleCaption}>
+                {fixture ? '가상 예약 배정' : director ? 'DIRECTOR CONSOLE' : roleLabel}
+              </span>
             </>
           }
         />
@@ -75,7 +93,7 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
               href={viewHref(item.id, fixture)}
               active={activeMenu === item.id}
               badge={item.inDevelopment && '(개발중)'}
-              className={styles.navItem}
+              className={`${styles.navItem} ${director && item.id === 'inbox' ? styles.desktopOnly : ''}`}
               icon={<Icon name={item.icon as IconName} size={18} />}
               onClick={
                 onNavigate
@@ -97,7 +115,7 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
               {item.label}
             </NavItem>
           ))}
-          {!fixture && (
+          {!fixture && !director && (
             <NavItem
               href="/metrics"
               active={view === 'metrics'}
@@ -123,7 +141,7 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
               </span>
               <div className={styles.identityText}>
                 <strong>{actor.name}</strong>
-                <span>내 정보</span>
+                <span>{director ? `${roleLabel} · 내 정보` : '내 정보'}</span>
               </div>
             </a>
             <Button
