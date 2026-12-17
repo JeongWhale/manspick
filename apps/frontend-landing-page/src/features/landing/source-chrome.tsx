@@ -127,6 +127,7 @@ export function SourceNavigation() {
       <header className={header.nav} id="main-nav">
         <div className={header.bar}>
           <Link data-analytics-target="home" href="/" className={header.brand}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 디자인 시스템의 SVG 워드마크라 이미지 최적화가 필요 없습니다. */}
             <img src={manspickWordmark} alt="MANSPICK" width={127} height={16} />
           </Link>
           <nav className={header.links} aria-label="페이지 안 이동">

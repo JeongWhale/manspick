@@ -34,6 +34,7 @@ export default async function CheckoutPage({
         className={styles.bar}
         brand={
           <Link href="/" aria-label="맨즈픽 홈" className={styles.brand}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 디자인 시스템의 SVG 워드마크라 이미지 최적화가 필요 없습니다. */}
             <img src={manspickWordmark} alt="MANSPICK" width={118} height={15} />
           </Link>
         }
