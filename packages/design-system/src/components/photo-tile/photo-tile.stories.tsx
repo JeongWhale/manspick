@@ -58,3 +58,13 @@ export const Failed: Story = {
   },
 };
 export const Private: Story = { args: { status: 'private', label: '공개 전 사진' } };
+export const Removable: Story = {
+  args: { onRemove: fn() },
+
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: '촬영 후보 1번 삭제' }),
+    );
+    await expect(args.onRemove).toHaveBeenCalledOnce();
+  },
+};

@@ -1,6 +1,7 @@
 /* 사진의 선택·업로드·오류 상태를 보여주는 UI의 모양과 상태별 스타일을 정합니다. */
 .photoSurface:focus-visible,
-.retry:focus-visible {
+.retry:focus-visible,
+.remove:focus-visible {
   outline: 2px solid var(--mp-color-text-accent);
   outline-offset: 4px;
 }
@@ -83,4 +84,24 @@ button.photoSurface {
   color: var(--mp-color-text-primary);
   padding: var(--mp-space-8) var(--mp-space-12);
   border-radius: var(--mp-radius-8);
+}
+.remove {
+  position: absolute;
+  z-index: 1;
+  top: var(--mp-space-4);
+  right: var(--mp-space-4);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mp-radius-full);
+  background: var(--mp-color-overlay-photo-control);
+  color: var(--mp-color-text-primary);
+  cursor: pointer;
+}
+.remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }

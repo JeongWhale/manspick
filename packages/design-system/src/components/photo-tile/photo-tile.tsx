@@ -13,6 +13,9 @@ export type PhotoTileProps = {
   status?: 'ready' | 'uploading' | 'error' | 'private';
   progress?: number;
   onRetry?: () => void;
+  /** 삭제 버튼을 사진 위에 둡니다. 확인 대화상자·권한·저장은 앱이 처리합니다. */
+  onRemove?: () => void;
+  removeLabel?: string;
   footer?: ReactNode;
   className?: string;
 };
@@ -28,6 +31,8 @@ export function PhotoTile({
   status = 'ready',
   progress = 0,
   onRetry,
+  onRemove,
+  removeLabel = '삭제',
   footer,
   className = '',
 }: PhotoTileProps) {
@@ -85,6 +90,17 @@ export function PhotoTile({
         >
           {Math.round(Math.max(0, Math.min(100, progress)))}%
         </div>
+      )}
+      {onRemove && status !== 'uploading' && (
+        <button
+          type="button"
+          className={styles.remove}
+          aria-label={`${label} ${removeLabel}`}
+          disabled={disabled}
+          onClick={onRemove}
+        >
+          <Icon name="solar/close-circle-bold" size={20} />
+        </button>
       )}
       {status === 'error' && (
         <div className={styles.photoOverlay}>
