@@ -8,7 +8,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
     <main id="main">
       <EmptyState
         title="운영 화면을 불러오지 못했습니다"
-        description="로컬 API 실행 상태를 확인하고 다시 시도해주세요."
+        description="잠시 후 다시 시도해주세요. 같은 문제가 반복되면 관리자에게 알려주세요."
         action={<Button onClick={reset}>다시 시도</Button>}
       />
     </main>

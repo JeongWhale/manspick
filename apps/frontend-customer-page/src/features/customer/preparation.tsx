@@ -7,6 +7,7 @@ import { Dialog, InfoRow } from '@manspick/design-system/patterns';
 import { Icon } from '@manspick/design-system/icons';
 import { statusInRange } from '@manspick/domain';
 import type { PreparationDTO } from '@manspick/contracts';
+import { dateTime } from '@manspick/web/format';
 import { SceneFooter, KakaoButton } from '../shell';
 import type { CustomerViewProps } from './view-types';
 import { isShootToday } from './journey';
@@ -125,13 +126,7 @@ export function PlanView({ shoot, onNavigate, onHelp }: CustomerViewProps) {
         <h1>디렉터가 촬영을 설계했어요</h1>
         <p>
           {directorLabel(shoot.directorName)} ·{' '}
-          <time dateTime={plan.sharedAt}>
-            {new Date(plan.sharedAt).toLocaleDateString('en-US', {
-              timeZone: 'Asia/Seoul',
-              month: 'numeric',
-              day: 'numeric',
-            })}
-          </time>
+          <time dateTime={plan.sharedAt}>{dateTime(plan.sharedAt, 'date')}</time>
           <br />
           설문을 보고 {shoot.customerName}님께 맞춰 준비했어요.
         </p>

@@ -133,7 +133,7 @@ export function PaymentView({
         <SummaryCard
           className={styles.paymentCard}
           label="결제 경로"
-          value={platform ?? '자사몰 테스트 주문'}
+          value={platform ?? '자사몰 주문'}
         />
       )}
       <SummaryCard

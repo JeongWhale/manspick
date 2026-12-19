@@ -27,23 +27,16 @@ export const roles: {
   { id: 'director', label: '디렉터' },
 ];
 
-export const developmentNotice = '개발도중 임시 화면입니다.';
-
-type MenuItem = { id: View; label: string; icon: string; inDevelopment?: boolean };
+type MenuItem = { id: View; label: string; icon: string };
 
 const board: MenuItem = { id: 'board', label: '진행 보드', icon: 'board' };
-const personalSchedule: MenuItem = {
-  id: 'my-schedule',
-  label: '내 스케줄',
-  icon: 'calendar',
-  inDevelopment: true,
-};
+const personalSchedule: MenuItem = { id: 'my-schedule', label: '내 스케줄', icon: 'calendar' };
 const menu: MenuItem[] = [
   board,
   { id: 'search', label: '고객 검색', icon: 'search' },
-  { id: 'calendar', label: '디렉터 배정', icon: 'calendar', inDevelopment: true },
+  { id: 'calendar', label: '디렉터 배정', icon: 'calendar' },
   personalSchedule,
-  { id: 'settings', label: '운영 설정', icon: 'settings', inDevelopment: true },
+  { id: 'settings', label: '운영 설정', icon: 'settings' },
 ];
 
 // 디렉터는 Figma A2의 하단 탭·사이드바처럼 담당 업무만 모은 메뉴를 씁니다.

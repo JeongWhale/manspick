@@ -9,6 +9,7 @@ import { dateTime } from '@manspick/web/format';
 import { shootHref } from '../workspace/model';
 import type { PerformAction } from '../shoot-detail/use-shoot-detail';
 import { MobileHeader } from './mobile-header';
+import { surveyAnswer } from './survey-answer';
 import styles from './director.module.css';
 
 const steps = [
@@ -69,7 +70,7 @@ export function FieldChecklist({
           {shoot.addons.length ? ` + ${shoot.addons.map((a) => a.name).join(' · ')}` : ''}
         </p>
         <div className={styles.filters}>
-          <span>목적: {String(shoot.survey?.answers.purpose ?? '미입력')}</span>
+          <span>목적: {surveyAnswer(shoot.survey?.answers.purposes)}</span>
           <span>의상 {shoot.package.outfits}벌</span>
         </div>
       </Panel>

@@ -1,11 +1,9 @@
-// 운영 보드의 카드별 버튼, 단계 이동과 서울 기준 날짜를 가상 API에서 검증합니다.
+// 운영 보드의 카드별 버튼(동작이 없는 안내 버튼은 숨김), 단계 이동과 서울 기준 날짜를 가상 API에서 검증합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const appUrl = process.env.ADMIN_APP_URL;
-const schedule = '일정 선택';
-const remind = '설문 요청 알림';
 const deliver = '보정 전달 완료';
 const review = '후기 및 설문 완료';
 
@@ -195,10 +193,10 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
       const card = (name) => board.getByRole('article', { name, exact: true });
       await card('복수').waitFor();
       for (const [name, labels] of [
-        ['복수', [schedule, remind]],
-        ['일정미정', [schedule]],
-        ['담당미정', [schedule]],
-        ['입력대기', [remind]],
+        ['복수', []],
+        ['일정미정', []],
+        ['담당미정', []],
+        ['입력대기', []],
         ['준비완료', []],
         ['지난촬영', [deliver]],
         ['촬영당일', []],
@@ -220,14 +218,14 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         await board.locator('[data-stage="4"]').getByText('지난촬영', { exact: true }).isVisible(),
       );
       assert.ok(await board.locator('[data-stage="3"]').getByText('촬영당일').isVisible());
-      await checkSurface(card('복수'));
-      await card('복수')
-        .getByRole('button', { name: schedule, exact: true })
+      for (const label of ['일정 선택', '설문 요청 알림'])
+        assert.equal(await board.getByRole('button', { name: label }).count(), 0, label);
+      await checkSurface(card('전달대상'));
+      await card('전달대상')
+        .getByRole('button', { name: deliver, exact: true })
         .locator('svg use')
         .waitFor({ state: 'visible' });
       const expectedIcons = {
-        [schedule]: 'calendar',
-        [remind]: 'bell',
         [deliver]: 'solar/arrow-right-linear',
         [review]: 'solar/arrow-right-linear',
       };
@@ -262,42 +260,7 @@ test('보드의 조건별 CTA, 단계 저장과 서울 자정을 검증한다', 
         }),
       );
       assert.deepEqual(headers, Array(6).fill(true));
-      const top = await card('복수').getByRole('button', { name: schedule }).boundingBox();
-      const bottom = await card('복수').getByRole('button', { name: remind }).boundingBox();
-      assert.ok(top.y + top.height <= bottom.y && Math.abs(top.x - bottom.x) < 2);
-
       const url = page.url();
-      const beforeModal = [...requests];
-      for (const label of [schedule, remind]) {
-        const trigger = card('복수').getByRole('button', { name: label, exact: true });
-        await trigger.click();
-        const dialog = page.getByRole('dialog');
-        await dialog.waitFor();
-        const heading = dialog.getByRole('heading', { name: label, exact: true });
-        assert.equal(await heading.count(), 1, '누른 동작을 모달 제목에 표시');
-        const description = page.locator('id=' + (await dialog.getAttribute('aria-describedby')));
-        assert.ok((await description.innerText()).trim(), '안내 문구');
-        const confirm = dialog.getByRole('button', {
-          name: label === schedule ? '개발중입니다.' : '확인',
-          exact: true,
-        });
-        const frame = await dialog.boundingBox();
-        const viewport = page.viewportSize();
-        assert.ok(frame.x > 0 && frame.y > 0, '뷰포트 안쪽 여백');
-        assert.ok(Math.abs(frame.x * 2 + frame.width - viewport.width) <= 2, '가로 중앙 정렬');
-        assert.ok(Math.abs(frame.y * 2 + frame.height - viewport.height) <= 2, '세로 중앙 정렬');
-        assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
-        const bodyBox = await description.boundingBox();
-        const actionBox = await confirm.boundingBox();
-        assert.ok(bodyBox.y + bodyBox.height <= actionBox.y, '안내 문구 아래 확인 버튼');
-        assert.ok(actionBox.y + actionBox.height <= frame.y + frame.height, '확인 버튼 하단 잘림');
-        if (label === schedule) await confirm.click();
-        else await page.keyboard.press('Escape');
-        await dialog.waitFor({ state: 'hidden' });
-        assert.ok(await trigger.evaluate((button) => button === document.activeElement));
-      }
-      assert.equal(page.url(), url);
-      assert.deepEqual(requests, beforeModal, '안내 모달은 API를 호출하지 않음');
       const inside = (stage) =>
         board
           .locator(`[data-stage="${stage}"]`)

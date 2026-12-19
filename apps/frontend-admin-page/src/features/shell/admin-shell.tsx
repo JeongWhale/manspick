@@ -2,12 +2,11 @@
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { manspickWordmark } from '@manspick/design-system/assets';
-import { AppBar, AppBarBrand, Button, NavItem, Notice } from '@manspick/design-system/components';
+import { AppBar, AppBarBrand, Button, NavItem } from '@manspick/design-system/components';
 import { Icon, type IconName } from '@manspick/design-system/icons';
 import type { Actor } from '@manspick/contracts';
 import { InboxBell } from './inbox-bell';
 import {
-  developmentNotice,
   menuParent,
   roles,
   usesDirectorConsole,
@@ -54,10 +53,6 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
       : view === 'metrics' || view === 'shoot-detail' || (fixture && view === 'accounts')
         ? view
         : menuParent(view, director);
-  const showDevelopmentNotice =
-    view === 'metrics' ||
-    (view === 'profile' && !director) ||
-    items.some((item) => item.id === activeMenu && item.inDevelopment);
   return (
     <div className={styles.shell} data-console={director ? 'director' : undefined}>
       <aside className={styles.sidebar}>
@@ -92,7 +87,6 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
               key={item.id}
               href={viewHref(item.id, fixture)}
               active={activeMenu === item.id}
-              badge={item.inDevelopment && '(개발중)'}
               className={`${styles.navItem} ${director && item.id === 'inbox' ? styles.desktopOnly : ''}`}
               icon={<Icon name={item.icon as IconName} size={18} />}
               onClick={
@@ -119,7 +113,6 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
             <NavItem
               href="/metrics"
               active={view === 'metrics'}
-              badge="(개발중)"
               className={`${styles.navItem} ${styles.metricsLink}`}
               icon={<Icon name="board" size={18} />}
             >
@@ -158,9 +151,6 @@ export function AdminShell({ actor, view, fixture, busy, onNavigate, onLogout, c
       </aside>
       <div className={styles.content}>
         <main id="main" className={styles.main}>
-          {showDevelopmentNotice && (
-            <Notice className={styles.developmentNotice}>{developmentNotice}</Notice>
-          )}
           {children}
         </main>
       </div>

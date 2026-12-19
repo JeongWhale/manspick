@@ -13,12 +13,6 @@ const cardButton = {
   trailingIcon: <Icon name="solar/arrow-right-linear" size={14} />,
 } as const;
 
-const noticeDescriptions = {
-  '일정 선택': '설문 제출 후 담당 디렉터가 ‘내 스케줄’에서 촬영 일정을 확정할 수 있습니다.',
-  '설문 요청 알림':
-    '보드에서 설문 요청 알림을 보내는 기능은 준비 중입니다. 지금은 카카오채널에서 고객에게 설문 작성을 요청해 주세요.',
-};
-
 export function BoardCustomerCard({
   shoot,
   onRefresh,
@@ -28,14 +22,10 @@ export function BoardCustomerCard({
   onRefresh?: () => void;
   children: ReactNode;
 }) {
-  const [notice, setNotice] = useState<keyof typeof noticeDescriptions | null>(null);
   const [confirmingStage, setConfirmingStage] = useState<4 | 5 | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const stage = shoot.boardStage;
-  const preparing = stage === 1 || stage === 2;
-  const needsSchedule = preparing && (!shoot.startsAt || !shoot.directorName);
-  const needsReminder = preparing && !shoot.profileSubmitted;
   const milestone = stage === 4 || stage === 5;
 
   async function advance() {
@@ -56,38 +46,16 @@ export function BoardCustomerCard({
   return (
     <article aria-label={shoot.customerName} className={styles.customerCard}>
       {children}
-      {(needsSchedule || needsReminder || (milestone && onRefresh)) && (
+      {milestone && onRefresh && (
         <div className={styles.cardActions}>
-          {needsSchedule && (
-            <Button
-              {...cardButton}
-              trailingIcon={<Icon name="calendar" size={14} />}
-              aria-haspopup="dialog"
-              onClick={() => setNotice('일정 선택')}
-            >
-              일정 선택
-            </Button>
-          )}
-          {needsReminder && (
-            <Button
-              {...cardButton}
-              trailingIcon={<Icon name="bell" size={14} />}
-              aria-haspopup="dialog"
-              onClick={() => setNotice('설문 요청 알림')}
-            >
-              설문 요청 알림
-            </Button>
-          )}
-          {milestone && onRefresh && (
-            <Button
-              {...cardButton}
-              aria-haspopup="dialog"
-              loading={saving}
-              onClick={() => setConfirmingStage(stage)}
-            >
-              {stage === 4 ? '보정 전달 완료' : '후기 및 설문 완료'}
-            </Button>
-          )}
+          <Button
+            {...cardButton}
+            aria-haspopup="dialog"
+            loading={saving}
+            onClick={() => setConfirmingStage(stage)}
+          >
+            {stage === 4 ? '보정 전달 완료' : '후기 및 설문 완료'}
+          </Button>
           {error && (
             <>
               <p role="alert" className={styles.actionError}>
@@ -129,24 +97,6 @@ export function BoardCustomerCard({
             </div>
           }
         />
-      )}
-      {(needsSchedule || needsReminder) && (
-        <Dialog
-          open={notice !== null}
-          onOpenChange={(open) => {
-            if (!open) setNotice(null);
-          }}
-          title={notice ?? ''}
-          description={notice ? noticeDescriptions[notice] : undefined}
-          className={styles.boardDialog}
-          actions={
-            <Button size="md" className={styles.noticeConfirm} onClick={() => setNotice(null)}>
-              {notice === '일정 선택' ? '개발중입니다.' : '확인'}
-            </Button>
-          }
-        >
-          {null}
-        </Dialog>
       )}
     </article>
   );
