@@ -17,6 +17,7 @@ import { Packages } from './packages';
 import { Templates } from './templates';
 import { useSettings } from './use-settings';
 import { SettingsHistory } from './settings-history';
+import { AlimtalkHistory } from './alimtalk-history';
 import { StaffAccounts } from './staff-accounts';
 import { PolicyEditor } from './policy-editor';
 import styles from './management.module.css';
@@ -78,6 +79,7 @@ function OperationsSettings() {
         actions={
           <>
             <SettingsHistory />
+            <AlimtalkHistory />
             <Button
               onClick={() =>
                 setPlace({

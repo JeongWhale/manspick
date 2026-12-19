@@ -5,6 +5,7 @@ import { ApiContext } from '../http/context.ts';
 import type { RequestContext } from '../http/context.ts';
 import { jsonBody } from '../http/input.ts';
 import { success } from '../http/responses.ts';
+import { alimtalkDeliveries } from '../notifications/delivery-history.ts';
 import { saveSettingsSection, updateSettings } from '../settings/commands.ts';
 import { settingsHistory } from '../settings/history.ts';
 import { readSettingsSection, settings } from '../settings/queries.ts';
@@ -43,6 +44,12 @@ export class OperationsController {
   @Get('notifications')
   async notifications(@ApiContext() context: RequestContext) {
     return success(await listNotifications(context.env, context.actor));
+  }
+
+  @RequireRole('administrator')
+  @Get('notifications/alimtalk-deliveries')
+  async alimtalkDeliveries(@ApiContext() context: RequestContext) {
+    return success(await alimtalkDeliveries(context.env, context.actor));
   }
 
   @RequireRole('administrator')

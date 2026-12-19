@@ -756,6 +756,19 @@ function setup(local = 'true') {
   return { env, db, api, objects };
 }
 
+test('alimtalk delivery history is served read-only to staff sessions and refused without one', async () => {
+  const { api } = setup();
+  const staff = await login(api, 'staff');
+  const response = await api('/api/notifications/alimtalk-deliveries', { cookie: staff });
+  assert.equal(response.status, 200);
+  assert.deepEqual(((await response.json()) as { data: unknown }).data, { items: [] });
+  assert.equal((await api('/api/notifications/alimtalk-deliveries')).status, 401);
+  assert.equal(
+    (await api('/api/notifications/alimtalk-deliveries', { cookie: staff, method: 'POST' })).status,
+    404,
+  );
+});
+
 test('settings history is shared across staff roles and preserves saved before and after values', async () => {
   const { api, db } = setup();
   const admin = await login(api, 'admin');

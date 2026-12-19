@@ -106,19 +106,20 @@
 
 ### 파일·현장 안내
 
-| 메서드·경로                                            | 권한               | 동작                    | 주요 입력                                                    | 성공 응답                                |
-| ------------------------------------------------------ | ------------------ | ----------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| `GET /uploads`                                         | 로그인·촬영 범위   | 볼 수 있는 파일 목록    | 쿼리 shootId 필수                                            | items                                    |
-| `POST /uploads`                                        | 로그인·파일 종류별 | 사진 업로드             | multipart의 shootId, kind, file, 선택 헤더 Idempotency-Key   | 201 · AssetDTO                           |
-| `GET /uploads/:uploadId/blob`                          | 로그인·파일 권한   | 보호된 파일 내려받기    | 업로드 ID                                                    | 파일 본문                                |
-| `GET /shoots/:shootId/messages`                        | 직원               | 촬영 안내와 템플릿 조회 | 촬영 ID                                                      | ShootMessagesDTO                         |
-| `POST /shoots/:shootId/messages/:templateKey/preview`  | 직원               | 발송할 안내 미리보기    | variables                                                    | recipient, renderedBody, previewToken 등 |
-| `POST /shoots/:shootId/messages/:templateKey/send`     | 직원               | 미리본 안내 발송 요청   | variables, previewToken                                      | 발송 ID와 처리 상태                      |
-| `POST /shoots/:shootId/messages/:templateKey/complete` | 직원               | 안내 수동 완료 표시     | 선택 본문 variables                                          | 안내 ID와 처리 상태                      |
-| `GET /notifications`                                   | 직원               | 최근 운영 알림 조회     | —                                                            | items, externalMessages                  |
-| `POST /notifications/:id/complete`                     | 직원               | 운영 알림 수동 완료     | 알림 ID                                                      | id, state, externalMessages              |
-| `GET /templates`                                       | 직원               | 안내 템플릿과 설정 조회 | —                                                            | items (MessageTemplateDTO 배열)          |
-| `POST /templates/:key`                                 | 직원·관리 권한     | 안내 템플릿 저장        | title, body, active, 선택 condition, rules, solapiTemplateId | 갱신된 템플릿 목록                       |
+| 메서드·경로                                            | 권한               | 동작                    | 주요 입력                                                    | 성공 응답                                    |
+| ------------------------------------------------------ | ------------------ | ----------------------- | ------------------------------------------------------------ | -------------------------------------------- |
+| `GET /uploads`                                         | 로그인·촬영 범위   | 볼 수 있는 파일 목록    | 쿼리 shootId 필수                                            | items                                        |
+| `POST /uploads`                                        | 로그인·파일 종류별 | 사진 업로드             | multipart의 shootId, kind, file, 선택 헤더 Idempotency-Key   | 201 · AssetDTO                               |
+| `GET /uploads/:uploadId/blob`                          | 로그인·파일 권한   | 보호된 파일 내려받기    | 업로드 ID                                                    | 파일 본문                                    |
+| `GET /shoots/:shootId/messages`                        | 직원               | 촬영 안내와 템플릿 조회 | 촬영 ID                                                      | ShootMessagesDTO                             |
+| `POST /shoots/:shootId/messages/:templateKey/preview`  | 직원               | 발송할 안내 미리보기    | variables                                                    | recipient, renderedBody, previewToken 등     |
+| `POST /shoots/:shootId/messages/:templateKey/send`     | 직원               | 미리본 안내 발송 요청   | variables, previewToken                                      | 발송 ID와 처리 상태                          |
+| `POST /shoots/:shootId/messages/:templateKey/complete` | 직원               | 안내 수동 완료 표시     | 선택 본문 variables                                          | 안내 ID와 처리 상태                          |
+| `GET /notifications`                                   | 직원               | 최근 운영 알림 조회     | —                                                            | items, externalMessages                      |
+| `POST /notifications/:id/complete`                     | 직원               | 운영 알림 수동 완료     | 알림 ID                                                      | id, state, externalMessages                  |
+| `GET /notifications/alimtalk-deliveries`               | 직원·관리 권한     | 알림톡 발송 이력 조회   | —                                                            | items (AlimtalkDeliveryDTO 배열, 최근 100건) |
+| `GET /templates`                                       | 직원               | 안내 템플릿과 설정 조회 | —                                                            | items (MessageTemplateDTO 배열)              |
+| `POST /templates/:key`                                 | 직원·관리 권한     | 안내 템플릿 저장        | title, body, active, 선택 condition, rules, solapiTemplateId | 갱신된 템플릿 목록                           |
 
 고객 파일 종류는 `survey`, `outfit`이고 직원 파일 종류는 `plan_ref`, `internal_photo`다. 파일 ID를 알고 있어도 다운로드 권한을 다시 검사한다. [사진 목록·업로드·다운로드](../apps/server/src/files/files.controller.ts)
 

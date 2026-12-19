@@ -22,6 +22,12 @@ export type {
 } from './analytics.ts';
 export type { StaffDaysOffDTO } from './staff-days-off.ts';
 export type {
+  AlimtalkDeliveriesDTO,
+  AlimtalkDeliveryDTO,
+  AlimtalkDeliveryKind,
+  AlimtalkDeliveryState,
+} from './alimtalk-deliveries.ts';
+export type {
   StaffInboxDTO,
   StaffInboxItemDTO,
   StaffInboxReadDTO,
