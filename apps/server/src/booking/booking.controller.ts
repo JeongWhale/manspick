@@ -67,10 +67,4 @@ export class BookingController {
       throw new DomainError('INVALID_BOOKING', '희망 일정과 결제 경로를 선택해주세요.');
     return success(await start(context.request, context.env, body, registeredBy), 201);
   }
-
-  @Public()
-  @Post('start')
-  async start(@ApiContext() context: RequestContext) {
-    return success(await start(context.request, context.env, await jsonBody(context.request)), 201);
-  }
 }

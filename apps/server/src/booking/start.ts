@@ -1,6 +1,5 @@
 // 신규 예약의 입력을 확인하고 고객, 디렉터, 시간, 결제를 함께 접수합니다.
 import {
-  deadline,
   DomainError,
   resolveCatalogPackage,
   validateCatalogQuantities,
@@ -53,14 +52,13 @@ export async function start(
   let packageId = requiredText(body, 'packageId', 80);
   const now = new Date();
   const policy = await operationsPolicy(env);
-  const proposed = body.timeOptions !== undefined;
   const times = requestedTimes(body, now, policy);
   const channel = typeof body.paymentChannel === 'string' ? body.paymentChannel : 'pg';
   const external = ['kmong', 'frip', 'soomgo', 'smartstore'].includes(channel);
   const testPg = channel === 'pg';
   if (!external && !testPg && !(registeredBy && channel === 'bank'))
     throw new DomainError('INVALID_CHANNEL', '결제 경로를 확인해주세요.');
-  const platformNickname = proposed && external ? requiredText(body, 'platformNickname', 80) : null;
+  const platformNickname = external ? requiredText(body, 'platformNickname', 80) : null;
   if (testPg && !testCheckoutEnabled(request, env))
     throw new DomainError(
       'PAYMENT_PROVIDER_UNAVAILABLE',
@@ -184,7 +182,6 @@ export async function start(
       const { sql: availability, values: availabilityValues } = rule;
       if (!(await first(env, `SELECT 1 WHERE ${availability}`, ...availabilityValues))) continue;
       if (duplicate) return accepted;
-      const { date, slots: needed, startsAt, endsAt } = option;
       const guard = id();
       const customerId = id();
       const statements = [
@@ -224,8 +221,8 @@ export async function start(
         ),
         statement(
           env,
-          `INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,director_id,starts_at,ends_at,survey_due_at,outfit_due_at)
-          VALUES(?,(SELECT id FROM customers WHERE phone=?),?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO shoots(id,customer_id,access_token_hash,status,package_id,package_snapshot,total_amount,director_id)
+          VALUES(?,(SELECT id FROM customers WHERE phone=?),?,?,?,?,?,?)`,
           shootId,
           phone,
           // 기존 NOT NULL UNIQUE 열에 SHA-256 해시와 일치할 수 없는 미발급 값을 둡니다.
@@ -238,10 +235,6 @@ export async function start(
           }),
           amount,
           director.id,
-          proposed ? null : startsAt,
-          proposed ? null : endsAt,
-          proposed ? null : deadline(startsAt, policy.surveyLeadDays, now),
-          proposed ? null : deadline(startsAt, policy.outfitLeadDays, now),
         ),
         ...selected.map((item) =>
           statement(
@@ -263,39 +256,24 @@ export async function start(
             item.itemId,
           ),
         ),
-        ...(proposed
-          ? [
-              statement(
-                env,
-                'UPDATE orders SET customer_id=NULL,sales_channel=?,platform_nickname=? WHERE id=?',
-                channel,
-                platformNickname,
-                shootId,
-              ),
-              statement(
-                env,
-                "INSERT INTO booking_time_options(id,booking_id,starts_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.startsAt') FROM json_each(?)",
-                shootId,
-                JSON.stringify(options.map(({ startsAt }) => ({ id: id(), startsAt }))),
-              ),
-              statement(
-                env,
-                "UPDATE analytics_events SET visitor_id=? WHERE booking_id=? AND event_name='order_completed'",
-                validVisit(body.visitorId),
-                shootId,
-              ),
-            ]
-          : []),
-        ...(proposed ? [] : needed).map((slot) =>
-          statement(
-            env,
-            'INSERT INTO slots(id,director_id,date,time,shoot_id) VALUES(?,?,?,?,?)',
-            id(),
-            director.id,
-            date,
-            slot,
-            shootId,
-          ),
+        statement(
+          env,
+          'UPDATE orders SET customer_id=NULL,sales_channel=?,platform_nickname=? WHERE id=?',
+          channel,
+          platformNickname,
+          shootId,
+        ),
+        statement(
+          env,
+          "INSERT INTO booking_time_options(id,booking_id,starts_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.startsAt') FROM json_each(?)",
+          shootId,
+          JSON.stringify(options.map(({ startsAt }) => ({ id: id(), startsAt }))),
+        ),
+        statement(
+          env,
+          "UPDATE analytics_events SET visitor_id=? WHERE booking_id=? AND event_name='order_completed'",
+          validVisit(body.visitorId),
+          shootId,
         ),
         statement(
           env,

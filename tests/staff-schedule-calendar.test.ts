@@ -16,7 +16,7 @@ test('staff schedule uses the assigned director’s shifts, even without a submi
   const date = datePlusDays(koreaDate(), 10);
   const dateOff = datePlusDays(date, 1);
   const actor: Actor = { id: 'demo-staff', name: '운영', role: 'staff', kind: 'staff' };
-  await start(new Request('http://localhost/api/start'), env, {
+  await start(new Request('http://localhost/api/bookings'), env, {
     name: '일정 고객',
     phone: '01091911313',
     packageId: 'one',

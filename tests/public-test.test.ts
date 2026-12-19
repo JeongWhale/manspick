@@ -26,7 +26,7 @@ test('shared test API rejects missing and unknown surfaces before routing', asyn
 test('public test requests preserve storage and body while disabling all demo privileges', async () => {
   const env = { DB: {}, BUCKET: {}, LOCAL_DEMO: 'true', ADMIN_TEST: true } as Env;
   for (const surface of ['landing', 'user']) {
-    const request = new Request('https://customer.example/api/start', {
+    const request = new Request('https://customer.example/api/bookings', {
       method: 'POST',
       headers: { 'X-Manspick-Surface': surface },
       body: 'original body',
@@ -79,7 +79,7 @@ test('booking continuation is disabled without the server test flag and a secure
   for (const enabled of [true, false, undefined]) {
     for (const surface of ['user', 'admin', 'landing']) {
       for (const protocol of ['http:', 'https:']) {
-        const request = new Request(`${protocol}//customer.example/api/start`, {
+        const request = new Request(`${protocol}//customer.example/api/bookings`, {
           headers: { 'X-Manspick-Surface': surface, 'X-Customer-Test': 'true' },
         });
         assert.equal(

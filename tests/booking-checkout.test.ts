@@ -17,7 +17,7 @@ const order = {
 };
 
 function submit(body: object, origin = 'http://localhost') {
-  return new Request(origin + '/api/start', {
+  return new Request(origin + '/api/bookings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: origin, 'X-Manspick-Surface': 'user' },
     body: JSON.stringify({ ...order, ...body }),

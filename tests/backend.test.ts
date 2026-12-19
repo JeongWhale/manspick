@@ -1,7 +1,7 @@
 // 로컬 저장소로 API의 업무 규칙과 HTTP 응답·인증·권한 계약을 함께 확인합니다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bookedShootId } from './helpers/booking-db.ts';
+import { bookedShootId, confirmEarliestOption } from './helpers/booking-db.ts';
 import { LocalD1, type LocalStatement } from './helpers/local-d1.ts';
 import test from 'node:test';
 import {
@@ -558,9 +558,34 @@ test('operator reissues a customer link and revokes both the old token and activ
   );
 });
 
+test('the removed legacy intake route and a date-only body cannot lock director time', async () => {
+  const { api, db } = setup();
+  const date = futureBookingDate();
+  const { timeOptions, ...input } = bookingInput(date, '11:00', '01000002503');
+  const slots = () => db.database.prepare('SELECT COUNT(*) AS n FROM slots').get()?.n;
+  const before = slots();
+  // 프런트엔드 호출처가 없던 구형 공개 접수 경로는 더 이상 열려 있지 않습니다.
+  // 알 수 없는 경로는 세션 확인을 먼저 하므로 익명 요청은 401, 직원 세션은 404를 받습니다.
+  const legacy = (cookie?: string) =>
+    api('/api/start', { method: 'POST', cookie, body: { ...input, ...timeOptions[0] } });
+  assert.equal((await legacy()).status, 401);
+  assert.equal((await legacy(await login(api, 'staff'))).status, 404);
+  // 현재 접수 경로도 희망 일시 목록 없이 단일 date·time만 보내면 거절합니다.
+  await expectError(
+    await api('/api/bookings', { method: 'POST', body: { ...input, ...timeOptions[0] } }),
+    400,
+    'INVALID_BOOKING',
+  );
+  assert.equal(slots(), before);
+  assert.equal(
+    db.database.prepare("SELECT COUNT(*) AS n FROM customers WHERE phone='01000002503'").get()?.n,
+    0,
+  );
+});
+
 test('new bookings issue no customer URLs while legacy links remain valid', async () => {
   const { api, db } = setup();
-  const created = await api('/api/start', {
+  const created = await api('/api/bookings', {
     method: 'POST',
     body: bookingInput(futureBookingDate(), '11:00', '01000002501'),
   });
@@ -670,7 +695,7 @@ test('a customer token collision during booking rolls back without reporting a s
     return batch(statements);
   });
   await expectError(
-    await api('/api/start', {
+    await api('/api/bookings', {
       method: 'POST',
       body: bookingInput(futureBookingDate(), '11:00', '01000002502'),
     }),
@@ -1917,16 +1942,16 @@ test('shared test API connects customer bookings and admin-issued links while is
   };
   try {
     const booking = bookingInput(futureBookingDate(), '11:00', '01000002580');
-    const booked = await request('user', '/start', { method: 'POST', body: booking });
+    const booked = await request('user', '/bookings', { method: 'POST', body: booking });
     assert.equal(booked.status, 201, await booked.clone().text());
     const accepted = (await booked.json()) as { data: BookingResultDTO };
     assert.equal(accepted.data.accepted, true);
     assert.equal('localAccess' in accepted.data, false);
     assert.equal('bookingAccess' in accepted.data, false);
     const initialShootId = bookedShootId(db.database, booking.phone);
-    const duplicate = await request('user', '/start', {
+    const duplicate = await request('user', '/bookings', {
       method: 'POST',
-      body: { ...booking, time: '15:00' },
+      body: { ...booking, timeOptions: [{ ...booking.timeOptions[0]!, time: '15:00' }] },
     });
     assert.equal(duplicate.status, 201);
     const repeated = ((await duplicate.json()) as { data: BookingResultDTO }).data;
@@ -2090,24 +2115,26 @@ test('customer verification scope, hashed browser sessions, five-failure lock an
 });
 
 test('concurrent booking uses unique slots and atomic rollback (one winner)', async () => {
-  const { api, db } = setup();
+  const { api, db, env } = setup();
   const date = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-  const body = {
-    name: '로컬 동시 예약',
-    phone: '01000002001',
-    packageId: 'one',
-    addons: [],
-    date,
-    time: '11:00',
-    paymentChannel: 'frip',
-    privacyConsent: true,
-    serviceNotificationConsent: true,
-  };
+  const body = bookingInput(date, '11:00', '01000002001');
+  // 희망 일시 접수는 시간을 점유하지 않으므로 같은 후보를 낸 두 예약이 모두 접수됩니다.
   const responses = await Promise.all([
-    api('/api/start', { method: 'POST', body }),
-    api('/api/start', { method: 'POST', body: { ...body, phone: '01000002002' } }),
+    api('/api/bookings', { method: 'POST', body }),
+    api('/api/bookings', { method: 'POST', body: { ...body, phone: '01000002002' } }),
   ]);
-  assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
+  assert.deepEqual(
+    responses.map((response) => response.status),
+    [201, 201],
+  );
+  const ids = ['01000002001', '01000002002'].map((phone) => bookedShootId(db.database, phone));
+  // 같은 디렉터가 두 예약을 동시에 확정하면 한쪽만 시간을 점유합니다.
+  const confirmations = await Promise.allSettled(
+    ids.map((shootId) => confirmEarliestOption(env, db.database, shootId)),
+  );
+  assert.deepEqual(confirmations.map((result) => result.status).sort(), ['fulfilled', 'rejected']);
+  const rejected = confirmations.find((result) => result.status === 'rejected');
+  assert.equal((rejected as PromiseRejectedResult).reason.status, 409);
   assert.equal(
     db.database
       .prepare('SELECT COUNT(*) AS n FROM slots WHERE date=? AND time=?')
@@ -2115,8 +2142,15 @@ test('concurrent booking uses unique slots and atomic rollback (one winner)', as
     1,
   );
   assert.equal(
-    db.database.prepare("SELECT COUNT(*) AS n FROM customers WHERE phone LIKE '0100000200%'").get()
-      ?.n,
+    db.database
+      .prepare('SELECT COUNT(*) AS n FROM booking_confirmations WHERE booking_id IN (?,?)')
+      .get(...ids)?.n,
+    1,
+  );
+  assert.equal(
+    db.database
+      .prepare('SELECT COUNT(*) AS n FROM shoots WHERE id IN (?,?) AND starts_at IS NOT NULL')
+      .get(...ids)?.n,
     1,
   );
   assert.equal(db.database.prepare('SELECT COUNT(*) AS n FROM mutation_guards').get()?.n, 0);
@@ -2126,11 +2160,11 @@ function bookingInput(date: string, time: string, phone: string) {
   return {
     name: '일정 예약 테스트',
     paymentChannel: 'frip',
+    platformNickname: '예약 고객',
     phone,
     packageId: 'one',
     addons: [] as { id: string; quantity: number }[],
-    date,
-    time,
+    timeOptions: [{ date, time }],
     privacyConsent: true,
     serviceNotificationConsent: true,
   };
@@ -2154,14 +2188,19 @@ async function bookingCalendarDay(response: Response, date: string) {
 }
 
 test('booking uses saved intervals and allows an adjacent appointment at the exact end', async () => {
-  const { api, db } = setup();
+  const { api, db, env } = setup();
   const date = futureBookingDate();
   db.database.prepare("UPDATE packages SET shoot_duration_minutes=240 WHERE id='one'").run();
   assert.equal(
-    (await api('/api/start', { method: 'POST', body: bookingInput(date, '11:00', '01000002400') }))
-      .status,
+    (
+      await api('/api/bookings', {
+        method: 'POST',
+        body: bookingInput(date, '11:00', '01000002400'),
+      })
+    ).status,
     201,
   );
+  await confirmEarliestOption(env, db.database, bookedShootId(db.database, '01000002400'));
   db.database.prepare("UPDATE packages SET shoot_duration_minutes=90 WHERE id='one'").run();
   const response = await api('/api/calendar?packageId=one');
   const day = await bookingCalendarDay(response, date);
@@ -2181,23 +2220,32 @@ test('booking uses saved intervals and allows an adjacent appointment at the exa
     ['reserved', 'reserved', 'available', 'available'],
   );
   assert.equal(
-    (await api('/api/start', { method: 'POST', body: bookingInput(date, '13:00', '01000002401') }))
-      .status,
+    (
+      await api('/api/bookings', {
+        method: 'POST',
+        body: bookingInput(date, '13:00', '01000002401'),
+      })
+    ).status,
     409,
   );
   assert.equal(
-    (await api('/api/start', { method: 'POST', body: bookingInput(date, '15:00', '01000002402') }))
-      .status,
+    (
+      await api('/api/bookings', {
+        method: 'POST',
+        body: bookingInput(date, '15:00', '01000002402'),
+      })
+    ).status,
     201,
   );
 });
 
 test('customer availability closes a booked slot when the only other director takes the day off', async () => {
-  const { api, db } = setup();
+  const { api, db, env } = setup();
   const date = futureBookingDate();
   const time = '11:00';
   const reservation = bookingInput(date, time, '01000002405');
-  assert.equal((await api('/api/start', { method: 'POST', body: reservation })).status, 201);
+  assert.equal((await api('/api/bookings', { method: 'POST', body: reservation })).status, 201);
+  await confirmEarliestOption(env, db.database, bookedShootId(db.database, reservation.phone));
   db.database.exec(`
     INSERT INTO staff(id,name,email,role) VALUES('relief','대체 디렉터','relief@example.test','director');
     INSERT INTO director_package_skills SELECT 'relief',package_id FROM director_package_skills WHERE director_id='demo-director';
@@ -2214,12 +2262,7 @@ test('customer availability closes a booked slot when the only other director ta
   assert.equal(await available(), false);
   const response = await api('/api/bookings', {
     method: 'POST',
-    body: {
-      ...reservation,
-      phone: '01000002406',
-      platformNickname: '예약 고객',
-      timeOptions: [{ date, time }],
-    },
+    body: { ...reservation, phone: '01000002406' },
   });
   await expectError(response, 409, 'SLOT_UNAVAILABLE');
 });
@@ -2241,16 +2284,20 @@ test('booking cannot commit when a director holiday wins the race', async () => 
     }
     return originalBatch(statements);
   };
-  const result = await api('/api/start', {
+  const result = await api('/api/bookings', {
     method: 'POST',
     body: bookingInput(date, '11:00', '01000002410'),
   });
   assert.equal(result.status, 409);
   assert.equal(db.database.prepare('SELECT COUNT(*) AS n FROM slots WHERE date=?').get(date)?.n, 0);
+  assert.equal(
+    db.database.prepare("SELECT COUNT(*) AS n FROM customers WHERE phone='01000002410'").get()?.n,
+    0,
+  );
 });
 
 test('reassignment checks saved intervals and uses the same add-on eligibility as booking', async () => {
-  const { api, db } = setup();
+  const { api, db, env } = setup();
   const date = futureBookingDate();
   const admin = await login(api, 'admin');
   const staff = await login(api, 'staff');
@@ -2273,10 +2320,11 @@ test('reassignment checks saved intervals and uses the same add-on eligibility a
   );
   db.database.prepare("UPDATE packages SET shoot_duration_minutes=240 WHERE id='one'").run();
   const create = (time: string, phone: string, addons = [] as { id: string; quantity: number }[]) =>
-    api('/api/start', { method: 'POST', body: { ...bookingInput(date, time, phone), addons } });
+    api('/api/bookings', { method: 'POST', body: { ...bookingInput(date, time, phone), addons } });
   const firstBooking = await create('11:00', '01000002430', [{ id: 'hair', quantity: 1 }]);
   assert.equal(firstBooking.status, 201, await firstBooking.clone().text());
   const firstId = bookedShootId(db.database, '01000002430');
+  await confirmEarliestOption(env, db.database, firstId);
   db.database
     .prepare(
       "INSERT INTO staff(id,name,email,role) VALUES('director-two','디렉터 2','two@example.test','director')",
@@ -2287,6 +2335,7 @@ test('reassignment checks saved intervals and uses the same add-on eligibility a
   const secondBooking = await create('13:00', '01000002431');
   assert.equal(secondBooking.status, 201, await secondBooking.clone().text());
   const secondId = bookedShootId(db.database, '01000002431');
+  await confirmEarliestOption(env, db.database, secondId);
   const assign = (shootId: string, directorId: string) =>
     api(`/api/shoots/${shootId}/actions`, {
       method: 'POST',
@@ -2313,7 +2362,7 @@ test('reassignment checks saved intervals and uses the same add-on eligibility a
 });
 
 test('a booking that spans midnight conflicts with a holiday on the next date', async () => {
-  const { api, db } = setup();
+  const { api, db, env } = setup();
   const date = futureBookingDate();
   const nextDate = futureBookingDate(15);
   const admin = await login(api, 'admin');
@@ -2324,7 +2373,7 @@ test('a booking that spans midnight conflicts with a holiday on the next date', 
       body: { type: 'day_off', directorId: 'demo-director', date: nextDate, unavailable },
     });
   const book = () =>
-    api('/api/start', {
+    api('/api/bookings', {
       method: 'POST',
       body: bookingInput(date, '17:00', '01000002440'),
     });
@@ -2333,6 +2382,7 @@ test('a booking that spans midnight conflicts with a holiday on the next date', 
   assert.equal((await book()).status, 409);
   assert.equal((await holiday(false)).status, 200);
   assert.equal((await book()).status, 201);
+  await confirmEarliestOption(env, db.database, bookedShootId(db.database, '01000002440'));
   assert.equal((await holiday(true)).status, 409);
   const availability = await api('/api/calendar?packageId=one');
   const next = await bookingCalendarDay(availability, nextDate);
@@ -2343,11 +2393,13 @@ test('a booking that spans midnight conflicts with a holiday on the next date', 
 });
 
 test('historically released bookings can be replaced without sharing access', async () => {
-  const { api, db } = setup();
-  const body = bookingInput(futureBookingDate(), '11:00', '01000002420');
-  const create = () => api('/api/start', { method: 'POST', body });
+  const { api, db, env } = setup();
+  const date = futureBookingDate();
+  const body = bookingInput(date, '11:00', '01000002420');
+  const create = () => api('/api/bookings', { method: 'POST', body });
   assert.equal((await create()).status, 201);
   const firstId = bookedShootId(db.database, body.phone);
+  await confirmEarliestOption(env, db.database, firstId);
   const staff = await login(api, 'staff');
   const issued = await api('/api/auth/customer-link/' + firstId, { method: 'POST', cookie: staff });
   assert.equal(issued.status, 200);
@@ -2363,14 +2415,16 @@ test('historically released bookings can be replaced without sharing access', as
     .run(firstId);
   db.database.prepare("UPDATE payments SET state='released' WHERE shoot_id=?").run(firstId);
   db.database.prepare('DELETE FROM slots WHERE shoot_id=?').run(firstId);
+  db.database.prepare('DELETE FROM booking_confirmations WHERE booking_id=?').run(firstId);
   db.database.prepare("UPDATE notifications SET state='cancelled' WHERE shoot_id=?").run(firstId);
   const calendarResponse = await api('/api/calendar?packageId=one');
-  const day = await bookingCalendarDay(calendarResponse, body.date);
+  const day = await bookingCalendarDay(calendarResponse, date);
   assert.equal(day.slots[0].available, true);
   const replacement = await create();
   assert.equal(replacement.status, 201, await replacement.clone().text());
   const nextId = bookedShootId(db.database, body.phone);
   assert.notEqual(nextId, firstId);
+  await confirmEarliestOption(env, db.database, nextId);
   assert.equal(
     db.database.prepare('SELECT status FROM shoots WHERE id=?').get(firstId)?.status,
     'cancelled',
@@ -2384,7 +2438,7 @@ test('historically released bookings can be replaced without sharing access', as
     'cancelled',
   );
   assert.equal(
-    db.database.prepare('SELECT shoot_id FROM slots WHERE date=?').get(body.date)?.shoot_id,
+    db.database.prepare('SELECT shoot_id FROM slots WHERE date=?').get(date)?.shoot_id,
     nextId,
   );
   assert.equal(
@@ -2394,18 +2448,19 @@ test('historically released bookings can be replaced without sharing access', as
 });
 
 test('production booking does not reveal active numbers through capacity checks or success bodies', async () => {
-  const { api, db } = setup('false');
+  const { api, db, env } = setup('false');
   const date = futureBookingDate();
   const activePhone = '01000002450';
   const newPhone = '01000002451';
   const create = (time: string, phone: string) =>
-    api('/api/start', {
+    api('/api/bookings', {
       method: 'POST',
       origin: 'http://localhost:8787',
       body: bookingInput(date, time, phone),
     });
   const initial = await create('11:00', activePhone);
   assert.equal(initial.status, 201);
+  await confirmEarliestOption(env, db.database, bookedShootId(db.database, activePhone));
   const accepted = await initial.json();
   assert.deepEqual(accepted, {
     data: {

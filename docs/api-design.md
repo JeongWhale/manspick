@@ -1,6 +1,6 @@
 # 맨즈픽 API 명세
 
-2026-12-14 저장소 기준. HTTP 메서드와 경로 조합은 87개다. NestJS 컨트롤러 85개와 이전 직원 체험 세션 전용 경로 2개를 포함한다. 표의 경로 앞에는 모두 `/api`가 붙는다. 운영 환경에서 활성화되는 결제·로그인·발송 기능은 해당 환경의 설정에 따른다. [서비스 인수인계](../README.md) · [서버 모듈](../apps/server/src/app.module.ts) · [공용 요청·응답 타입](../packages/contracts/src/index.ts)
+2026-12-19 저장소 기준. HTTP 메서드와 경로 조합은 90개다. NestJS 컨트롤러 88개와 이전 직원 체험 세션 전용 경로 2개를 포함한다. 표의 경로 앞에는 모두 `/api`가 붙는다. 운영 환경에서 활성화되는 결제·로그인·발송 기능은 해당 환경의 설정에 따른다. [서비스 인수인계](../README.md) · [서버 모듈](../apps/server/src/app.module.ts) · [공용 요청·응답 타입](../packages/contracts/src/index.ts)
 
 ## 호출 방법
 
@@ -52,20 +52,19 @@
 
 ### 예약 접수·고객 진행
 
-| 메서드·경로                                   | 권한      | 동작                          | 주요 입력                                        | 성공 응답                                                  |
-| --------------------------------------------- | --------- | ----------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
-| `GET /catalog`                                | 공개      | 상품과 옵션 조회              | —                                                | packages, items, addons, packageItems, testCheckoutEnabled |
-| `GET /availability`                           | 공개      | 신규 예약 가능 시간           | 쿼리 packageId, shopping, addons                 | 날짜별 가능 시간                                           |
-| `GET /calendar`                               | 공개·호환 | 예약 가능 시간 조회           | availability와 동일                              | 날짜별 가능 시간                                           |
-| `POST /bookings`                              | 공개      | 신규 예약 접수                | 이름·전화번호·상품·희망 일시·결제 경로·필수 동의 | 201 · BookingResultDTO                                     |
-| `POST /staff/bookings`                        | 직원      | 고객 예약 수기 접수           | 신규 예약 입력값, 직원용 bank 허용               | 201 · BookingResultDTO                                     |
-| `POST /start`                                 | 공개·호환 | 단일 일시 또는 후보 목록 접수 | 신규 예약 입력값, date와 time 형식도 지원        | 201 · BookingResultDTO                                     |
-| `GET /bookings/:id/overview`                  | 고객 본인 | 예약 진행 요약                | —                                                | BookingOverviewDTO                                         |
-| `GET /bookings/:id/survey`                    | 고객 본인 | 설문과 현재 버전              | —                                                | BookingSurveyDTO                                           |
-| `PUT /bookings/:id/survey`                    | 고객 본인 | 설문 임시 저장                | revision, answers, pageDone                      | BookingSurveyDTO                                           |
-| `POST /bookings/:id/survey/submit`            | 고객 본인 | 설문 제출                     | revision, answers, pageDone                      | BookingSurveyDTO                                           |
-| `GET /bookings/:id/time-options/availability` | 고객 본인 | 희망 시간 재선택용 달력       | 미확정 예약 ID                                   | ReplacementCalendarDTO                                     |
-| `PUT /bookings/:id/time-options`              | 고객 본인 | 희망 시간 교체                | previousOptionIds, timeOptions                   | saved                                                      |
+| 메서드·경로                                   | 권한      | 동작                    | 주요 입력                                        | 성공 응답                                                  |
+| --------------------------------------------- | --------- | ----------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| `GET /catalog`                                | 공개      | 상품과 옵션 조회        | —                                                | packages, items, addons, packageItems, testCheckoutEnabled |
+| `GET /availability`                           | 공개      | 신규 예약 가능 시간     | 쿼리 packageId, shopping, addons                 | 날짜별 가능 시간                                           |
+| `GET /calendar`                               | 공개·호환 | 예약 가능 시간 조회     | availability와 동일                              | 날짜별 가능 시간                                           |
+| `POST /bookings`                              | 공개      | 신규 예약 접수          | 이름·전화번호·상품·희망 일시·결제 경로·필수 동의 | 201 · BookingResultDTO                                     |
+| `POST /staff/bookings`                        | 직원      | 고객 예약 수기 접수     | 신규 예약 입력값, 직원용 bank 허용               | 201 · BookingResultDTO                                     |
+| `GET /bookings/:id/overview`                  | 고객 본인 | 예약 진행 요약          | —                                                | BookingOverviewDTO                                         |
+| `GET /bookings/:id/survey`                    | 고객 본인 | 설문과 현재 버전        | —                                                | BookingSurveyDTO                                           |
+| `PUT /bookings/:id/survey`                    | 고객 본인 | 설문 임시 저장          | revision, answers, pageDone                      | BookingSurveyDTO                                           |
+| `POST /bookings/:id/survey/submit`            | 고객 본인 | 설문 제출               | revision, answers, pageDone                      | BookingSurveyDTO                                           |
+| `GET /bookings/:id/time-options/availability` | 고객 본인 | 희망 시간 재선택용 달력 | 미확정 예약 ID                                   | ReplacementCalendarDTO                                     |
+| `PUT /bookings/:id/time-options`              | 고객 본인 | 희망 시간 교체          | previousOptionIds, timeOptions                   | saved                                                      |
 
 구형 단일 시간 접수는 `date`와 `time`을 최상위 본문에 담는다. 공개 접수의 기본 응답은 `accepted`와 `message`다. [고객 예약 및 업무별 응답 타입](../packages/contracts/src/booking-resources.ts)
 
