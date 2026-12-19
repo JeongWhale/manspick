@@ -8,6 +8,8 @@ export type CustomerViewProps = {
   readOnly?: boolean;
   onAction: (body: unknown, message?: string) => Promise<boolean>;
   onUpload: (file: File, kind: string) => Promise<{ id: string } | null>;
+  // 본인이 올린 사진을 지웁니다. 미리보기처럼 지울 수 없는 화면에서는 넘기지 않습니다.
+  onDeleteUpload?: (uploadId: string) => Promise<boolean>;
   onNavigate: (scene: CustomerScene) => void;
   onHelp: () => void;
 };

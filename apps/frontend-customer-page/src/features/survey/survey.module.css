@@ -175,39 +175,12 @@
 .uploadGrid[data-empty] {
   grid-template-columns: minmax(0, 1fr);
 }
-.uploadGrid > a,
 .addPhoto .uploadTile {
   border-radius: var(--mp-radius-12);
 }
-.uploadGrid > a {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  min-width: 0;
+.photoTile {
+  border-color: var(--mp-color-border-subtle);
   overflow: hidden;
-  border: 1px solid var(--mp-color-border-subtle);
-  background: var(--mp-color-bg-elevated);
-}
-.photoPreview {
-  display: grid;
-  place-items: center;
-  position: relative;
-  min-height: 48px;
-  color: var(--mp-color-text-secondary);
-}
-.photoPreview img:not([hidden]) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.uploadGrid > a > span:last-child {
-  overflow: hidden;
-  padding: var(--mp-space-4) var(--mp-space-8);
-  color: var(--mp-color-text-secondary);
-  font-size: var(--mp-type-caption-size);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .addPhoto {
   position: relative;

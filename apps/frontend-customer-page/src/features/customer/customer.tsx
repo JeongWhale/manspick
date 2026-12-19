@@ -320,18 +320,41 @@ export function CustomerApp({ token }: { token?: string }) {
       });
       fileKeys.delete(scope);
       setAnnouncement('사진을 올렸습니다');
-      await api<{ items: AssetDTO[] }>(`/uploads?shootId=${encodeURIComponent(shootId)}`)
-        .then(({ items }) => {
-          setShoot((current) => current && { ...current, uploads: items });
-          setSurveyData((current) => current && { ...current, uploads: items });
-        })
-        .catch(() =>
-          setError('사진은 올라갔지만 목록을 갱신하지 못했습니다. 화면을 다시 열어 확인해주세요.'),
-        );
+      await reloadUploads('올라갔지만');
       return asset;
     } catch (failure) {
       setError((failure as Error).message);
       return null;
+    } finally {
+      mutations.current -= 1;
+      setBusy(false);
+    }
+  }
+
+  async function reloadUploads(result: string) {
+    await api<{ items: AssetDTO[] }>(`/uploads?shootId=${encodeURIComponent(shootId)}`)
+      .then(({ items }) => {
+        setShoot((current) => current && { ...current, uploads: items });
+        setSurveyData((current) => current && { ...current, uploads: items });
+      })
+      .catch(() =>
+        setError(`사진은 ${result} 목록을 갱신하지 못했습니다. 화면을 다시 열어 확인해주세요.`),
+      );
+  }
+
+  async function deleteUpload(uploadId: string) {
+    dataVersion.current += 1;
+    mutations.current += 1;
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/uploads/${encodeURIComponent(uploadId)}`, { method: 'DELETE' });
+      setAnnouncement('사진을 지웠습니다');
+      await reloadUploads('지워졌지만');
+      return true;
+    } catch (failure) {
+      setError((failure as Error).message);
+      return false;
     } finally {
       mutations.current -= 1;
       setBusy(false);
@@ -379,6 +402,7 @@ export function CustomerApp({ token }: { token?: string }) {
     busy,
     onAction: perform,
     onUpload: upload,
+    onDeleteUpload: deleteUpload,
     onNavigate: navigate,
     onHelp,
   };

@@ -1,4 +1,4 @@
-// 파일을 순서대로 업로드하고 실패한 파일과 종류를 보존해 재시도합니다.
+// 파일을 순서대로 업로드하고 실패한 파일과 종류를 보존해 재시도하며, 올린 사진을 지웁니다.
 'use client';
 
 import { useState } from 'react';
@@ -83,5 +83,22 @@ export function usePhotoUpload(
     if (item.file) await send([item]);
   }
 
-  return { items, uploading, error, upload, retry };
+  async function remove(uploadId: string) {
+    setUploading(true);
+    onUploadingChange(true);
+    setError('');
+    try {
+      await api(`/uploads/${encodeURIComponent(uploadId)}`, { method: 'DELETE' });
+      await refresh();
+      return true;
+    } catch (cause) {
+      setError((cause as Error).message);
+      return false;
+    } finally {
+      setUploading(false);
+      onUploadingChange(false);
+    }
+  }
+
+  return { items, uploading, error, upload, retry, remove };
 }

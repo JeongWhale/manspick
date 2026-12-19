@@ -10,6 +10,27 @@
   gap: var(--mp-space-12);
   min-width: 0;
 }
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: var(--mp-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photoGrid li {
+  display: grid;
+  gap: var(--mp-space-4);
+  min-width: 0;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+}
+.photoGrid a {
+  overflow: hidden;
+  color: var(--mp-color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .row {
   display: flex;
   align-items: center;

@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Notice } from '@manspick/design-system/components';
+import { Button, Notice, PhotoTile } from '@manspick/design-system/components';
 import {
   ChoiceCard,
   RadioPills,
@@ -16,7 +16,7 @@ import {
 import { Icon } from '@manspick/design-system/icons';
 import { api } from '@manspick/web/client';
 import { money } from '@manspick/web/format';
-import { canEditSurvey, surveyIssues } from '@manspick/domain';
+import { canEditSurvey, surveyIssues, uploadLimit, uploadLimitText } from '@manspick/domain';
 import type { AddonDTO, BookingOverviewDTO, ShootAction, ShootDetail } from '@manspick/contracts';
 import { SceneFooter, KakaoButton } from '../shell';
 import { compareAddonDisplayOrder } from '../booking/addon-order';
@@ -73,6 +73,7 @@ export function Survey({
   readOnly,
   onSaveSurvey,
   onUpload,
+  onDeleteUpload,
   onNavigate,
   onHelp,
   active,
@@ -94,6 +95,7 @@ export function Survey({
   const [savingPage, setSavingPage] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [consentOpen, setConsentOpen] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [addons, setAddons] = useState<Pick<AddonDTO, 'id' | 'name' | 'price' | 'quantityMode'>[]>(
     [],
   );
@@ -114,6 +116,8 @@ export function Survey({
   const closed = Boolean(readOnly) || !canEditSurvey(shoot, now);
   const feedback = saveFeedback[closed ? 'closed' : saveState];
   const surveyPhotos = shoot.uploads.filter((asset) => asset.kind === 'survey');
+  const surveyPhotoLimit = uploadLimit('survey');
+  const surveyPhotosFull = surveyPhotos.length >= surveyPhotoLimit;
 
   useEffect(() => {
     currentView.current = { active, page };
@@ -302,47 +306,62 @@ export function Survey({
                 <span className={styles.required}>필수</span>
               </div>
               <p className={layout.small}>
-                정면 얼굴 1장 이상 · 전신 사진이 있으면 더 좋아요 · 장당 10MB까지
+                정면 얼굴 1장 이상 · 전신 사진이 있으면 더 좋아요 · {uploadLimitText('survey')}
               </p>
               <div
                 className={styles.uploadGrid}
                 data-empty={surveyPhotos.length === 0 || undefined}
               >
                 {surveyPhotos.map((asset) => (
-                  <a key={asset.id} href={asset.url || undefined} target="_blank" rel="noreferrer">
-                    <span className={styles.photoPreview}>
-                      <Icon name="image" size={20} />
-                      {asset.url && (
+                  <PhotoTile
+                    key={asset.id}
+                    className={styles.photoTile}
+                    label={asset.name}
+                    image={
+                      asset.url ? (
                         <Image
                           key={asset.url}
                           unoptimized
                           src={asset.url}
                           alt=""
                           width={108}
-                          height={72}
+                          height={135}
                           onError={(event) => {
                             event.currentTarget.hidden = true;
                           }}
                         />
-                      )}
-                    </span>
-                    <span>{asset.name}</span>
-                  </a>
-                ))}
-                <div className={styles.addPhoto}>
-                  <Icon name="solar/camera-bold" size={20} />
-                  <UploadDropzone
-                    multiple={false}
-                    className={styles.uploadTile}
-                    label="사진 추가"
-                    accept="image/jpeg,image/png,image/webp"
+                      ) : undefined
+                    }
+                    footer={asset.name}
                     disabled={busy || closed || savingPage}
-                    onFilesSelected={(files) => {
-                      if (files[0]) void onUpload(files[0], 'survey');
-                    }}
+                    onRemove={
+                      asset.canDelete && onDeleteUpload && !closed
+                        ? () => setRemoving({ id: asset.id, name: asset.name })
+                        : undefined
+                    }
                   />
-                </div>
+                ))}
+                {!surveyPhotosFull && (
+                  <div className={styles.addPhoto}>
+                    <Icon name="solar/camera-bold" size={20} />
+                    <UploadDropzone
+                      multiple={false}
+                      className={styles.uploadTile}
+                      label="사진 추가"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={busy || closed || savingPage}
+                      onFilesSelected={(files) => {
+                        if (files[0]) void onUpload(files[0], 'survey');
+                      }}
+                    />
+                  </div>
+                )}
               </div>
+              {surveyPhotosFull && (
+                <p className={layout.small}>
+                  사진은 {surveyPhotoLimit}장까지 올릴 수 있어요. 바꾸려면 기존 사진을 지워주세요.
+                </p>
+              )}
             </section>
             <Notice className={styles.notice}>
               <strong>사진은 왜 필요한가요?</strong>
@@ -629,6 +648,30 @@ export function Survey({
           </p>
         )}
       </SceneFooter>
+      <Dialog
+        open={Boolean(removing)}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        presentation="confirmation"
+        title="사진을 지울까요?"
+        description={removing ? `${removing.name} 사진을 지우면 되돌릴 수 없어요.` : ''}
+        actions={
+          <>
+            <Button onClick={() => setRemoving(null)}>취소</Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={async () => {
+                if (!removing || !onDeleteUpload) return;
+                // 실패 문구는 화면 위쪽 알림에 표시되므로 결과와 관계없이 닫습니다.
+                await onDeleteUpload(removing.id);
+                setRemoving(null);
+              }}
+            >
+              지우기
+            </Button>
+          </>
+        }
+      />
       <Dialog open={consentOpen} onOpenChange={setConsentOpen} title="선택 포트폴리오 동의">
         <p>
           촬영 현장 영상과 포트폴리오 활용은 선택 사항이에요. 동의하지 않아도 촬영 서비스를 이용할
