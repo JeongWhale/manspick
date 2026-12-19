@@ -18,14 +18,18 @@
 
 - 고객과 운영 화면은 다크 배경과 파란 강조색, 4px 단위 간격을 사용한다. 고객 화면은 작은 기기부터 데스크톱까지 대응하고 운영 목록은 한눈에 볼 수 있도록 조밀하게 배치한다. 색·글자·간격을 바꿀 때는 기존 semantic·typography 토큰을 먼저 확인한다. [Figma Foundations](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=0-1) · [공통 CSS 변수](src/styles/tokens.css)
 - Figma에서 공용 컴포넌트는 Components, 고객 여정은 Customer Screens, 운영 화면은 Internal을 기준으로 비교한다. [Components](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=1-3) · [Customer Screens](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=1-2) · [Internal](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=56-2)
-- 상태는 문구로도 표시한다. 키보드 포커스·로딩·오류·빈 상태를 확인하고 움직임을 줄이는 사용자 설정을 따른다. 기본 버튼과 일부 선택 상태의 원본 파랑(`#2D76F6`)과 흰 글자 대비는 약 4.17:1이다. Storybook은 `data-contrast-exception="figma-blue500"`를 지정한 요소에서만 해당 대비 검사를 제외한다. [접근성 검사 설정](.storybook/preview.ts)
+- 상태는 문구로도 표시한다. 키보드 포커스·로딩·오류·빈 상태를 확인하고 움직임을 줄이는 사용자 설정을 따른다. 기본 버튼과 일부 선택 상태의 원본 파랑(`#2D76F6`)과 흰 글자 대비는 약 4.17:1이다. Storybook은 `data-contrast-exception="figma-blue500"`(원본 파랑)·`"figma-naver"`(네이버 초록·흰 글자 2.25:1)를 지정한 요소에서만 해당 대비 검사를 제외한다. [접근성 검사 설정](.storybook/preview.ts)
 
 ## 컴포넌트 사용 시 주의점
 
 - 짧은 예·아니오 질문에는 `Dialog`의 `presentation="confirmation"`을 쓴다. 제목에 질문을 넣고 `actions`에 ‘예’와 ‘아니오’ 버튼을 순서대로 전달한다. ‘아니오’와 Esc는 확인창을 닫는다.
-- `Button`의 기본 타입은 `button`이다. 폼 제출에는 `type="submit"`, 아이콘만 있는 버튼에는 접근 가능한 이름을 준다. `ButtonLink`는 보조 버튼과 같은 모양의 링크로, `href`와 `size`를 받는다. `Icon`은 기본적으로 장식용이며 정보를 전달할 때는 `label`을 준다.
+- `Button`의 기본 타입은 `button`이다. 폼 제출에는 `type="submit"`, 아이콘만 있는 버튼에는 접근 가능한 이름을 준다. `ButtonLink`는 버튼과 같은 모양의 링크로, `href`·`size`·`fullWidth`와 `variant`(`secondary` 기본, 다음 단계로 이동하는 주 링크는 `primary`)를 받는다. `Icon`은 기본적으로 장식용이며 정보를 전달할 때는 `label`을 준다.
 - `DateCell`은 날짜 한 칸을 표시한다. `todayLabel`은 오늘 날짜에 짧은 문구를 표시하고, `caption`은 일정 등 별도 상태를 표시한다. 달력 탐색과 예약 가능 여부는 앱에서 처리한다. `PhotoTile`에는 컷 번호가 포함된 이름과 선택 가능 여부를 넘긴다. `UploadDropzone`은 선택하거나 드롭한 파일을 앱에 전달한다. 접근 권한·장수 제한·서버 검증·재시도는 앱과 서버가 처리한다.
 - `StageBadge`의 `label`은 실제 업무 단계에서 매핑한다. `PriceCard`는 현재 상품의 가격을 받고, `TemplateBlock`의 복사와 수동 발송 완료 표시는 앱이 별도로 처리한다.
+- `FlowStepper`는 Figma 결제 흐름 단계 표시(570:475)다. `steps`와 1부터 세는 `current`를 받고, 위쪽 안내 문구는 `summary`로 바꿀 수 있다. 완료 체크는 Figma 원본 SVG다.
+- `Dialog`의 `presentation="sheet"`는 아래에서 올라오는 시트(Figma 회원 혜택 613:823)로, 손잡이와 아래쪽 닫기 문구를 둔다.
+- `TextField`의 `trailing`은 입력칸 안 오른쪽의 짧은 버튼·남은 시간(인증번호 받기·4:52·보기)을 둔다. 이때 `className`은 바깥 상자에 붙는다.
+- `--mp-radius-14`는 Figma 고객 로그인·회원가입의 입력칸과 로그인 버튼 모서리다.
 - `Steps`는 전달받은 `labels`를 한 줄의 연결된 원으로 표시한다. `active`는 1부터 시작하는 현재 단계 번호다. 마지막 단계까지 끝났을 때는 `labels.length + 1`을 전달한다.
 
 ## Storybook
@@ -54,11 +58,15 @@ yarn storybook:build    # 정적 결과물은 .local/storybook-static
 
 `calendar`는 Solar 캘린더를, `bell`은 알림용으로 직접 그린 종 모양 SVG를 표시한다. 두 아이콘 모두 버튼의 글자색을 따른다.
 
+`manspickWordmark`는 Figma `Logo / MANSPICK wordmark`(593:7, Color=White)에서 내보낸 868×110 흰색 SVG로, 랜딩 상단바에 127×16으로 표시합니다. Figma 설명대로 2026-12 로고 시안 이미지를 벡터로 옮긴 임시본이며, 원본 아웃라인 SVG가 오면 같은 파일 이름으로 교체합니다. [Figma 593:8](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=593-8)
+
 `googleSignInLogo`는 `@manspick/design-system/assets`에서 제공하는 20×20 SVG입니다. Google이 배포한 Android + Web용 Light 사각 버튼 SVG에서 G 영역을 추출해 원본의 도형과 그라디언트를 보존했습니다. 로그인 버튼 문구 옆에 표시하며, Google 상표 사용에는 Google의 브랜드 가이드가 적용됩니다. [Google Identity 로그인 브랜드 가이드](https://developers.google.com/identity/branding-guidelines) · [원본 SVG 배포본](https://developers.google.com/static/identity/images/signin-assets.zip)
 
 원본 SVG는 Figma에서 내보냈다. `src/assets/icons/`의 `compat/`, `customer/`, `site/`에는 각각 앱 호환 도형, 고객 화면 도형, 공개 사이트 아이콘을 둔다. 고객 상단바 로고는 `customerLogo`로 제공한다. 변경 후 `node scripts/generate-icon-sprite.mjs`로 스프라이트를 만들고 같은 명령에 `--check`를 붙여 검사한다. [Figma 98 Icons](https://www.figma.com/design/cDXVLqZAaWwZeyIo5pqnNl/?node-id=14-2) · [원본 해시](src/assets/icons/figma-export-manifest.json)
 
 Solar의 제작자는 Damir Tuarshe / 480 Design이다. 랜딩의 카카오톡·Instagram 아이콘은 Iconify가 제공하는 Remix Design의 `ri:kakao-talk-fill`과 Pictogrammers의 `mdi:instagram`을 쓴다. MDI의 Brand/Logos에는 별도 상표 조건이 적용된다. [Solar Icon Set](https://github.com/480-Design/Solar-Icon-Set) · [Remix Icon 라이선스](https://github.com/Remix-Design/RemixIcon/blob/master/License) · [MDI 라이선스](https://pictogrammers.com/docs/general/license/)
+
+고객 로그인의 네이버 로고 `si/naver`는 Simple Icons 16.41.0의 `naver.svg`(CC0 1.0) 도형을 그대로 쓰고, 버튼 변형 `naver`의 바탕 `--mp-color-brand-naver`(#03C75A)는 같은 데이터가 출처로 든 네이버 로그인 BI 가이드의 색이다. Figma 로그인 화면(554:246)대로 흰 글자와 로고를 쓰며, 이 조합의 대비 2.25:1은 `data-contrast-exception="figma-naver"`로 표시해 Storybook 대비 검사에서만 제외한다. 네이버 상표 사용에는 네이버의 BI 가이드가 적용된다. [Simple Icons](https://github.com/simple-icons/simple-icons) · [네이버 로그인 BI 가이드](https://developers.naver.com/docs/login/bi/bi.md)
 
 ### 폰트
 

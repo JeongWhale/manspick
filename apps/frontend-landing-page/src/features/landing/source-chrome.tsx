@@ -1,6 +1,10 @@
 // manspick-site@54f4a375의 원본 배치·문구를 보존한 React 서버 컴포넌트입니다.
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
+import { manspickWordmark } from '@manspick/design-system/assets';
+import { Icon } from '@manspick/design-system/icons';
+import { LandingAccount } from './landing-account';
+import header from './landing-header.module.css';
 import { SourceImage } from './source-image';
 import { sourceImageSizes } from './source-image-sizes';
 import { SourceIcon } from './source-icon';
@@ -119,213 +123,71 @@ export function SourceNavigation() {
         </div>
         {'\n  '}
       </div>
-      <nav
-        className="fixed top-3 md:top-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] md:w-[calc(100%-2rem)] max-w-5xl transition-[top] duration-300 ease-out"
-        id="main-nav"
-      >
-        {'\n    '}
-        <div className="glass-strong rounded-full px-4 md:px-5 py-2.5 md:py-3 flex items-center justify-between gap-3">
-          {'\n      '}
-          <Link data-analytics-target="home" href="/" className="flex items-center gap-2 shrink-0">
-            {'\n        '}
-            <div className="w-7 h-7 rounded-full bg-accent-500 flex items-center justify-center">
-              {'\n          '}
-              <SourceIcon name="solar/camera-bold" className="text-white text-base" />
-              {'\n        '}
-            </div>
-            {'\n        '}
-            <span className="font-display font-bold text-base md:text-lg tracking-tighter">
-              {'MANSPICK'}
-            </span>
-            {'\n      '}
+      {/* Figma NEW 34: 모바일은 전체 폭 바, PC는 떠 있는 둥근 바. 메뉴 버튼 대신 아래 탭과 로그인 버튼을 둡니다. */}
+      <header className={header.nav} id="main-nav">
+        <div className={header.bar}>
+          <Link data-analytics-target="home" href="/" className={header.brand}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 디자인 시스템의 SVG 워드마크라 이미지 최적화가 필요 없습니다. */}
+            <img src={manspickWordmark} alt="MANSPICK" width={127} height={16} />
           </Link>
-          {'\n      '}
-          <div className="hidden lg:flex items-center gap-6 xl:gap-7 text-sm text-zinc-300">
-            {'\n        '}
-            <a data-analytics-target="nav-why" href="#why" className="hover:text-white transition">
+          <nav className={header.links} aria-label="페이지 안 이동">
+            <a data-analytics-target="nav-why" href="#why">
               {'왜 맨즈픽?'}
             </a>
-            {'\n        '}
-            <a
-              data-analytics-target="nav-before-after"
-              href="#before-after"
-              className="hover:text-white transition"
-            >
+            <a data-analytics-target="nav-before-after" href="#before-after">
               {'변신 사례'}
             </a>
-            {'\n        '}
-            <a data-analytics-target="nav-how" href="#how" className="hover:text-white transition">
+            <a data-analytics-target="nav-how" href="#how">
               {'3가지 노하우'}
             </a>
-            {'\n        '}
-            <a
-              data-analytics-target="nav-reviews"
-              href="#reviews"
-              className="hover:text-white transition"
-            >
+            <a data-analytics-target="nav-reviews" href="#reviews">
               {'후기'}
             </a>
-            {'\n        '}
-            <a
-              data-analytics-target="nav-team"
-              href="#team"
-              className="hover:text-white transition"
-            >
+            <a data-analytics-target="nav-team" href="#team">
               {'팀 소개'}
             </a>
-            {'\n        '}
-            <a
-              data-analytics-target="nav-process"
-              href="#process"
-              className="hover:text-white transition"
-            >
+            <a data-analytics-target="nav-process" href="#process">
               {'진행 과정'}
             </a>
-            {'\n        '}
-            <a
-              data-analytics-target="nav-pricing"
-              href="#pricing"
-              className="hover:text-white transition"
-            >
+            <a data-analytics-target="nav-pricing" href="#pricing">
               {'패키지'}
             </a>
-            {'\n        '}
-            <a data-analytics-target="nav-faq" href="#faq" className="hover:text-white transition">
+            <a data-analytics-target="nav-faq" href="#faq">
               {'FAQ'}
             </a>
-            {'\n      '}
-          </div>
-          {'\n      '}
-          <div className="flex items-center gap-2">
-            {'\n        '}
-            <Link
-              data-analytics-target="nav-recommend"
-              href="/recommend"
-              prefetch={false}
-              className="cta-primary inline-flex items-center gap-1.5 bg-accent-500 hover:bg-accent-600 text-white text-xs md:text-sm font-semibold px-3 md:px-4 py-2 rounded-full"
-            >
-              {'\n          '}
-              <SourceIcon name="solar/magic-stick-3-bold" className="text-base" />
-              {'\n          '}
-              <span className="hidden sm:inline">{'맞춤 설계'}</span>
-              {'\n          '}
-              <span className="sm:hidden">{'맞춤 설계'}</span>
-              {'\n        '}
-            </Link>
-            {'\n        '}
-            <button
-              data-analytics-target="menu"
-              id="mobile-menu-toggle"
-              type="button"
-              aria-label="메뉴 열기"
-              aria-expanded="false"
-              className="lg:hidden w-9 h-9 rounded-full glass flex items-center justify-center text-white hover:bg-white/10 transition"
-            >
-              {'\n          '}
-              <span id="mobile-menu-icon" className="flex items-center justify-center text-xl">
-                <SourceIcon name="solar/hamburger-menu-linear" data-menu-icon="open" />
-                <SourceIcon
-                  name="solar/close-circle-linear"
-                  data-menu-icon="close"
-                  style={{ display: 'none' }}
-                />
-              </span>
-              {'\n        '}
-            </button>
-            {'\n      '}
-          </div>
-          {'\n    '}
+          </nav>
+          <LandingAccount />
+          <Link
+            data-analytics-target="nav-recommend"
+            href="/recommend"
+            prefetch={false}
+            className={header.design}
+          >
+            <Icon name="solar/magic-stick-3-bold" size={16} />
+            {'맞춤 설계'}
+          </Link>
         </div>
-        {'\n\n    '}
-        {'\n    '}
-        <div
-          id="mobile-menu"
-          className="lg:hidden mt-2 hidden glass-strong rounded-2xl p-2 overflow-hidden"
-        >
-          {'\n      '}
-          <a
-            data-analytics-target="nav-why"
-            href="#why"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
+        <nav className={header.tabs} aria-label="서비스">
+          <Link
+            data-analytics-target="tab-profile"
+            href="/"
+            className={header.tab}
+            aria-current="page"
           >
-            {'\n        '}
-            <SourceIcon name="solar/question-circle-bold" className="text-accent-400 text-lg" />
-            {'\n        왜 맨즈픽?\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-before-after"
-            href="#before-after"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
+            <Icon name="solar/user-id-bold" size={18} />
+            {'프로필 촬영'}
+          </Link>
+          <Link
+            data-analytics-target="tab-booking"
+            href="/recommend"
+            prefetch={false}
+            className={header.tab}
           >
-            {'\n        '}
-            <SourceIcon name="solar/gallery-wide-bold" className="text-accent-400 text-lg" />
-            {'\n        변신 사례\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-how"
-            href="#how"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
-          >
-            {'\n        '}
-            <SourceIcon name="solar/bolt-bold" className="text-accent-400 text-lg" />
-            {'\n        3가지 노하우\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-reviews"
-            href="#reviews"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
-          >
-            {'\n        '}
-            <SourceIcon name="solar/chat-square-like-bold" className="text-accent-400 text-lg" />
-            {'\n        후기\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-team"
-            href="#team"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
-          >
-            {'\n        '}
-            <SourceIcon name="solar/users-group-rounded-bold" className="text-accent-400 text-lg" />
-            {'\n        팀 소개\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-process"
-            href="#process"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
-          >
-            {'\n        '}
-            <SourceIcon name="solar/route-bold" className="text-accent-400 text-lg" />
-            {'\n        진행 과정\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-pricing"
-            href="#pricing"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
-          >
-            {'\n        '}
-            <SourceIcon name="solar/tag-price-bold" className="text-accent-400 text-lg" />
-            {'\n        패키지\n      '}
-          </a>
-          {'\n      '}
-          <a
-            data-analytics-target="nav-faq"
-            href="#faq"
-            className="mobile-nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-300 hover:text-white hover:bg-white/5 transition text-sm font-medium"
-          >
-            {'\n        '}
-            <SourceIcon name="ri/kakao-talk-fill" className="text-accent-400 text-lg" />
-            {'\n        FAQ\n      '}
-          </a>
-          {'\n    '}
-        </div>
-        {'\n  '}
-      </nav>
+            <Icon name="solar/camera-bold" size={18} />
+            {'촬영 예약'}
+          </Link>
+        </nav>
+      </header>
     </>
   );
 }

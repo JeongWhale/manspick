@@ -1,4 +1,4 @@
-// 열림 상태에 따라 대화상자나 서랍을 띄우는 UI의 표시와 동작을 확인합니다.
+// 열림 상태에 따라 대화상자·서랍·바텀시트를 띄우는 UI의 표시와 동작을 확인합니다.
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'modal과 drawer가 같은 native dialog 접근성 동작을 사용합니다. 운영 Figma M-2 파일 링크 drawer 확인값은 너비 520, surface #141416, padding 24, gap 16, border white 16%, radius 20입니다. 전체 viewport 높이와 모바일 전체 너비는 반응형 구현 보완입니다. 링크 저장·발송·인가 기능은 포함하지 않습니다.',
+          'modal·drawer·sheet가 같은 native dialog 접근성 동작을 사용합니다. sheet는 Figma 회원 혜택 바텀시트(613:823)의 손잡이·아래 닫기 문구를 따릅니다. 운영 Figma M-2 파일 링크 drawer 확인값은 너비 520, surface #141416, padding 24, gap 16, border white 16%, radius 20입니다. 전체 viewport 높이와 모바일 전체 너비는 반응형 구현 보완입니다. 링크 저장·발송·인가 기능은 포함하지 않습니다.',
       },
     },
   },
@@ -145,6 +145,51 @@ export const FileLinkDrawer: Story = {
       await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     }
 
+    await waitFor(() => expect(dialog).not.toBeVisible());
+    await expect(trigger).toHaveFocus();
+  },
+};
+
+function SheetExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <Button onClick={() => setOpen(true)}>회원 혜택 보기</Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        presentation="sheet"
+        title="회원이 되면 이런 점이 좋아요"
+        description="카카오·네이버·구글 계정으로 바로 시작할 수 있어요."
+      >
+        <p>시트 본문은 화면에서 채웁니다.</p>
+      </Dialog>
+    </div>
+  );
+}
+
+export const BenefitSheet: Story = {
+  name: 'Sheet · 회원 혜택/아래 닫기',
+  args: {
+    open: false,
+
+    onOpenChange: () => undefined,
+
+    presentation: 'sheet',
+    title: '회원이 되면 이런 점이 좋아요',
+    children: null,
+  },
+
+  render: () => <SheetExample />,
+
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: '회원 혜택 보기' });
+    await userEvent.click(trigger);
+    const dialog = await canvas.findByRole('dialog', { name: '회원이 되면 이런 점이 좋아요' });
+    await expect(dialog).toHaveAttribute('data-presentation', 'sheet');
+    await expect(within(dialog).getAllByRole('button', { name: '닫기' })).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(dialog).not.toBeVisible());
     await expect(trigger).toHaveFocus();
   },

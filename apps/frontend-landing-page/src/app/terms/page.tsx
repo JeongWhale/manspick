@@ -1,4 +1,4 @@
-// 원본 manspick-site@54f4a375의 이용약관 문구와 배치를 보존합니다.
+// 원본 manspick-site@69eac3d의 이용약관 문구와 배치를 바탕으로, 이후 바뀐 운영 기준(보정 수정 횟수·지각 처리)을 반영합니다.
 import { pageMetadata } from '../../features/seo';
 import Link from 'next/link';
 import '@manspick/design-system/styles/site-tokens.css';
@@ -55,7 +55,7 @@ export default function Page() {
               {'\n          '}
               <li>{'프로필 사진 촬영 (실내·외 로케이션)'}</li>
               {'\n          '}
-              <li>{'프리미엄 사진 보정 및 원본 제공'}</li>
+              <li>{'프리미엄 사진 보정 및 원본 제공 (원본은 리뷰 작성 시 제공)'}</li>
               {'\n          '}
               <li>{'부가서비스: 헤어/메이크업 세팅, 의상 대여, 추가 보정 등'}</li>
               {'\n        '}
@@ -143,6 +143,13 @@ export default function Page() {
                     <strong className="text-zinc-200">{'촬영 당일 취소 또는 노쇼:'}</strong>
                     {' 환불 불가 (서비스 이용료 100% 차감)'}
                   </li>
+                  {'\n              '}
+                  <li>
+                    <strong className="text-zinc-200">
+                      {'촬영 시작 시각보다 30분 이상 지각:'}
+                    </strong>
+                    {' 촬영 당일 노쇼와 동일하게 처리 (환불 불가)'}
+                  </li>
                   {'\n            '}
                 </ul>
                 {'\n          '}
@@ -206,8 +213,8 @@ export default function Page() {
               {'\n          '}
               <li>
                 {'모든 패키지에는 보정 '}
-                <strong className="text-zinc-200">{'무제한 수정'}</strong>
-                {'이 포함됩니다.'}
+                <strong className="text-zinc-200">{'수정 3회'}</strong>
+                {'가 포함됩니다.'}
               </li>
               {'\n          '}
               <li>

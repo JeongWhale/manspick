@@ -20,6 +20,8 @@ const buyer = {
   name: '테스트',
   tel: '010-0000-0000',
   mobile: true,
+  termsConsent: true,
+  privacyConsent: true,
 };
 
 function post(
@@ -80,7 +82,7 @@ test('landing checkout recomputes the quote and exchanges its server token for a
   const { data } = (await res.json()) as {
     data: { orderNo: string; amount: number; paymentUrl: string };
   };
-  assert.match(data.orderNo, /^MP\d{8}-[A-F0-9]+$/);
+  assert.match(data.orderNo, /^MP-\d{8}-001$/);
   assert.equal(data.amount, 280000);
   assert.equal(data.paymentUrl, 'https://dev.lucypayments.com/window');
   assert.equal(calls.length, 2);
@@ -108,14 +110,14 @@ test('only signed matching notifications are acknowledged, including repeated pa
     status: 'APPROVE',
     order_no: 'MP20261130-TEST0001',
     reserved_index_1: 'one|0|0|',
-    approve_amount: '85,000.00',
+    approve_amount: '95,000.00',
     approve_date: '2026-11-30',
   };
   const signature = (amount: string, date: string) =>
     createHmac('sha256', configured.LUCY_NOTI_SECRET)
       .update([configured.LUCY_MID, approval.tid, approval.auth_no, amount, date].join('|'))
       .digest('hex');
-  const signed = { ...approval, signature: signature('85000', '20261130') };
+  const signed = { ...approval, signature: signature('95000', '20261130') };
   const partial = {
     ...signed,
     status: 'PARTIAL_CANCEL',
@@ -306,7 +308,7 @@ test('KOVAN issues a signed browser form and only counts a verified first notifi
   assert.equal(desktop.form.method, 'POST');
   assert.equal(desktop.amount, 280000);
   assert.equal(f.buyReqamt, '280000');
-  assert.match(orderNo, /^MP\d{8}[A-F0-9]{10}$/);
+  assert.match(orderNo, /^MP-\d{8}-\d{3}$/);
   assert.equal(f.orderno, orderNo);
   assert.equal(f.buyernm, buyer.name);
   assert.equal(f.rUrl, site + '/api/pay/kovan-return');

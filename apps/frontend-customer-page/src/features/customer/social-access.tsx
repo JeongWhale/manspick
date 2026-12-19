@@ -45,7 +45,8 @@ export function SocialAccess({ token }: { token: string }) {
       {error && <Notice>{error}</Notice>}
       {options?.providers.map((p) => (
         <Button key={p} onClick={() => void signIn(p)}>
-          {p === 'kakao' ? '카카오' : 'Google'} 로그인{recent === p ? ' · 최근 사용' : ''}
+          {p === 'kakao' ? '카카오' : p === 'naver' ? '네이버' : 'Google'} 로그인
+          {recent === p ? ' · 최근 사용' : ''}
         </Button>
       ))}
     </section>

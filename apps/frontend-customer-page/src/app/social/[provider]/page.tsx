@@ -4,6 +4,6 @@ import { SocialReturn } from '../../../features/customer/social-return';
 
 export default async function Page({ params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
-  if (provider !== 'kakao' && provider !== 'google') notFound();
+  if (provider !== 'kakao' && provider !== 'naver' && provider !== 'google') notFound();
   return <SocialReturn provider={provider} />;
 }

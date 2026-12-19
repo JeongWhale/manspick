@@ -26,6 +26,7 @@
   --mp-primitive-color-channel-preview: #b3c9d9;
   --mp-primitive-color-danger-text: #ffb1b1;
   --mp-primitive-color-kakao-yellow: #fee500;
+  --mp-primitive-color-naver-green: #03c75a;
   --mp-primitive-space-4: 4px;
   --mp-primitive-space-8: 8px;
   --mp-primitive-space-12: 12px;
@@ -36,6 +37,8 @@
   --mp-primitive-space-40: 40px;
   --mp-primitive-radius-8: 8px;
   --mp-primitive-radius-12: 12px;
+  /* Figma 고객 로그인·회원가입 입력칸과 로그인 버튼 모서리 */
+  --mp-primitive-radius-14: 14px;
   --mp-primitive-radius-16: 16px;
   --mp-primitive-radius-20: 20px;
   --mp-primitive-radius-24: 24px;
@@ -80,6 +83,8 @@
   --mp-color-overlay-photo: rgb(0 0 0 / 70%);
   --mp-color-overlay-photo-control: rgb(10 10 10 / 85%);
   --mp-color-brand-kakao: var(--mp-primitive-color-kakao-yellow);
+  /* 네이버 로그인 BI 가이드의 브랜드 초록 바탕에 씁니다. */
+  --mp-color-brand-naver: var(--mp-primitive-color-naver-green);
   /* Google Identity의 밝은 로그인 버튼에 지정된 흰색 바탕입니다. */
   --mp-color-brand-google-button: var(--mp-primitive-color-white);
   --mp-font-body: var(--mp-primitive-font-body);
@@ -94,6 +99,7 @@
   --mp-space-40: var(--mp-primitive-space-40);
   --mp-radius-8: var(--mp-primitive-radius-8);
   --mp-radius-12: var(--mp-primitive-radius-12);
+  --mp-radius-14: var(--mp-primitive-radius-14);
   --mp-radius-16: var(--mp-primitive-radius-16);
   --mp-radius-20: var(--mp-primitive-radius-20);
   --mp-radius-24: var(--mp-primitive-radius-24);

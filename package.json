@@ -24,6 +24,7 @@
     "deploy:admin-page": "yarn workspace @manspick/frontend-admin-page deploy",
     "db:init": "node scripts/init-db.mjs",
     "db:demo": "node scripts/init-db.mjs --demo-data",
+    "pay:simulate": "node scripts/simulate-landing-payment.mjs",
     "typecheck": "node scripts/check.mjs",
     "lint": "eslint apps packages tests scripts --max-warnings 0",
     "format": "prettier --write .",

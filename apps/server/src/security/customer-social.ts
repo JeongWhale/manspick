@@ -1,6 +1,6 @@
-// 고객이 확인한 예약과 같은 브라우저 세션에서만 소셜 계정을 연결합니다.
+// 카카오·네이버·구글 설정과 계정 확인을 제공하고, 고객이 확인한 예약과 같은 브라우저 세션에서만 소셜 계정을 연결합니다.
 import { DomainError } from '@manspick/domain';
-import type { Actor } from '@manspick/contracts';
+import type { Actor, CustomerSocialProvider } from '@manspick/contracts';
 import { batch, first, statement } from '../database/statements.ts';
 import { appOrigin, localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
@@ -23,17 +23,31 @@ function providers(env: Env) {
       token: 'https://kauth.kakao.com/oauth/token',
       profile: 'https://kapi.kakao.com/v2/user/me',
     },
+    naver: {
+      client: env.NAVER_CLIENT_ID,
+      secret: env.NAVER_CLIENT_SECRET,
+      authorize: 'https://nid.naver.com/oauth2.0/authorize',
+      token: 'https://nid.naver.com/oauth2.0/token',
+      profile: 'https://openapi.naver.com/v1/nid/me',
+    },
   };
 }
 
-export function enabledProviders(env: Env) {
-  return Object.entries(providers(env))
-    .filter(([, p]) => p.client && p.secret)
-    .map(([key]) => key);
+export const providerNames = { kakao: '카카오', naver: '네이버', google: '구글' } as const;
+
+export function isProvider(provider: string): provider is CustomerSocialProvider {
+  return Object.hasOwn(providerNames, provider);
 }
 
-function configuration(env: Env, request: Request, provider: string) {
-  if (provider !== 'google' && provider !== 'kakao')
+export function enabledProviders(env: Env) {
+  return (['kakao', 'naver', 'google'] as const).filter((key) => {
+    const config = providers(env)[key];
+    return config.client && config.secret;
+  });
+}
+
+export function configuration(env: Env, request: Request, provider: string) {
+  if (!isProvider(provider))
     throw new DomainError('UNKNOWN_PROVIDER', '로그인 방식을 확인해주세요.');
   const config = providers(env)[provider];
   const local = localDemo(request, env);
@@ -49,6 +63,69 @@ function configuration(env: Env, request: Request, provider: string) {
     secret: config.secret,
     redirect: origin + '/social/' + provider,
   };
+}
+
+export function socialFailure() {
+  return new DomainError('SOCIAL_FAILED', '로그인 제공자에서 계정을 확인하지 못했습니다.', 401);
+}
+
+// 제공자 인증 화면 주소를 만듭니다. 구글은 계정 번호만 받는 openid 범위를 요청합니다.
+export function authorizeUrl(
+  config: ReturnType<typeof configuration>,
+  provider: string,
+  state: string,
+) {
+  const url = new URL(config.authorize);
+  url.search = new URLSearchParams({
+    client_id: config.client,
+    redirect_uri: config.redirect,
+    response_type: 'code',
+    state,
+    ...(provider === 'google' ? { scope: 'openid' } : {}),
+  }).toString();
+  return url.href;
+}
+
+type Profile = { sub?: unknown; id?: unknown; resultcode?: unknown; response?: { id?: unknown } };
+
+// 제공자마다 다른 응답에서 변하지 않는 계정 번호를 꺼냅니다.
+function subjectOf(provider: string, profile: Profile) {
+  if (provider === 'google') return profile.sub;
+  if (provider === 'naver') return profile.resultcode === '00' ? profile.response?.id : undefined;
+  return Number.isSafeInteger(profile.id) ? String(profile.id) : undefined;
+}
+
+// 제공자의 일회용 코드를 토큰으로 바꾸고 제공자 안에서 변하지 않는 계정 번호를 확인합니다.
+// 네이버는 토큰 요청에도 인증을 시작할 때 보낸 state를 함께 보내야 합니다.
+export async function providerSubject(
+  config: ReturnType<typeof configuration>,
+  provider: string,
+  code: string,
+  state: string,
+) {
+  const token = await fetch(config.token, {
+    method: 'POST',
+    redirect: 'error',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: config.client,
+      client_secret: config.secret,
+      redirect_uri: config.redirect,
+      code,
+      ...(provider === 'naver' ? { state } : {}),
+    }),
+  });
+  if (!token.ok) throw socialFailure();
+  const { access_token: access } = await token.json<{ access_token?: string }>();
+  if (typeof access !== 'string' || !access) throw socialFailure();
+  const response = await fetch(config.profile, {
+    headers: { Authorization: 'Bearer ' + access },
+    redirect: 'error',
+  });
+  if (!response.ok) throw socialFailure();
+  const subject = subjectOf(provider, await response.json<Profile>());
+  if (typeof subject !== 'string' || !subject) throw socialFailure();
+  return subject;
 }
 
 export async function customerSessionHash(request: Request) {
@@ -90,15 +167,7 @@ export async function beginSocial(request: Request, env: Env, actor: Actor, prov
       new Date(Date.now() + 600000).toISOString(),
     ),
   ]);
-  const url = new URL(config.authorize);
-  url.search = new URLSearchParams({
-    client_id: config.client,
-    redirect_uri: config.redirect,
-    response_type: 'code',
-    state,
-    ...(provider === 'google' ? { scope: 'openid' } : {}),
-  }).toString();
-  return { url: url.href };
+  return { url: authorizeUrl(config, provider, state) };
 }
 
 export async function finishSocial(
@@ -128,36 +197,7 @@ export async function finishSocial(
       403,
     );
 
-  const error = () =>
-    new DomainError('SOCIAL_FAILED', '로그인 제공자에서 계정을 확인하지 못했습니다.', 401);
-
-  const token = await fetch(config.token, {
-    method: 'POST',
-    redirect: 'error',
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: config.client,
-      client_secret: config.secret,
-      redirect_uri: config.redirect,
-      code,
-    }),
-  });
-  if (!token.ok) throw error();
-  const { access_token: access } = await token.json<{ access_token?: string }>();
-  if (typeof access !== 'string' || !access) throw error();
-  const response = await fetch(config.profile, {
-    headers: { Authorization: 'Bearer ' + access },
-    redirect: 'error',
-  });
-  if (!response.ok) throw error();
-  const profile = await response.json<{ sub?: string; id?: number }>();
-  const subject =
-    provider === 'google'
-      ? profile.sub
-      : Number.isSafeInteger(profile.id)
-        ? String(profile.id)
-        : undefined;
-  if (typeof subject !== 'string' || !subject) throw error();
+  const subject = await providerSubject(config, provider, code, state);
   const account = await first<{ customer_id: string }>(
     env,
     'SELECT COALESCE((SELECT customer_id FROM customer_social_accounts WHERE provider=? AND provider_subject=?),s.customer_id) AS customer_id FROM shoots s WHERE s.id=?',
@@ -165,7 +205,7 @@ export async function finishSocial(
     subject,
     actor.id,
   );
-  if (!account) throw error();
+  if (!account) throw socialFailure();
   const guard = id();
   await batch(env, [
     statement(

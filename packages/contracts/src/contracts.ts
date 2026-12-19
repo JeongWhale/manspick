@@ -14,6 +14,8 @@ export interface Actor {
   role: StaffRole | 'customer';
   name: string;
   shootId?: string;
+  // 소셜 가입한 회원 고객의 계정입니다. 예약이 없으면 shootId 없이 계정만 있습니다.
+  customerId?: string;
   isCeo?: boolean;
 }
 export interface SessionDTO {
@@ -444,3 +446,41 @@ export type ShootAction =
   | { type: 'cancel'; reason: string };
 
 export type ApiResponse<T> = { data: T } | { error: { code: string; message: string } };
+
+export type CustomerSocialProvider = 'kakao' | 'naver' | 'google';
+
+export interface CustomerSigninOptionsDTO {
+  providers: CustomerSocialProvider[];
+}
+
+export type CustomerSigninResultDTO =
+  { status: 'signed-in'; session: SessionDTO } | { status: 'verify-phone' };
+
+export interface CustomerSignupCodeDTO {
+  sent: true;
+  expiresAt: string;
+  // 로컬 시연 환경에서만 알림톡 대신 화면에 인증번호를 보여줍니다.
+  developmentCode?: string;
+}
+
+// 휴대전화 인증번호와 함께 회원 가입 동의와 이름을 보냅니다.
+export interface CustomerSignupVerifyRequestDTO {
+  code: string;
+  name: string;
+  termsConsent: true;
+  privacyConsent: true;
+  marketingConsent: boolean;
+  /** 이메일 회원가입에서만 보냅니다. */
+  email?: string;
+  password?: string;
+}
+
+export interface CustomerEmailLoginRequestDTO {
+  email: string;
+  password: string;
+}
+
+// 회원 계정 세션을 가장 최근 예약에 연결한 결과입니다. 예약이 없으면 null입니다.
+export interface CustomerAccountBookingDTO {
+  shootId: string | null;
+}

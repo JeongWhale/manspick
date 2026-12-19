@@ -1,0 +1,191 @@
+/* 디렉터 고객 정보(Figma A3): 모바일은 프로필·탭·하단 고정 버튼, PC는 왼쪽 예약 요약과 오른쪽 탭으로 배치합니다. */
+.customer {
+  display: grid;
+  gap: var(--mp-space-20);
+}
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+}
+.breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mp-space-4);
+  min-height: 32px;
+  color: var(--mp-color-text-secondary);
+  text-decoration: none;
+}
+.breadcrumb a:hover {
+  color: var(--mp-color-text-primary);
+}
+.profile {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--mp-space-16);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--mp-color-bg-accent-tint);
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h3-weight);
+}
+.identity {
+  display: grid;
+  gap: var(--mp-space-4);
+  min-width: 0;
+}
+.nameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-8);
+}
+.nameRow h1,
+.nameRow h2 {
+  margin: 0;
+  font-size: var(--mp-type-h1-size);
+  font-weight: var(--mp-type-h1-weight);
+  line-height: var(--mp-type-h1-line-height);
+  letter-spacing: var(--mp-type-h1-letter-spacing);
+}
+.identity p {
+  margin: 0;
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+.quick {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mp-space-8);
+}
+.quick > :only-child {
+  grid-column: 1 / -1;
+}
+.layout,
+.main,
+.side,
+.stack,
+.bottomCards {
+  display: grid;
+  gap: var(--mp-space-16);
+  min-width: 0;
+  align-content: start;
+}
+.card {
+  display: grid;
+  gap: 0;
+}
+.card h2 {
+  margin: 0 0 var(--mp-space-8);
+  font-size: var(--mp-type-h3-size);
+  font-weight: var(--mp-type-h3-weight);
+  line-height: var(--mp-type-h3-line-height);
+}
+.card h2 span {
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+}
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+  margin-bottom: var(--mp-space-8);
+}
+.cardHeader h2 {
+  margin: 0;
+}
+.chip {
+  padding: 2px var(--mp-space-8);
+  border-radius: var(--mp-radius-full);
+  background: var(--mp-color-bg-elevated);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-caption-size);
+}
+.chip[data-tone='success'] {
+  color: var(--mp-color-status-success);
+  background: color-mix(in srgb, var(--mp-color-status-success) 12%, transparent);
+}
+.more {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mp-color-text-accent);
+  font: inherit;
+  font-size: var(--mp-type-label-s-size);
+  cursor: pointer;
+}
+.qa {
+  display: grid;
+  gap: var(--mp-space-12);
+  margin: 0;
+}
+.qa dt {
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+.qa dd {
+  margin: 2px 0 0;
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
+  white-space: pre-wrap;
+}
+.muted {
+  margin: 0;
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-body-m-size);
+}
+.sticky {
+  margin-inline: calc(-1 * var(--mp-space-20));
+}
+.sticky > div {
+  flex-direction: row;
+}
+.sticky > div > * {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  /* 디렉터 콘솔의 하단 탭 위에 고정 버튼을 띄웁니다. */
+  .sticky {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1024px) {
+  .profile {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+  .quick {
+    grid-column: auto;
+    display: flex;
+  }
+  .layout {
+    grid-template-columns: 360px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--mp-space-24);
+  }
+  .qa {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottomCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottomCards > :only-child {
+    grid-column: 1 / -1;
+  }
+}

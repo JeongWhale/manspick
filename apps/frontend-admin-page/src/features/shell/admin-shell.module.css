@@ -215,3 +215,73 @@
     padding: var(--mp-space-8) var(--mp-space-20) var(--mp-space-20);
   }
 }
+/* 디렉터 콘솔: PC는 워드마크·DIRECTOR CONSOLE 사이드바, 모바일은 Figma A2의 하단 4탭을 씁니다. */
+.wordmark {
+  display: block;
+  width: 118px;
+  height: auto;
+}
+.shell[data-console='director'] .sidebarHeader > :first-child {
+  /* 워드마크 아래에 DIRECTOR CONSOLE을 두고 종 아이콘은 오른쪽에 그대로 둡니다. */
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mp-space-4);
+}
+.shell[data-console='director'] .roleCaption {
+  font-family: var(--mp-type-overline-family);
+  font-weight: var(--mp-type-overline-weight);
+  letter-spacing: var(--mp-type-overline-letter-spacing);
+}
+@media (max-width: 760px) {
+  .shell[data-console='director'] .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 56px;
+    padding: 0 var(--mp-space-20);
+    background: var(--mp-color-bg-base);
+    border-bottom: 1px solid var(--mp-color-border-subtle);
+  }
+  .shell[data-console='director'] .roleCaption {
+    display: none;
+  }
+  .shell[data-console='director'] .navigation {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: var(--mp-space-8) var(--mp-space-8)
+      calc(var(--mp-space-8) + env(safe-area-inset-bottom));
+    overflow: visible;
+    background: var(--mp-color-bg-surface);
+    border-top: 1px solid var(--mp-color-border-subtle);
+  }
+  .shell[data-console='director'] .navigation .navItem {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--mp-space-4);
+    min-height: 52px;
+    padding: var(--mp-space-4);
+    border-radius: var(--mp-radius-12);
+    color: var(--mp-color-text-tertiary);
+    font-size: var(--mp-type-caption-size);
+    background: transparent;
+  }
+  .shell[data-console='director'] .navigation .navItem svg {
+    width: 22px;
+    height: 22px;
+  }
+  .shell[data-console='director'] .navigation .navItem[aria-current='page'] {
+    color: var(--mp-color-text-accent);
+    background: transparent;
+  }
+  .shell[data-console='director'] .desktopOnly {
+    display: none;
+  }
+  .shell[data-console='director'] .main {
+    padding: var(--mp-space-24) var(--mp-space-20) calc(96px + env(safe-area-inset-bottom));
+  }
+}

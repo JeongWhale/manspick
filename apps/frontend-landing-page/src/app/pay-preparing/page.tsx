@@ -27,7 +27,7 @@ export default async function PayPreparingPage({
   const selected = provider === 'lucy' || provider === 'kovan' ? provider : undefined;
   return (
     <main className={styles.result} id="main-content">
-      <section className={styles.card}>
+      <section className={styles.resultCard}>
         <Icon name="clock" size={60} className={styles.preparingIcon} />
         <h1>{selected ? providerNames[selected] : '이 결제 수단'} 결제 준비 중</h1>
         <p>
@@ -40,7 +40,7 @@ export default async function PayPreparingPage({
             주세요.
           </p>
         )}
-        <ResultAction />
+        <ResultAction member={false} />
         <ButtonLink href={kakaoUrl} target="_blank" rel="noopener noreferrer">
           카카오톡 문의
         </ButtonLink>

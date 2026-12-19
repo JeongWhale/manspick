@@ -20,7 +20,7 @@ yarn dev:server
 | `yarn workspace @manspick/server build`     | Wrangler dry-run으로 Worker 번들 생성                         |
 | `yarn test:local`                           | `yarn dev` 실행 중인 로컬 Worker·화면 앱·D1·R2 통합 경로      |
 
-운영 API에는 `DB`(D1)와 `BUCKET`(비공개 R2)을 바인딩합니다. 직원 이메일 로그인에는 승인된 발신 주소 `STAFF_EMAIL_FROM`, 허용할 회사 도메인 `STAFF_EMAIL_DOMAIN`, 어드민 HTTPS 주소 `STAFF_APP_ORIGIN`, 메일 바인딩 `EMAIL`이 필요합니다. 기존 고객 링크를 운영자가 재발급할 때 사용하는 기준 주소는 `CUSTOMER_APP_ORIGIN`입니다. 기존 예약 세션에 카카오·Google 계정을 연결하려면 공급자별 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET` 또는 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 설정하고 고객 앱의 `/social/kakao`·`/social/google` 콜백을 등록합니다. [운영 설정 예시](../../infra/wrangler.production.example.jsonc) · [환경 바인딩](src/runtime/env.ts)
+운영 API에는 `DB`(D1)와 `BUCKET`(비공개 R2)을 바인딩합니다. 직원 이메일 로그인에는 승인된 발신 주소 `STAFF_EMAIL_FROM`, 허용할 회사 도메인 `STAFF_EMAIL_DOMAIN`, 어드민 HTTPS 주소 `STAFF_APP_ORIGIN`, 메일 바인딩 `EMAIL`이 필요합니다. 기존 고객 링크를 운영자가 재발급할 때 사용하는 기준 주소는 `CUSTOMER_APP_ORIGIN`입니다. 공통 로그인 화면의 카카오·네이버·Google 가입·로그인과 기존 예약 세션의 계정 연결에는 공급자별 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`, `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 설정하고 고객 앱의 `/social/kakao`·`/social/naver`·`/social/google` 콜백을 등록합니다. 처음 가입한 고객은 예약이 없어도 휴대전화로 받은 인증번호를 입력해야 가입되므로, 운영에서는 아래 `SOLAPI_TEMPLATE_SIGNUP_CODE` 알림톡도 설정해야 합니다. 로컬 시연에서는 알림톡 대신 화면에 인증번호를 표시합니다. [운영 설정 예시](../../infra/wrangler.production.example.jsonc) · [환경 바인딩](src/runtime/env.ts)
 
 새 주문은 개인 URL 발급 없이 접수됩니다. 공통 로그인 화면에서 소셜 로그인을 시연할 때는 `POST /api/auth/customer/demo`에 가상 계정의 `last4`를 보냅니다. 서버는 로컬·공개 고객 테스트 환경에서 지정된 시드 예약 두 건에만 고객 세션을 발급합니다. 세션의 촬영은 `GET /api/session`으로 확인합니다. 이전 버전에서 대기 중인 알림톡은 기존 설정으로 재시도합니다.
 
@@ -36,6 +36,8 @@ yarn dev:server
 | 코밴(KOVAN)  | `KOVAN_API_KEY`, `KOVAN_MID`, 계약 시 전달받은 HTTPS 결제 서버 `KOVAN_PAY_URL`. `KOVAN_PAY_GROUP`은 `TOT`, `KOVAN_PAY_TYPE`은 `CC`가 기본입니다.                  | `/api/pay/kovan-notify` |
 
 가맹점 통보 URL은 고객이 접속하는 [랜딩 도메인](https://manspick-landing.manspick.workers.dev)에 위 경로를 붙여 결제사에 등록합니다. 루시페이먼츠 운영 전환에는 결제사의 IP 허용이 필요합니다. 코밴은 주문번호·시각·금액에 HMAC 서명을 붙인 폼으로 PC·모바일 결제창을 엽니다. 결과 복귀 주소 `/api/pay/kovan-return`은 요청마다 전달합니다. 코밴에서 서명을 생략하는 결제수단은 주문 금액이 맞으면 고객에게 확인 중으로 표시하며, 운영자는 결제사 관리자에서 승인 여부를 확인합니다.
+
+발급한 주문의 서명된 최초 승인 통보는 비회원 고객과 일정 미정 예약을 한 번 만들고 직원 보드·고객 검색에 표시합니다. 로컬에서는 `cp infra/.dev.vars.example infra/.dev.vars`로 가짜 코밴 설정을 넣고 `yarn dev`를 다시 실행한 뒤 `yarn pay:simulate --name 김테스트 --phone 01012345678`로 결제창 발급과 승인 통보를 시연합니다. 어드민(`localhost:3002`)에 `director1`로 로그인해 고객 검색에서 확인합니다. 스크립트는 로컬 API에만 요청합니다. [승인 예약 접수](src/booking/landing-booking.ts) · [시연 스크립트](../../scripts/simulate-landing-payment.mjs)
 
 운영 결제창을 발급할 때 익명 랜딩 세션과 주문을 연결합니다. 해당 주문의 최초 승인 통보가 맞춤설계 전환 지표에 반영됩니다. 직원용 `GET /api/analytics/metrics?days=7&device=all`은 최근 7일과 직전 7일을 한국 날짜로 비교합니다. 기간은 7·30일, 기기는 `all`·`mobile`·`desktop` 중 선택합니다.
 
@@ -58,6 +60,7 @@ API Worker가 솔라피로 정보성 카카오 알림톡(`ATA`)을 보냅니다.
 | 직원 배정             | `SOLAPI_TEMPLATE_ASSIGNMENT`         | `#{bookingId}`                                          |
 | 직원 일정 확정        | `SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED` | `#{bookingId}`, `#{startsAt}`(서울 시간), `#{location}` |
 | 이전 주문의 예약 링크 | `SOLAPI_TEMPLATE_BOOKING_RECEIVED`   | `#{url}`(전체 URL)                                      |
+| 고객 가입 인증번호    | `SOLAPI_TEMPLATE_SIGNUP_CODE`        | `#{인증번호}`(6자리, 5분 유효)                          |
 
 직원용은 `SOLAPI_STAFF_RECIPIENTS` secret에 직원 ID와 휴대전화의 JSON 객체(예시 `{"staff-123":"01000000001"}`)를 넣고 `STAFF_KAKAO_START_AT`을 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정합니다. 5분 주기 작업은 이 시각 이후의 알림에서 현재 배정을 확인한 뒤 등록된 직원 번호로 보냅니다. 과거 주문의 링크를 처리하려면 기존 암호문을 열 수 있는 `BOOKING_LINK_ENCRYPTION_KEY`도 필요합니다.
 

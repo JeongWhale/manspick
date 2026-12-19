@@ -469,6 +469,12 @@ function AssignmentRules({
 
   return (
     <div className={styles.settingsGrid}>
+      {/* Figma A0-b: 계정을 만든 뒤 담당 자격과 근무 시간을 정해야 자동 배정 대상이 됩니다. */}
+      <header className={styles.assignmentIntro}>
+        <p>STEP 2 · 관리자</p>
+        <h2>촬영 배정 준비</h2>
+        <span>담당할 수 있는 패키지와 근무 시간을 정해야 고객 예약에 배정돼요.</span>
+      </header>
       <Panel className={styles.productCard}>
         <h2>디렉터별 담당 자격</h2>
         <SelectField
@@ -487,6 +493,9 @@ function AssignmentRules({
           <CheckItem
             key={pack.id}
             label={pack.name}
+            description={[pack.duration > 0 && `${pack.duration}분`, `${pack.outfits}착장`]
+              .filter(Boolean)
+              .join(' · ')}
             completed={packageIds.includes(pack.id)}
             disabled={busy || !directorId}
             onClick={() => setDraftPackages(toggle(packageIds, pack.id))}
@@ -500,6 +509,7 @@ function AssignmentRules({
           <CheckItem
             key={addon.id}
             label={addon.name}
+            description="부가서비스"
             completed={skills.includes(addon.id)}
             disabled={busy || !directorId}
             onClick={() => setDraftAddons(toggle(skills, addon.id))}

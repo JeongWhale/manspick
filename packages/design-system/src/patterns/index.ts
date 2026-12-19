@@ -27,3 +27,5 @@ export { ChipGroup } from './chip-group';
 export type { ChipGroupProps, ChipOption } from './chip-group';
 export { SettingRow } from './setting-row';
 export type { SettingRowProps } from './setting-row';
+export { FlowStepper } from './flow-stepper';
+export type { FlowStepperProps } from './flow-stepper';

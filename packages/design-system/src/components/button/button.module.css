@@ -63,6 +63,14 @@
 .button[data-variant='kakao']:hover:not(:disabled) {
   background: color-mix(in srgb, var(--mp-color-brand-kakao), black 8%);
 }
+.button[data-variant='naver'] {
+  background: var(--mp-color-brand-naver);
+  /* Figma 로그인(554:246)의 흰 글자를 따르며 대비 2.25:1은 data-contrast-exception으로 표시합니다. */
+  color: var(--mp-color-text-on-accent);
+}
+.button[data-variant='naver']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mp-color-brand-naver), black 8%);
+}
 .button[data-variant='danger'] {
   background: color-mix(in srgb, var(--mp-color-status-danger) 12%, transparent);
   border-color: color-mix(in srgb, var(--mp-color-status-danger) 35%, transparent);

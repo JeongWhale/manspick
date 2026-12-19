@@ -35,6 +35,8 @@ const stack = { display: 'grid', gap: 'var(--mp-space-24)', maxWidth: 560 } as c
 function TextFieldExample() {
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [sent, setSent] = useState(false);
   return (
     <div style={stack}>
       <TextField
@@ -59,12 +61,24 @@ function TextFieldExample() {
         disabled
         hint="비활성 입력 예시입니다."
       />
+      <TextField
+        label="휴대전화 번호"
+        type="tel"
+        value={phone}
+        onValueChange={setPhone}
+        placeholder="010-1234-5678"
+        trailing={
+          <button type="button" onClick={() => setSent(true)}>
+            {sent ? '다시 받기' : '인증번호 받기'}
+          </button>
+        }
+      />
     </div>
   );
 }
 
 export const TextFields: Story = {
-  name: 'TextField · 라벨/안내/오류/비활성',
+  name: 'TextField · 라벨/안내/오류/비활성/오른쪽 버튼',
 
   render: () => <TextFieldExample />,
 
@@ -79,6 +93,12 @@ export const TextFields: Story = {
     await expect(canvas.getByRole('alert')).toHaveTextContent('성함을 두 글자 이상');
     await expect(name).toHaveAttribute('aria-invalid', 'true');
     await expect(canvas.getByRole('textbox', { name: '연락처' })).toBeDisabled();
+    // 입력칸 안 오른쪽 보조 버튼은 입력과 따로 눌리고 입력 값은 유지됩니다.
+    const phone = canvas.getByRole('textbox', { name: '휴대전화 번호' });
+    await userEvent.type(phone, '01012345678');
+    await userEvent.click(canvas.getByRole('button', { name: '인증번호 받기' }));
+    await expect(canvas.getByRole('button', { name: '다시 받기' })).toBeVisible();
+    await expect(phone).toHaveValue('01012345678');
   },
 };
 

@@ -531,6 +531,21 @@
 .bookingLink:hover {
   background: #1e5fd6;
 }
+/* Figma ④ price-bar(527:547): 상담은 보조 버튼, 바로 결제하기는 아래 전체 폭 주 버튼입니다. */
+.consultLink {
+  padding: 14px 20px;
+  border: 1px solid var(--mp-color-border-strong);
+  background: var(--mp-color-bg-elevated);
+}
+.consultLink:hover {
+  background: var(--mp-color-bg-surface);
+}
+.payLink {
+  justify-content: center;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px 20px;
+}
 .captureHint {
   display: inline-flex;
   align-items: center;

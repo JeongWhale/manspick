@@ -1,0 +1,4 @@
+# 로컬 결제 승인 시연(yarn pay:simulate)에만 쓰는 가짜 코밴 설정입니다. 실제 가맹점 키를 넣지 마세요.
+KOVAN_MID=local-merchant
+KOVAN_API_KEY=local-test-key-0123456789abcdef
+KOVAN_PAY_URL=https://kovan.example.test/

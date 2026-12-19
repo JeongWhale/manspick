@@ -79,7 +79,11 @@ FROM shoots s JOIN customers c ON c.id=s.customer_id LEFT JOIN staff d ON d.id=s
 LEFT JOIN bookings b ON b.id=s.id LEFT JOIN orders o ON o.id=b.order_id`;
 
 export function scope(actor: Actor, mine = false) {
-  if (actor.kind === 'customer') return { sql: 's.id=?', values: [actor.shootId ?? actor.id] };
+  // 예약 세션은 그 촬영만 보고, 예약 없이 로그인한 회원 계정은 어떤 촬영도 볼 수 없습니다.
+  if (actor.kind === 'customer') {
+    const shootId = actor.shootId ?? (actor.customerId ? undefined : actor.id);
+    return shootId ? { sql: 's.id=?', values: [shootId] } : { sql: '0=1', values: [] };
+  }
   if (operationAllowed(actor))
     return mine ? { sql: 's.director_id=?', values: [actor.id] } : { sql: '1=1', values: [] };
   return { sql: '0=1', values: [] };

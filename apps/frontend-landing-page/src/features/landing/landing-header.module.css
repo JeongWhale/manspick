@@ -1,0 +1,246 @@
+/* Figma NEW 34 랜딩 상단바: 모바일은 화면 폭 전체 바 + 탭, PC(1024px~)는 떠 있는 둥근 바 + 가운데 탭입니다. */
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background: var(--mp-color-bg-base);
+  border-bottom: 1px solid var(--mp-color-border-subtle);
+  transition: top 0.3s ease-out;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+  height: 60px;
+  padding: 0 var(--mp-space-16) 0 var(--mp-space-20);
+}
+
+.brand {
+  display: inline-flex;
+  flex: none;
+}
+
+.brand img {
+  display: block;
+  width: 127px;
+  height: 16px;
+}
+
+.links,
+.design {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mp-space-4);
+  min-width: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mp-color-text-secondary);
+  font-family: var(--mp-type-caption-family);
+  font-size: var(--mp-type-caption-size);
+  font-weight: var(--mp-type-caption-weight);
+  line-height: var(--mp-type-caption-line-height);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* 디자인 시스템 루트의 button 글꼴 초기화보다 우선해 [로그아웃]도 링크와 같은 캡션을 씁니다. */
+.actions button.action {
+  font-size: var(--mp-type-caption-size);
+  font-weight: var(--mp-type-caption-weight);
+  line-height: var(--mp-type-caption-line-height);
+}
+
+.action svg {
+  color: var(--mp-color-text-accent);
+}
+
+.action:hover,
+.action:focus-visible {
+  color: var(--mp-color-text-primary);
+}
+
+.action:focus-visible,
+.tab:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--mp-color-text-accent);
+  outline-offset: 2px;
+  border-radius: var(--mp-radius-8);
+}
+
+.tabs {
+  display: flex;
+  height: 46px;
+  padding: 0 var(--mp-space-12);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--mp-color-text-secondary);
+  font-family: var(--mp-type-label-s-family);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+  line-height: var(--mp-type-label-s-line-height);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab svg {
+  color: var(--mp-color-text-tertiary);
+}
+
+.tab[aria-current='page'],
+.tab[aria-current='page'] svg {
+  color: var(--mp-color-text-primary);
+}
+
+.tab[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 110px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--mp-color-border-accent);
+  transform: translateX(-50%);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 13px 19px;
+  border: 1px solid var(--mp-color-border-strong);
+  border-radius: var(--mp-radius-full);
+  background: var(--mp-color-bg-elevated);
+  color: var(--mp-color-text-primary);
+  font-family: var(--mp-type-body-m-family);
+  font-size: var(--mp-type-body-m-size);
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast svg {
+  color: var(--mp-color-text-accent);
+}
+
+/* PC: Figma 645:2852 떠 있는 둥근 바(1200 × 62)와 그 아래 420px 탭(645:3366). */
+@media (min-width: 1024px) {
+  .nav {
+    top: 16px;
+    background: none;
+    border-bottom: 0;
+    pointer-events: none;
+  }
+
+  .bar,
+  .tabs {
+    pointer-events: auto;
+  }
+
+  .bar {
+    width: min(1200px, calc(100% - 2rem));
+    height: 62px;
+    margin: 0 auto;
+    padding: 12px var(--mp-space-20);
+    border: 1px solid var(--mp-color-border-subtle);
+    border-radius: var(--mp-radius-full);
+    background: color-mix(in srgb, var(--mp-color-bg-base) 70%, transparent);
+    backdrop-filter: blur(24px);
+  }
+
+  .brand img {
+    width: 118px;
+    height: 15px;
+  }
+
+  .links {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    color: var(--mp-color-text-secondary);
+    font-size: var(--mp-type-body-m-size);
+    white-space: nowrap;
+  }
+
+  .links a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .links a:hover {
+    color: var(--mp-color-text-primary);
+  }
+
+  .actions {
+    gap: var(--mp-space-20);
+  }
+
+  .action {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .design {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: var(--mp-space-8) var(--mp-space-16);
+    border: 1px solid var(--mp-color-border-strong);
+    border-radius: var(--mp-radius-full);
+    background: var(--mp-color-bg-elevated);
+    color: var(--mp-color-text-primary);
+    font-size: var(--mp-type-body-m-strong-size);
+    font-weight: var(--mp-type-body-m-strong-weight);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .tabs {
+    width: 420px;
+    margin: var(--mp-space-8) auto 0;
+  }
+
+  .toast {
+    bottom: 56px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .links {
+    gap: var(--mp-space-16);
+    font-size: var(--mp-type-label-s-size);
+  }
+}

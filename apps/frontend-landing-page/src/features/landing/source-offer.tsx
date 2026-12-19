@@ -208,13 +208,13 @@ export function SourceOffer() {
                 <p className="text-zinc-500 text-base line-through">{'120,000원'}</p>
                 {'\n            '}
                 <span className="text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-full px-2 py-0.5">
-                  {'-29%'}
+                  {'-21%'}
                 </span>
                 {'\n          '}
               </div>
               {'\n          '}
               <p className="font-display text-4xl sm:text-5xl font-bold text-white tracking-tighter mt-1">
-                {'85,000'}
+                {'95,000'}
                 <span className="text-lg text-zinc-500 font-normal">{'원'}</span>
               </p>
               {'\n          '}

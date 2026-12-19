@@ -1,6 +1,6 @@
 // 랜딩 추천과 루시 결제창에서 사용하는 패키지·옵션 가격과 주문 구성입니다.
 export const landingPackages = [
-  { id: 'one', name: 'ONE', price: 85000, originalPrice: 120000, duration: 90, outfits: 1 },
+  { id: 'one', name: 'ONE', price: 95000, originalPrice: 120000, duration: 90, outfits: 1 },
   { id: 'hybrid', name: 'HYBRID', price: 160000, originalPrice: 210000, duration: 120, outfits: 2 },
   {
     id: 'allday',
@@ -15,11 +15,8 @@ export const landingPackages = [
 export const landingAddons = [
   { id: 'rental', key: 'clothes-rental', label: '인플루언서 의류 대여', price: 25000 },
   { id: 'outfit', key: 'clothes-brand', label: '브랜드 1코디 제작', price: 50000 },
-  { id: 'lecture', key: 'lecture', label: '스마트폰 사진 강의', price: 50000 },
   { id: 'hair', key: 'hair', label: '헤어 & 메이크업', price: 70000 },
-  { id: 'ai', key: 'ai', label: 'AI 프로필 2장', price: 70000 },
   { id: 'shopping', key: 'shopping', label: '오프라인 동행쇼핑', price: 100000 },
-  { id: 'dslr', key: 'dslr', label: 'DSLR 스냅 촬영', price: 120000 },
 ] as const;
 
 export type LandingSelection = {

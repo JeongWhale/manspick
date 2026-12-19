@@ -23,15 +23,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Navigation: Story = {
   render: () => (
-    <ButtonLink size="sm" href="#preview">
-      미리보기
-    </ButtonLink>
+    <Stack>
+      <ButtonLink size="sm" href="#preview">
+        미리보기
+      </ButtonLink>
+      <ButtonLink size="sm" variant="primary" href="#field">
+        현장 체크리스트
+      </ButtonLink>
+    </Stack>
   ),
 
   play: async ({ canvasElement }) => {
     const link = within(canvasElement).getByRole('link', { name: '미리보기' });
     await expect(link).toHaveAttribute('href', '#preview');
     await expect(link).toHaveAttribute('data-variant', 'secondary');
+    const primary = within(canvasElement).getByRole('link', { name: '현장 체크리스트' });
+    await expect(primary).toHaveAttribute('data-variant', 'primary');
   },
 };
 
@@ -49,13 +56,23 @@ export const Default: Story = {
 export const Variants: Story = {
   render: () => (
     <Stack>
-      {(['primary', 'secondary', 'kakao', 'ghost', 'danger'] as const).map((variant) => (
+      {(['primary', 'secondary', 'kakao', 'naver', 'ghost', 'danger'] as const).map((variant) => (
         <Button
           key={variant}
           variant={variant}
-          leadingIcon={variant === 'kakao' ? <Icon name="ri/kakao-talk-fill" /> : undefined}
+          leadingIcon={
+            variant === 'kakao' ? (
+              <Icon name="ri/kakao-talk-fill" />
+            ) : variant === 'naver' ? (
+              <Icon name="si/naver" size={16} />
+            ) : undefined
+          }
         >
-          {variant === 'kakao' ? '카카오로 문의하기' : variant}
+          {variant === 'kakao'
+            ? '카카오로 문의하기'
+            : variant === 'naver'
+              ? '네이버 로그인'
+              : variant}
         </Button>
       ))}
     </Stack>

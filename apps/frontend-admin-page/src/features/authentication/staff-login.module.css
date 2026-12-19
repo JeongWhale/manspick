@@ -1,27 +1,151 @@
-/* 직원 로그인과 비밀번호 변경에 필요한 입력칸을 한 열에 배치합니다. */
+/* 직원 로그인(A1·A1-b)과 비밀번호 바꾸기(A1-c) 화면을 Figma 와이어프레임처럼 한 열에 배치합니다. */
+.page {
+  min-height: 100dvh;
+  background: var(--mp-color-bg-base);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+  height: 56px;
+  padding: 0 var(--mp-space-20);
+  border-bottom: 1px solid var(--mp-color-border-subtle);
+}
+.header img {
+  display: block;
+  width: 118px;
+  height: auto;
+}
+.header span {
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+  line-height: var(--mp-type-label-s-line-height);
+}
 .login {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-20);
+  max-width: 460px;
+  margin: 0 auto;
+  padding: var(--mp-space-32) var(--mp-space-20);
+}
+.intro {
+  display: grid;
+  gap: var(--mp-space-8);
+}
+.intro h1,
+.passwordTitle {
+  margin: 0;
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-h1-size);
+  font-weight: var(--mp-type-h1-weight);
+  line-height: var(--mp-type-h1-line-height);
+  letter-spacing: var(--mp-type-h1-letter-spacing);
+}
+.intro p,
+.lead {
+  margin: 0;
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-body-m-size);
+  line-height: var(--mp-type-body-m-line-height);
+}
+.intro .overline {
+  color: var(--mp-color-text-accent);
+  font-family: var(--mp-type-overline-family);
+  font-size: var(--mp-type-overline-size);
+  font-weight: var(--mp-type-overline-weight);
+  line-height: var(--mp-type-overline-line-height);
+  letter-spacing: var(--mp-type-overline-letter-spacing);
+}
+.form,
+.passwordForm {
   display: grid;
   gap: var(--mp-space-16);
-  max-width: 420px;
-  margin: 0 auto;
-  padding: var(--mp-space-32) var(--mp-space-16);
+}
+.help {
+  margin: 0;
+  text-align: center;
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-16);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-12);
+  background: var(--mp-color-bg-surface);
+  color: var(--mp-color-text-secondary);
+}
+.note[data-tone='success'] {
+  border-color: var(--mp-color-status-success);
+  background: transparent;
+}
+.note > svg {
+  flex: none;
+  color: var(--mp-color-text-accent);
+}
+.note[data-tone='success'] > svg {
+  color: var(--mp-color-status-success);
+}
+.note p {
+  margin: 0;
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+.afterLink {
+  display: grid;
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-16);
+  border: 1px solid var(--mp-color-border-subtle);
+  border-radius: var(--mp-radius-16);
+  background: var(--mp-color-bg-surface);
+}
+.afterLinkLabel {
+  margin: 0;
+  color: var(--mp-color-text-tertiary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+}
+.renew {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--mp-space-8);
+  margin: 0;
+  color: var(--mp-color-text-accent);
+  font-size: var(--mp-type-caption-size);
+  line-height: var(--mp-type-caption-line-height);
+}
+.renew button {
+  min-height: 32px;
+  padding: 0 var(--mp-space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.demo summary {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+  cursor: pointer;
 }
 .roles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mp-space-12);
-}
-.form,
-.passwordForm {
-  display: grid;
-  gap: var(--mp-space-12);
-}
-.passwordForm {
-  max-width: 420px;
+  margin-top: var(--mp-space-12);
 }
 .testAccounts {
   text-align: left;
   border-collapse: collapse;
+  color: var(--mp-color-text-secondary);
   font-size: var(--mp-type-body-m-size);
   line-height: var(--mp-type-body-m-line-height);
 }
@@ -32,5 +156,141 @@
 .testAccounts caption {
   text-align: left;
   padding-bottom: var(--mp-space-8);
+  color: var(--mp-color-text-primary);
   font-weight: var(--mp-type-body-m-strong-weight);
+}
+.password {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-20);
+  max-width: 460px;
+}
+.passwordIntro {
+  display: grid;
+  gap: var(--mp-space-8);
+}
+@media (min-width: 761px) {
+  .header {
+    padding: 0 var(--mp-space-32);
+  }
+  .login {
+    margin-top: var(--mp-space-40);
+    padding: var(--mp-space-40);
+    border: 1px solid var(--mp-color-border-subtle);
+    border-radius: var(--mp-radius-24);
+    background: var(--mp-color-bg-surface);
+  }
+  .login .note {
+    background: var(--mp-color-bg-elevated);
+  }
+}
+.brandPanel,
+.divider {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .page > .header {
+    display: none;
+  }
+  .brandPanel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-self: stretch;
+    min-height: 100dvh;
+    padding: var(--mp-space-40);
+    border-right: 1px solid var(--mp-color-border-subtle);
+    background: var(--mp-color-bg-surface);
+  }
+  .brandPanel > img {
+    width: 140px;
+    height: auto;
+  }
+  .brandCopy {
+    display: grid;
+    gap: var(--mp-space-12);
+    max-width: 560px;
+  }
+  .brandCopy h2 {
+    margin: 0;
+    color: var(--mp-color-text-primary);
+    font-size: var(--mp-type-display-l-size);
+    font-weight: var(--mp-type-display-l-weight);
+    line-height: var(--mp-type-display-l-line-height);
+    letter-spacing: var(--mp-type-display-l-letter-spacing);
+  }
+  .brandCopy > p {
+    margin: 0;
+    color: var(--mp-color-text-secondary);
+    font-size: var(--mp-type-body-l-size);
+    line-height: var(--mp-type-body-l-line-height);
+  }
+  .brandCopy > .overline {
+    color: var(--mp-color-text-accent);
+    font-family: var(--mp-type-overline-family);
+    font-size: var(--mp-type-overline-size);
+    font-weight: var(--mp-type-overline-weight);
+    letter-spacing: var(--mp-type-overline-letter-spacing);
+  }
+  .brandCopy ul {
+    display: grid;
+    gap: var(--mp-space-12);
+    margin: var(--mp-space-20) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .brandCopy li {
+    display: flex;
+    align-items: center;
+    gap: var(--mp-space-12);
+    padding: var(--mp-space-12) var(--mp-space-16);
+    border-radius: var(--mp-radius-12);
+    background: var(--mp-color-bg-elevated);
+    color: var(--mp-color-text-primary);
+    font-size: var(--mp-type-label-s-size);
+  }
+  .brandCopy li svg {
+    color: var(--mp-color-text-accent);
+  }
+  .brandPanel small {
+    color: var(--mp-color-text-tertiary);
+    font-size: var(--mp-type-caption-size);
+  }
+  .login,
+  .login .note {
+    margin-top: 0;
+    border: 0;
+    background: transparent;
+  }
+  .login {
+    width: 100%;
+    max-width: 420px;
+    padding: var(--mp-space-40) 0;
+  }
+  .login .note {
+    border: 1px solid var(--mp-color-border-subtle);
+    background: var(--mp-color-bg-surface);
+  }
+  .intro .overline {
+    display: none;
+  }
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: var(--mp-space-12);
+    margin: 0;
+    color: var(--mp-color-text-tertiary);
+    font-size: var(--mp-type-caption-size);
+  }
+  .divider::before,
+  .divider::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--mp-color-border-subtle);
+  }
 }

@@ -1,5 +1,5 @@
 // 코밴 결제창에 전송할 서명된 필드와 결제 결과 검증에 필요한 가맹점 설정입니다.
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { koreaDate } from '@manspick/domain';
 import type { Env } from '../runtime/env.ts';
 import type { CheckoutContext } from './landing-checkout.ts';
@@ -37,12 +37,11 @@ export function kovanConfig(env: Env) {
 
 export function issueKovan(
   config: NonNullable<ReturnType<typeof kovanConfig>>,
-  { order, name, origin, mobile }: CheckoutContext,
+  { order, orderNo, name, origin, mobile }: CheckoutContext,
 ) {
   const now = new Date();
   const date = koreaDate(now).replaceAll('-', '');
   const time = clock.format(now).replaceAll(':', '');
-  const orderNo = `MP${date}${randomBytes(5).toString('hex').toUpperCase()}`;
   const amount = String(order.amount);
   return {
     provider: 'kovan' as const,

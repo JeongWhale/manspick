@@ -9,11 +9,14 @@ export async function proxyRequest(
   if (
     surface === 'landing' &&
     !['/api/catalog', '/api/health'].includes(url.pathname) &&
-    !(request.method === 'GET' && url.pathname === '/api/pay/providers') &&
+    !(
+      request.method === 'GET' && ['/api/pay/providers', '/api/pay/viewer'].includes(url.pathname)
+    ) &&
     !(
       request.method === 'POST' &&
       [
         '/api/analytics/events',
+        '/api/auth/logout',
         '/api/pay/checkout',
         '/api/pay/notify',
         '/api/pay/kovan-notify',

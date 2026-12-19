@@ -16,11 +16,15 @@ test('shared navigation keeps customer workflows and groups settings and persona
   for (const role of ['admin', 'staff', 'director'] as const) {
     assert.deepEqual(
       visibleMenu(role).map(({ id }) => id),
-      ['board', 'search', 'calendar', 'my-schedule', 'settings'],
+      role === 'director'
+        ? ['dashboard', 'my-schedule', 'my-days-off', 'inbox', 'profile']
+        : ['board', 'search', 'calendar', 'my-schedule', 'settings'],
     );
-    assert.equal(resolveView(null, role), 'board');
+    assert.equal(resolveView(null, role), role === 'director' ? 'dashboard' : 'board');
+    assert.equal(resolveView('dashboard', role), role === 'director' ? 'dashboard' : 'board');
+    assert.equal(resolveView('board', role), 'board');
     assert.equal(resolveView('detail', role), 'search');
-    assert.equal(resolveView('requests', role), 'board');
+    assert.equal(resolveView('requests', role), role === 'director' ? 'dashboard' : 'board');
     assert.equal(resolveView('profile', role), 'profile');
     assert.equal(resolveView('followups', role), 'settings');
     assert.equal(resolveView('notifications', role), 'inbox');
@@ -35,6 +39,14 @@ test('shared navigation keeps customer workflows and groups settings and persona
     for (const view of ['today', 'my-days-off', 'inbox'] as const)
       assert.equal(menuParent(view), 'my-schedule');
   }
+  // 디렉터 콘솔은 스케줄·알림을 각자 탭으로 강조합니다.
+  assert.equal(menuParent('my-days-off', true), 'my-days-off');
+  assert.equal(menuParent('inbox', true), 'inbox');
+  assert.equal(menuParent('today', true), 'my-schedule');
+  assert.equal(
+    viewFromSearch(new URL(viewHref('dashboard'), 'https://example.org').searchParams, 'director'),
+    'dashboard',
+  );
 });
 
 test('personal routes preserve director filters and only expose assigned shoots to directors', () => {

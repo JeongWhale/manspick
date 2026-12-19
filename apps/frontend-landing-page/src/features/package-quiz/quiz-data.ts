@@ -155,28 +155,10 @@ export const quizQuestions: readonly QuizQuestion[] = [
         icon: 'solar/hanger-bold',
       },
       {
-        value: 'dslr',
-        title: 'DSLR 스냅 추가 촬영',
-        description: '소니 카메라 스냅 촬영',
-        icon: 'solar/camera-bold',
-      },
-      {
-        value: 'ai',
-        title: 'AI 스튜디오 프로필 생성',
-        description: '촬영 사진 기반 AI 컨셉 사진 2장',
-        icon: 'solar/atom-bold',
-      },
-      {
         value: 'shopping',
         title: '오프라인 동행쇼핑',
         description: '서울권 최대 2시간 함께 쇼핑',
         icon: 'solar/bag-bold',
-      },
-      {
-        value: 'lecture',
-        title: '스마트폰 인물사진 강의',
-        description: '셀카·인물사진 잘 찍는 법 배우기',
-        icon: 'solar/smartphone-bold',
       },
     ],
   },
@@ -187,7 +169,4 @@ export const addonIcons: Record<string, IconName> = {
   rental: 'solar/hanger-bold',
   outfit: 'solar/t-shirt-bold',
   shopping: 'solar/bag-bold',
-  dslr: 'solar/camera-bold',
-  ai: 'solar/atom-bold',
-  lecture: 'solar/smartphone-bold',
 };

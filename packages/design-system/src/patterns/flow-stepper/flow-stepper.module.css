@@ -1,0 +1,104 @@
+/* Figma FlowStepper(570:475): padding 12·24·14 / gap 12 / 완료 22px 체크 점 / 현재 28px 빛나는 점 / 남은 단계 점선 원.
+   남은 단계 이름은 원본 tertiary(대비 4.09:1) 대신 secondary로 읽기 대비 4.5:1을 맞춥니다. */
+.flowStepper {
+  display: grid;
+  gap: var(--mp-space-12);
+  padding: var(--mp-space-12) var(--mp-space-24) 14px;
+  background: var(--mp-color-bg-base);
+  font-family: var(--mp-font-body);
+}
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+  line-height: 1.4;
+}
+.count {
+  color: var(--mp-color-text-accent);
+  font-variant-numeric: tabular-nums;
+}
+.steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+}
+.line {
+  flex: 1 0 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--mp-color-border-strong);
+}
+.line[data-hidden] {
+  visibility: hidden;
+}
+.step[data-state='done'] .line,
+.step[data-state='current'] .line:first-child {
+  background: var(--mp-color-border-accent);
+}
+.dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--mp-radius-full);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+  line-height: 1;
+}
+.step[data-state='done'] .dot {
+  background: var(--mp-color-border-accent);
+  color: var(--mp-color-text-on-accent);
+}
+.step[data-state='current'] .dot {
+  width: 28px;
+  height: 28px;
+  border: 5px solid var(--mp-color-bg-accent-tint);
+  background: var(--mp-color-border-accent);
+  background-clip: padding-box;
+  color: var(--mp-color-text-on-accent);
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--mp-color-border-accent) 60%, transparent));
+}
+.step[data-state='next'] .dot {
+  border: 1.5px dashed var(--mp-color-border-strong);
+  color: var(--mp-color-text-tertiary);
+}
+.label {
+  color: var(--mp-color-text-secondary);
+  font-size: var(--mp-type-label-s-size);
+  font-weight: var(--mp-type-label-s-weight);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.step[data-state='current'] .label {
+  color: var(--mp-color-text-primary);
+  font-size: var(--mp-type-label-m-size);
+  font-weight: var(--mp-type-label-m-weight);
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

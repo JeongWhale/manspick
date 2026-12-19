@@ -241,11 +241,7 @@ test(
         () => getComputedStyle(document.querySelector('#cursor-glow')).opacity === '0',
       );
       results.push('source cursor gradient, movement, fade and click-through');
-      for (const selector of [
-        '#main-nav > div:first-child',
-        '#sticky-cta > div',
-        '#live-viewers-badge',
-      ]) {
+      for (const selector of ['#main-nav', '#sticky-cta > div', '#live-viewers-badge']) {
         assert.equal(
           await page
             .locator(selector)
@@ -339,12 +335,18 @@ test(
       results.push('consent, phone, Google POST intercepted (never sent)');
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      await page.locator('#mobile-menu-toggle').click();
-      assert.equal(await page.locator('#mobile-menu').isVisible(), true);
-      assert.equal(await page.locator('#mobile-menu-toggle').getAttribute('aria-expanded'), 'true');
-      await page.locator('#mobile-menu .mobile-nav-link').first().click();
-      assert.equal(await page.locator('#mobile-menu').isVisible(), false);
-      results.push('mobile menu');
+      const header = page.locator('#main-nav');
+      assert.equal(await header.locator('nav[aria-label="페이지 안 이동"]').isVisible(), false);
+      assert.equal(await header.getByRole('link', { name: '로그인' }).isVisible(), true);
+      assert.equal(
+        await header.getByRole('link', { name: '프로필 촬영' }).getAttribute('aria-current'),
+        'page',
+      );
+      assert.equal(
+        await header.getByRole('link', { name: '촬영 예약' }).getAttribute('href'),
+        '/recommend',
+      );
+      results.push('mobile header account actions and tabs');
       await page.locator('#why').scrollIntoViewIfNeeded();
       await page.waitForTimeout(650);
       assert.equal(await page.locator('#sticky-cta').getAttribute('aria-hidden'), 'false');

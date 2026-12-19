@@ -3,7 +3,7 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'reac
 import styles from './button.module.css';
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'kakao' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'kakao' | 'naver' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   fullWidth?: boolean;
@@ -11,18 +11,27 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   trailingIcon?: ReactNode;
 };
 
-/** Navigation links use the same secondary styling and sizing as action buttons. */
+/** Navigation links use the same styling and sizing as action buttons (secondary by default; primary for the main next step). */
 export function ButtonLink({
   size = 'md',
+  variant = 'secondary',
+  fullWidth = false,
   className = '',
   ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; size?: ButtonProps['size'] }) {
+}: AnchorHTMLAttributes<HTMLAnchorElement> & {
+  href: string;
+  size?: ButtonProps['size'];
+  variant?: 'primary' | 'secondary';
+  fullWidth?: boolean;
+}) {
   return (
     <a
       {...props}
       className={`${styles.button} ${className}`}
-      data-variant="secondary"
+      data-variant={variant}
       data-size={size}
+      data-full-width={fullWidth || undefined}
+      data-contrast-exception={variant === 'primary' ? 'figma-blue500' : undefined}
     />
   );
 }
@@ -51,7 +60,9 @@ export function Button({
       data-variant={variant}
       data-size={size}
       data-full-width={fullWidth || undefined}
-      data-contrast-exception={variant === 'primary' ? 'figma-blue500' : undefined}
+      data-contrast-exception={
+        variant === 'primary' ? 'figma-blue500' : variant === 'naver' ? 'figma-naver' : undefined
+      }
     >
       {loading ? <span className={styles.spinner} aria-hidden="true" /> : leadingIcon}
       {children}

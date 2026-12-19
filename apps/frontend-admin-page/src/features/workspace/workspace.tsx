@@ -8,7 +8,7 @@ import { ChangePassword } from '../authentication/change-password';
 import { StaffAccounts } from '../operations/staff-accounts';
 import { CustomerBoard } from '../board';
 import { CustomerSearch } from '../customer-search/customer-search';
-import { MySchedule, MobileHeader } from '../director';
+import { DirectorDashboard, MySchedule, MobileHeader } from '../director';
 import { Settings } from '../operations';
 import { Schedule } from '../schedule';
 import { AdminShell } from '../shell';
@@ -89,6 +89,8 @@ export function AdminApp({
               {demo && <Notice>체험 공간의 방문·주문 기록입니다.</Notice>}
               {metrics}
             </>
+          ) : view === 'dashboard' ? (
+            <DirectorDashboard key={session.actor.id} actor={session.actor} onNavigate={navigate} />
           ) : view === 'my-schedule' ||
             view === 'today' ||
             view === 'my-days-off' ||

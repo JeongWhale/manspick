@@ -6,7 +6,7 @@
 | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | 1. [제품·업무·검수](docs/product-requirements.md)                                                                                 | 고객·직원 화면 경로, 현재 동작, 계약상 남은 확인 항목과 검수 시나리오 |
 | 2. [DB 구조](docs/database.md) · [Figma DB](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=4-16)            | 주문과 예약, 운영·직원 체험 데이터, 사진과 파일, 최신 마이그레이션    |
-| 3. [API 명세](docs/api-design.md) · [Figma API 최신판](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=65-2) | 현재 서버의 82개 경로·권한·요청·응답·실패 조건                        |
+| 3. [API 명세](docs/api-design.md) · [Figma API 최신판](https://www.figma.com/design/1wxVQ9fpdu2S6Z5CvmupgI/Untitled?node-id=65-2) | 현재 서버의 87개 경로·권한·요청·응답·실패 조건                        |
 | 4. [서버 운영](apps/server/README.md) · [디자인 시스템](packages/design-system/README.md)                                         | 배포·외부 연동·장애 처리, 공통 UI·자산·라이선스                       |
 
 Figma의 API 페이지에는 11월 29일자 59개 경로 표도 남아 있다. 위 링크는 12월 8일자 82개 경로 표를 직접 연다. 고객사 Figma 팀으로 옮길 때는 [편집용 SVG 원본](output/figma/manspick-api-reference.svg)도 사용할 수 있다.
@@ -54,7 +54,7 @@ yarn dev
 
 1. 사용한 Git 커밋과 빌드 환경을 기록한다. 저장소 루트에서 `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`를 실행한다. `yarn dev`를 별도 터미널에서 실행한 상태에서 `yarn test:local`로 화면·API·로컬 D1/R2를 함께 확인한다.
 2. 아래 대표 검사는 Playwright 브라우저가 준비된 로컬 환경에서 실행한다. 랜딩 검사의 폼 제출과 어드민의 수기 등록 브라우저 검사는 테스트 응답을 사용한다. SSG·검색 검사는 [빌드 프리뷰 검사](tests/landing-static.browser.test.mjs)에 맞춰 `LANDING_BUILD_ROOT`와 `LANDING_APP_URL`을 지정한다. 검색 허용 빌드 검수에는 `LANDING_INDEXABLE=true`를 사용한다.
-3. 운영 배포 전 고객사 계정의 대상 Worker, D1, R2와 미적용 마이그레이션을 대조한다. 서버 CLI는 `yarn wrangler login`, 화면 CLI는 `yarn cf:login`을 사용한다. API와 화면이 같은 스키마를 읽는지 확인한 뒤 `yarn deploy server`와 대상 화면의 `yarn deploy landing-page`, `yarn deploy customer-page`, `yarn deploy admin-page`를 실행한다. 새 도메인에서는 DNS, 리디렉션, 인증 콜백과 PG 통보 주소도 함께 검수한다.
+3. 운영 배포 전 고객사 계정의 대상 Worker, D1, R2와 미적용 마이그레이션을 대조한다. 서버 CLI는 `yarn wrangler login`, 화면 CLI는 `yarn cf:login`을 사용한다. API와 화면이 같은 스키마를 읽는지 확인한 뒤 `yarn deploy server`와 대상 화면의 `yarn deploy landing-page`, `yarn deploy customer-page`, `yarn deploy admin-page`를 실행한다. 화면 앱은 GitHub Actions [검사와 화면 배포](.github/workflows/check-and-deploy.yml)로도 배포할 수 있다. 저장소 Secrets에 `CLOUDFLARE_API_TOKEN`과 `CLOUDFLARE_ACCOUNT_ID`를 넣으면 main 푸시, 커밋 메시지의 `[deploy]`, Actions 탭의 직접 실행 때 검사 후 랜딩·고객 앱(또는 고른 앱)을 배포한다. API 서버는 마이그레이션 확인을 위해 이 방식으로 배포하지 않는다. 새 도메인에서는 DNS, 리디렉션, 인증 콜백과 PG 통보 주소도 함께 검수한다. 고객 로그인 쿠키는 주소(호스트)별로 저장되므로, 랜딩 상단바와 결제 화면이 로그인 상태를 알려면 랜딩과 고객 앱(`/user`)을 같은 도메인으로 묶고 랜딩 빌드의 `NEXT_PUBLIC_CUSTOMER_APP_ORIGIN`을 빈 값으로 둔다.
 4. 배포 후 랜딩 페이지·모바일 상담, 고객 로그인·설문 저장, 어드민 로그인·보드, 승인된 테스트 고객의 비공개 사진 열람을 확인한다. 실제 결제·환불·카카오톡 도달은 고객사와 합의한 테스트 주문·수신번호로 별도 검수한다.
 
 ```powershell
@@ -80,7 +80,7 @@ node --test tests/manual-registration.browser.test.mjs tests/admin-schedule.brow
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | GitHub·Figma      | [소스 저장소](https://github.com/endidj/manspick-os) 관리자 권한, 이전할 조직·팀, 납품 커밋, Figma 원본·DB/API 파일 편집 및 공유 관리 권한                                                              | 고객사 계정에서 저장소 복제·릴리스 열람, Figma 편집·버전 기록 열람                                  |
 | Cloudflare·도메인 | Workers, D1, R2, 로그, 결제·갱신 권한, 도메인 등록처와 DNS 관리자, 빌드에 쓰는 계정·환경값. `CLOUDFLARE_ACCOUNT_ID`와 `NEXT_PUBLIC_SITE_ORIGIN`, `NEXT_PUBLIC_{LANDING,CUSTOMER,ADMIN}_APP_ORIGIN` 기록 | 대상 계정의 Worker 버전·바인딩과 DNS 레코드, 인증서, 만료·갱신 담당 확인                            |
-| 결제·로그인       | 루시페이먼츠·코밴 가맹점 및 정산 담당, 가맹점 통보·결과 복귀 URL, 카카오·Google 앱 소유권과 OAuth 콜백, 직원 로그인용 메일 발신 권한                                                                    | 승인·통보·취소를 가맹점 기록과 대조하고 고객사 테스트 계정으로 로그인 확인                          |
+| 결제·로그인       | 루시페이먼츠·코밴 가맹점 및 정산 담당, 가맹점 통보·결과 복귀 URL, 카카오·네이버·Google 앱 소유권과 OAuth 콜백, 직원 로그인용 메일 발신 권한                                                             | 승인·통보·취소를 가맹점 기록과 대조하고 고객사 테스트 계정으로 로그인 확인                          |
 | 고객 안내·콘텐츠  | 솔라피·카카오 비즈니스 채널, 승인 템플릿 ID·발신 프로필·잔액, 상담 Google 양식·응답, 응대 Notion·WORKS DRIVE 원본과 공유 설정                                                                           | 지정 수신자에게 안내 발송 후 최종 도달 확인, 상담 응답과 결과물 접근 확인                           |
 | 개인정보·복구     | D1의 연락처·설문·세션, R2의 업로드, 외부 상담/납품 자료별 접근자·보관·삭제 기준. D1 백업, R2 백업·객체 목록, 누가 복원할 수 있는지와 최근 복구 기록                                                     | 격리 환경에서 같은 시점의 D1·R2를 복원해 예약과 첨부를 열고, 권한 없는 계정에서 파일 접근 차단 확인 |
 | 장애·승인         | 고객사 서비스 책임자, 기술·개인정보 담당자, 외부사 연락처·대체 담당, 인수일·미결 항목·조치 기한·검수 승인자                                                                                             | 담당자와 연락 채널을 비공개 인계 기록에 기입하고 장애 접수·환불·복원 승인 경로 확인                 |
