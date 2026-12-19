@@ -274,7 +274,9 @@ test('진행 보드는 새 단계와 고객별 제출 결과를 표시한다', {
         for (const label of ['일정 선택 전', '설문 완료']) {
           assert.ok((await card.getByText(label, { exact: true }).evaluate(fontSize)) >= 14, label);
         }
-        const action = card.getByRole('button', { name: '일정 선택', exact: true });
+        const action = board
+          .getByRole('article', { name: shoots[3].customerName, exact: true })
+          .getByRole('button', { name: '보정 전달 완료', exact: true });
         assert.ok((await action.evaluate(fontSize)) >= 14, '모바일 카드 버튼 글자 크기');
         assert.ok((await action.boundingBox()).height >= 44, '모바일 카드 버튼 높이');
         assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
