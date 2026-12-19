@@ -1,11 +1,11 @@
-// 로그인 사용자의 파일 목록·업로드와 비공개 다운로드 경로를 연결합니다.
+// 로그인 사용자의 파일 목록·업로드·삭제와 비공개 다운로드 경로를 연결합니다.
 import { DomainError } from '@manspick/domain';
-import { Controller, Get, Param, Post } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { ApiContext } from '../http/context.ts';
 import type { RequestContext } from '../http/context.ts';
 import { success } from '../http/responses.ts';
 import { listUploads } from './queries.ts';
-import { download, upload } from './uploads.ts';
+import { deleteUpload, download, upload } from './uploads.ts';
 
 @Controller('api/uploads')
 export class FilesController {
@@ -19,6 +19,11 @@ export class FilesController {
   @Post()
   async upload(@ApiContext() context: RequestContext) {
     return success(await upload(context.request, context.env, context.actor), 201);
+  }
+
+  @Delete(':uploadId')
+  async remove(@ApiContext() context: RequestContext, @Param('uploadId') uploadId: string) {
+    return success(await deleteUpload(context.env, context.actor, uploadId));
   }
 
   @Get(':uploadId/blob')

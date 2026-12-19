@@ -14,6 +14,6 @@ export async function listUploads(env: Env, actor: Actor, shootId: string) {
     shootId,
   );
   return {
-    items: visibleAssets(actor, shootId, uploads).map(assetDTO),
+    items: visibleAssets(actor, shootId, uploads).map((upload) => assetDTO(upload, actor)),
   };
 }

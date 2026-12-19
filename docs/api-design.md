@@ -1,6 +1,6 @@
 # 맨즈픽 API 명세
 
-2026-12-19 저장소 기준. HTTP 메서드와 경로 조합은 90개다. NestJS 컨트롤러 88개와 이전 직원 체험 세션 전용 경로 2개를 포함한다. 표의 경로 앞에는 모두 `/api`가 붙는다. 운영 환경에서 활성화되는 결제·로그인·발송 기능은 해당 환경의 설정에 따른다. [서비스 인수인계](../README.md) · [서버 모듈](../apps/server/src/app.module.ts) · [공용 요청·응답 타입](../packages/contracts/src/index.ts)
+2026-12-19 저장소 기준. HTTP 메서드와 경로 조합은 91개다. NestJS 컨트롤러 89개와 이전 직원 체험 세션 전용 경로 2개를 포함한다. 표의 경로 앞에는 모두 `/api`가 붙는다. 운영 환경에서 활성화되는 결제·로그인·발송 기능은 해당 환경의 설정에 따른다. [서비스 인수인계](../README.md) · [서버 모듈](../apps/server/src/app.module.ts) · [공용 요청·응답 타입](../packages/contracts/src/index.ts)
 
 ## 호출 방법
 
@@ -14,7 +14,7 @@
 1. 고객 앱은 `GET /catalog`와 `GET /availability`에서 상품과 시간을 조회한다. `POST /bookings`에 `name`, `phone`, `packageId`, `timeOptions: [{date, time}]`, `paymentChannel`을 보낸다. `privacyConsent`와 `serviceNotificationConsent`는 모두 `true`여야 한다. 외부 선결제 경로(`kmong`, `frip`, `soomgo`, `smartstore`)는 `platformNickname`이 필요하다. 고객 예약의 `pg` 경로는 테스트 승인 기능이 활성화되어야 하며 서버가 `testCheckoutAmountKrw`와 상품 총액을 비교한다. [예약 접수](../apps/server/src/booking/start.ts)
 2. 공개 랜딩 결제는 별도 경로다. `GET /pay/providers`로 사용 가능한 공급자를 확인한 뒤 `POST /pay/checkout`에 선택 상품·옵션, 고객 이름과 휴대전화 번호, 이용약관·개인정보 필수 동의를 보낸다. 서버는 발급한 주문의 구매자와 구성을 `landing_orders`에 저장하고, 루시는 결제 URL을, 코밴은 결제창에 제출할 폼을 반환한다. 발급한 주문과 구성·금액이 일치하는 서명된 최초 승인 통보만 비회원 고객, 주문, 일정 미정 예약(`survey_pending`), 확인된 기본 결제를 한 번 만든다. 디렉터는 배정하지 않으며 직원 화면의 보드와 고객 검색에 바로 보인다. 같은 연락처에 진행 중인 예약이 있으면 예약을 만들지 않고 주문에 `ACTIVE_BOOKING`을 표시한다. 주문번호는 한국 날짜 기준 `MP-YYYYMMDD-NNN`(날짜별 일련번호)이다. 랜딩과 같은 주소에서 로그인한 회원이 결제하면 서버가 계정의 이름·휴대전화 번호로 구매자를 다시 채우고 주문을 그 회원에 연결한다. 비회원은 서비스 알림(알림톡·문자) 수신 동의를 함께 보내고 주문에 남긴다. 결제사 취소 통보는 서명·원거래 번호를 확인한 뒤 통보마다 한 번만 기록한다. 결제 금액 전체가 취소되면 예약을 취소(`결제사 취소 통보`)하고 일정 칸·대기 알림·담당 디렉터를 비우며 결제에 취소 금액과 시각을 남긴다. 부분 취소는 금액만 기록하고 예약 타임라인에 확인 필요를 남긴다. 승인보다 취소가 먼저 오면 그 주문으로 예약을 만들지 않는다. [랜딩 계약](../packages/contracts/src/landing-payment.ts) · [승인 예약 접수](../apps/server/src/booking/landing-booking.ts) · [결제 유입 기록](../apps/server/src/booking/landing-attribution.ts)
 3. 고객은 `GET /bookings/:id/survey`로 읽은 설문 버전을 `revision`에 넣어 저장하거나 제출한다. 배정 디렉터는 설문 제출 후 후보 ID와 장소를 보내 일정을 확정한다. 기존 확정 변경 시에는 이전 후보 ID와 확정 시각도 보낸다. 미확정 예약에서 기존 후보가 모두 불가능해지면 고객이 `previousOptionIds`와 새 후보를 함께 제출한다. [설문·확정](../apps/server/src/shoots/booking-resources.ts) · [후보 교체](../apps/server/src/booking/replace-time-options.ts)
-4. 직원이 안내 메시지를 보내려면 먼저 `preview`로 본문·수신자를 확인하고 반환된 `previewToken`으로 `send`를 호출한다. `complete`는 수동 처리 이력을 남긴다. 내부 메모에는 16~100자 `Idempotency-Key`가 필수다. 사진 업로드에는 재시도를 위해 UUID 형식의 같은 키를 쓸 수 있다. 사진은 JPEG·PNG·WebP, 장당 최대 10MB다. [안내 처리](../apps/server/src/activity/shoot-messages.ts) · [파일 처리](../apps/server/src/files/uploads.ts)
+4. 직원이 안내 메시지를 보내려면 먼저 `preview`로 본문·수신자를 확인하고 반환된 `previewToken`으로 `send`를 호출한다. `complete`는 수동 처리 이력을 남긴다. 내부 메모에는 16~100자 `Idempotency-Key`가 필수다. 사진 업로드에는 재시도를 위해 UUID 형식의 같은 키를 쓸 수 있다. 사진은 JPEG·PNG·WebP, 장당 최대 10MB다. 촬영당 종류별 최대 장수와 세션당 업로드 빈도 제한은 [업로드 상한](../packages/domain/src/uploads.ts)에 있고 넘으면 `UPLOAD_LIMIT`(409)·`UPLOAD_RATE_LIMITED`(429)로 거부한다. 업로드와 삭제는 촬영 버전(`revision`)을 올리지 않는다. 고객은 본인 촬영에 본인이 올린 설문·의상 사진만, 직원은 기획 참고 사진과 본인이 올린 내부 사진(관리자는 모든 내부 사진)만 지울 수 있다. 제출한 설문의 마지막 본인 사진은 지울 수 없다(`FACE_PHOTO_REQUIRED`). [안내 처리](../apps/server/src/activity/shoot-messages.ts) · [파일 처리](../apps/server/src/files/uploads.ts)
 
 ## 경로별 계약
 
@@ -111,6 +111,7 @@
 | `GET /uploads`                                         | 로그인·촬영 범위   | 볼 수 있는 파일 목록    | 쿼리 shootId 필수                                            | items                                    |
 | `POST /uploads`                                        | 로그인·파일 종류별 | 사진 업로드             | multipart의 shootId, kind, file, 선택 헤더 Idempotency-Key   | 201 · AssetDTO                           |
 | `GET /uploads/:uploadId/blob`                          | 로그인·파일 권한   | 보호된 파일 내려받기    | 업로드 ID                                                    | 파일 본문                                |
+| `DELETE /uploads/:uploadId`                            | 로그인·파일 권한   | 사진 기록과 파일 삭제   | 업로드 ID                                                    | id, deleted                              |
 | `GET /shoots/:shootId/messages`                        | 직원               | 촬영 안내와 템플릿 조회 | 촬영 ID                                                      | ShootMessagesDTO                         |
 | `POST /shoots/:shootId/messages/:templateKey/preview`  | 직원               | 발송할 안내 미리보기    | variables                                                    | recipient, renderedBody, previewToken 등 |
 | `POST /shoots/:shootId/messages/:templateKey/send`     | 직원               | 미리본 안내 발송 요청   | variables, previewToken                                      | 발송 ID와 처리 상태                      |

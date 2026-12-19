@@ -6,6 +6,12 @@ export interface Env {
     get(key: string): Promise<{ body: ReadableStream<Uint8Array> | ArrayBuffer } | null>;
     put(key: string, bytes: ArrayBuffer, options: R2PutOptions): Promise<unknown>;
     delete(key: string): Promise<void>;
+    // 운영 R2에만 있습니다. 기록 없는 객체를 찾는 정기 정리에서만 사용합니다.
+    list?(options: { limit: number; cursor?: string }): Promise<{
+      objects: { key: string; uploaded: Date }[];
+      truncated: boolean;
+      cursor?: string;
+    }>;
   };
   // 체험 직원 업무와 그 직원이 발급한 개인 링크를 체험 저장소에 연결한 요청에만 설정합니다.
   STAFF_WORKSPACE?: 'demo';

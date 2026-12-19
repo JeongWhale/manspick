@@ -585,7 +585,7 @@ export async function shootDetail(
             .filter((upload) => upload.kind === 'plan_ref')
             .map((upload) => assetDTO(upload)),
         },
-    uploads: allowedUploads.map(assetDTO),
+    uploads: allowedUploads.map((upload) => assetDTO(upload, actor)),
     payments,
     timeline: customer
       ? timelinePage.items.map((item) => ({

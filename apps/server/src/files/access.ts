@@ -1,4 +1,5 @@
 // 업로드 파일을 화면용 데이터로 바꾸고 사진별 열람 권한을 확인합니다.
+import { CUSTOMER_UPLOAD_KINDS, STAFF_UPLOAD_KINDS } from '@manspick/domain';
 import type { Actor, AssetDTO } from '@manspick/contracts';
 import type { Env } from '../runtime/env.ts';
 import { staffCan } from '../security/permissions.ts';
@@ -19,7 +20,8 @@ export interface UploadRow {
   uploaded_by_name?: string;
 }
 
-export function assetDTO(upload: UploadRow): AssetDTO {
+// actor를 넘기면 그 사용자가 이 파일을 지울 수 있는지도 함께 알려줍니다.
+export function assetDTO(upload: UploadRow, actor?: Actor): AssetDTO {
   return {
     id: upload.id,
     shootId: upload.shoot_id,
@@ -33,7 +35,24 @@ export function assetDTO(upload: UploadRow): AssetDTO {
     ...(upload.kind === 'internal_photo' && upload.uploaded_by_name
       ? { uploadedByName: upload.uploaded_by_name }
       : {}),
+    ...(actor ? { canDelete: canDeleteUpload(actor, upload) } : {}),
   };
+}
+
+// 고객은 본인 촬영에 본인이 올린 설문·의상 사진만, 직원은 직원용 파일만 지웁니다.
+// 내부 사진은 올린 직원 본인이나 관리자만 지울 수 있습니다. 촬영 범위는 호출자가 먼저 확인합니다.
+export function canDeleteUpload(actor: Actor, upload: UploadRow) {
+  if (actor.kind === 'customer')
+    return (
+      (CUSTOMER_UPLOAD_KINDS as readonly string[]).includes(upload.kind) &&
+      upload.uploaded_by === actor.id &&
+      upload.shoot_id === (actor.shootId ?? actor.id)
+    );
+  if (!staffCan(actor, 'direct')) return false;
+  if (!(STAFF_UPLOAD_KINDS as readonly string[]).includes(upload.kind)) return false;
+  return (
+    upload.kind !== 'internal_photo' || upload.uploaded_by === actor.id || actor.role === 'admin'
+  );
 }
 
 export async function allowedAsset(env: Env, actor: Actor, upload: UploadRow) {

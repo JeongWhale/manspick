@@ -38,3 +38,13 @@ export {
 } from './landing-order.ts';
 export type { LandingSelection, LandingOrder } from './landing-order.ts';
 export { landingSectionLabels, landingTargetLabels } from './landing-analytics.ts';
+export {
+  CUSTOMER_UPLOAD_KINDS,
+  STAFF_UPLOAD_KINDS,
+  UPLOAD_LIMITS,
+  UPLOAD_MAX_BYTES,
+  UPLOAD_RATE_LIMITS,
+  uploadLimit,
+  uploadLimitText,
+} from './uploads.ts';
+export type { UploadKind } from './uploads.ts';

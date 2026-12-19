@@ -55,6 +55,12 @@ export async function customerTokenHash(request: Request, env: Env) {
   return token ? customerSessionHash(request, env, token) : null;
 }
 
+// 업로드 빈도처럼 로그인 세션마다 세는 제한의 키입니다. 쿠키가 없으면 사용자 ID로 셉니다.
+export async function sessionRateKey(request: Request, actor: Actor) {
+  const token = cookieValue(request, COOKIE[actor.kind]);
+  return hash(token ? `session:${token}` : `actor:${actor.kind}:${actor.id}`);
+}
+
 export async function staffSessionGuard(request: Request, staffId: string) {
   return {
     condition: `EXISTS(SELECT 1 ${activeStaffSession} AND s.id=?)`,

@@ -161,6 +161,8 @@ export interface AssetDTO {
   visible: boolean;
   url: string;
   createdAt: string;
+  // 목록을 요청한 사용자가 이 파일을 지울 수 있는지 나타냅니다. 서버가 삭제 때 다시 확인합니다.
+  canDelete?: boolean;
 }
 export interface PaymentDTO {
   id: string;
