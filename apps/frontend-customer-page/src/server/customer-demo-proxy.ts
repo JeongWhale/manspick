@@ -186,7 +186,6 @@ const publicProductionRoutes = new Set([
   'GET /api/calendar',
   'GET /api/health',
   'POST /api/bookings',
-  'POST /api/start',
   'POST /api/analytics/events',
   'GET /api/auth/customer/signin',
   'POST /api/auth/customer/signin/kakao/start',

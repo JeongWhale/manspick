@@ -34,7 +34,7 @@ test('only the customer of an unconfirmed booking can replace exhausted options 
   const nextDay = datePlusDays(firstDay, 2);
   const original = { date: firstDay, time: '13:00' };
   const next = { date: nextDay, time: '13:00' };
-  await start(new Request('http://localhost/api/start'), env, {
+  await start(new Request('http://localhost/api/bookings'), env, {
     name: '재조율 고객',
     phone: '01010002222',
     packageId: 'one',
@@ -184,7 +184,7 @@ test('submitted options keep slots free; only a qualified, available assigned di
     ],
     addons: [{ id: 'rental', quantity: 1 }],
   };
-  const request = new Request('http://localhost/api/start');
+  const request = new Request('http://localhost/api/bookings');
   await assert.rejects(start(request, env, { ...submission, platformNickname: '' }));
   await assert.rejects(
     start(request, env, {
@@ -359,7 +359,7 @@ test('package and item qualifications, working hours and hire order apply to boo
     ],
   };
   const book = async (phone: string, options = proposed.timeOptions) => {
-    await start(new Request('http://localhost/api/start'), env, {
+    await start(new Request('http://localhost/api/bookings'), env, {
       ...proposed,
       phone,
       timeOptions: options,

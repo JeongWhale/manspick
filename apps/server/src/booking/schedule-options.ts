@@ -17,8 +17,7 @@ import { operationsPolicy } from '../settings/operations-policy.ts';
 import { lastOccupiedDate, occupiedInterval, overlapsOccupiedShoot } from './reservations.ts';
 
 export function requestedTimes(body: Record<string, unknown>, now: Date, policy: OperationsPolicy) {
-  const multiple = body.timeOptions !== undefined;
-  const input = multiple ? body.timeOptions : [body];
+  const input = body.timeOptions;
   if (
     !Array.isArray(input) ||
     input.length < 1 ||

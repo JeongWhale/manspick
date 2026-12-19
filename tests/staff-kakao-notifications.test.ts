@@ -74,7 +74,7 @@ test('actual booking and director confirmation enqueue one message each for the 
   const { db, env, sent } = fixture();
   t.after(() => db.close());
   const date = datePlusDays(koreaDate(new Date()), 16);
-  await start(new Request('https://customer.example.test/api/start'), env, {
+  await start(new Request('https://customer.example.test/api/bookings'), env, {
     name: '예약 고객',
     phone: '01010002171',
     packageId: 'one',

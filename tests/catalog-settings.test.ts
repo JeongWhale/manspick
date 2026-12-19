@@ -44,15 +44,15 @@ function setup() {
   return { db, api, login, data };
 }
 
-function booking(phone: string, addons: { id: string; quantity: number }[] = []) {
+function booking(phone: string, addons: { id: string; quantity: number }[] = [], time = '11:00') {
   return {
     name: '상품 검증',
     phone,
     packageId: 'one',
     addons,
-    date: datePlusDays(koreaDate(), 28),
-    time: '11:00',
+    timeOptions: [{ date: datePlusDays(koreaDate(), 28), time }],
     paymentChannel: 'frip',
+    platformNickname: '상품 검증 고객',
     privacyConsent: true,
     serviceNotificationConsent: true,
   };
@@ -81,10 +81,9 @@ test('booking accepts every active option after the catalog grows beyond four en
   const catalog = await data<{ addons: AddonDTO[] }>(await api('/catalog'));
   assert.equal(catalog.addons.length, 5);
   const addons = catalog.addons.map((item) => ({ id: item.id, quantity: 1 }));
-  const response = await api('/start', {
-    ...booking('01000008004', addons),
+  const response = await api('/bookings', {
+    ...booking('01000008004', addons, '13:00'),
     packageId: 'hybrid',
-    time: '13:00',
   });
   assert.equal(response.status, 201, await response.clone().text());
   assert.equal(
@@ -96,8 +95,7 @@ test('booking accepts every active option after the catalog grows beyond four en
     5,
   );
   assert.equal(
-    (await api('/start', { ...booking('01000008005', [...addons, addons[0]!]), time: '13:00' }))
-      .status,
+    (await api('/bookings', booking('01000008005', [...addons, addons[0]!], '13:00'))).status,
     400,
   );
   db.database.close();
@@ -143,7 +141,7 @@ test('administrator can add an option and toggle it without losing historical or
     catalog.addons.some((item) => item.id === option.id),
     false,
   );
-  const rejected = await api('/start', booking('01000008001', [{ id: option.id, quantity: 1 }]));
+  const rejected = await api('/bookings', booking('01000008001', [{ id: option.id, quantity: 1 }]));
   assert.equal(rejected.status, 400);
   assert.equal(
     ((await rejected.json()) as { error: { code: string } }).error.code,
@@ -151,7 +149,7 @@ test('administrator can add an option and toggle it without losing historical or
   );
   await data(await api('/settings', { type: 'addon', value: { ...option, active: true } }, cookie));
   assert.equal(
-    (await api('/start', booking('01000008002', [{ id: option.id, quantity: 1 }]))).status,
+    (await api('/bookings', booking('01000008002', [{ id: option.id, quantity: 1 }]))).status,
     201,
   );
   const rental = settings.addons.find((item) => item.id === 'rental')!;
@@ -193,7 +191,8 @@ test('catalog excludes retired products and bookings reject unknown item IDs', a
     );
     assert.equal('retouchUnitPrice' in catalog, false);
     assert.equal(
-      (await api('/start', booking('01000008107', [{ id: 'extra_retouch', quantity: 1 }]))).status,
+      (await api('/bookings', booking('01000008107', [{ id: 'extra_retouch', quantity: 1 }])))
+        .status,
       400,
     );
   } finally {
@@ -223,7 +222,7 @@ test('hidden packages stay editable for administrators and cannot be newly booke
     false,
   );
   assert.equal((await api('/calendar?packageId=one')).status, 400);
-  const rejected = await api('/start', booking('01000008003'));
+  const rejected = await api('/bookings', booking('01000008003'));
   assert.equal(rejected.status, 400);
   assert.equal(
     ((await rejected.json()) as { error: { code: string } }).error.code,
@@ -447,7 +446,7 @@ test('source catalog rules are saved, validated, and applied without rewriting e
       .spotDescription,
     '한 동네 8곳',
   );
-  const booked = await api('/start', { ...booking('01000008101'), packageId: '원 촬영' });
+  const booked = await api('/bookings', { ...booking('01000008101'), packageId: '원 촬영' });
   assert.equal(booked.status, 201, await booked.clone().text());
   const saved = db.database
     .prepare(
@@ -487,10 +486,10 @@ test('source outfit totals, package option limits, and allowed directors constra
     { id: 'rental', quantity: 1 },
     { id: 'outfit', quantity: 1 },
   ];
-  assert.equal((await api('/start', booking('01000008102', options))).status, 400);
+  assert.equal((await api('/bookings', booking('01000008102', options))).status, 400);
   assert.equal(
     (
-      await api('/start', {
+      await api('/bookings', {
         ...booking('01000008103', [{ id: 'hair', quantity: 1 }]),
         packageId: 'allday',
       })
@@ -515,10 +514,10 @@ test('source outfit totals, package option limits, and allowed directors constra
     ),
   );
   assert.equal(
-    (await api('/start', booking('01000008104', [{ id: 'shopping', quantity: 2 }]))).status,
+    (await api('/bookings', booking('01000008104', [{ id: 'shopping', quantity: 2 }]))).status,
     400,
   );
-  const allday = await api('/start', {
+  const allday = await api('/bookings', {
     ...booking('01000008105', [{ id: 'shopping', quantity: 2 }]),
     packageId: 'allday',
   });
@@ -532,7 +531,7 @@ test('source outfit totals, package option limits, and allowed directors constra
     false,
   );
   assert.equal(
-    (await api('/start', booking('01000008106', [{ id: 'hair', quantity: 1 }]))).status,
+    (await api('/bookings', booking('01000008106', [{ id: 'hair', quantity: 1 }]))).status,
     409,
   );
   assert.equal(

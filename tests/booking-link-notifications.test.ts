@@ -26,7 +26,7 @@ function booking(gatewayCodes: number[]) {
   const phone = '01010002468';
   const submit = () =>
     start(
-      new Request('https://customer.example.test/api/start', {
+      new Request('https://customer.example.test/api/bookings', {
         headers: { 'X-Manspick-Surface': 'user' },
       }),
       env,
