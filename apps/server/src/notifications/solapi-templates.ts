@@ -1,5 +1,5 @@
 // 발송 가능한 경로를 고르고 기존 알림의 수신자와 데이터를 승인된 알림톡 템플릿에 맞춥니다.
-import { dateTime } from '@manspick/web/format';
+import { dateTime } from '@manspick/domain';
 import type { Env } from '../runtime/env.ts';
 import type { AlimtalkMessage } from './solapi-api.ts';
 import { hasSolapiCredentials, isLiveAlimtalkEnvironment, sendAlimtalk } from './send-alimtalk.ts';

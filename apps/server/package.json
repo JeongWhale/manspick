@@ -6,7 +6,6 @@
   "dependencies": {
     "@manspick/contracts": "workspace:*",
     "@manspick/domain": "workspace:*",
-    "@manspick/web": "workspace:*",
     "@nestjs/common": "12.4.2",
     "@nestjs/core": "12.4.2",
     "@nestjs/platform-express": "12.4.2",

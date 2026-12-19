@@ -50,7 +50,11 @@ tester.run('package-boundaries', plugin.rules['package-boundaries'], {
     },
     {
       filename: file('apps/server/src/notifications/templates.ts'),
-      code: "import { dateTime } from '@manspick/web/format';",
+      code: "import { dateTime } from '@manspick/domain';",
+    },
+    {
+      filename: file('packages/web/src/format/index.ts'),
+      code: "export { dateTime } from '@manspick/domain';",
     },
     {
       filename: file('packages/web/src/proxy/proxy-request.ts'),
@@ -70,6 +74,16 @@ tester.run('package-boundaries', plugin.rules['package-boundaries'], {
     },
   ],
   invalid: [
+    {
+      filename: file('apps/server/src/notifications/templates.ts'),
+      code: "import { dateTime } from '@manspick/web/format';",
+      errors: [{ messageId: 'boundary' }],
+    },
+    {
+      filename: file('packages/web/src/client/api.ts'),
+      code: "import { dateTime } from '@manspick/domain';",
+      errors: [{ messageId: 'boundary' }],
+    },
     {
       filename: file('packages/domain/src/rules.ts'),
       code: "import { api } from '@manspick/web/client';",

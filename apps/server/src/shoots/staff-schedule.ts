@@ -1,7 +1,6 @@
 // 선택한 예약의 배정 디렉터가 실제로 일할 수 있는 시간만 조회하고 일정 확정을 저장합니다.
-import { DomainError, validateBookingDate } from '@manspick/domain';
+import { dateTime, DomainError, validateBookingDate } from '@manspick/domain';
 import type { Actor, StaffScheduleCalendarDTO } from '@manspick/contracts';
-import { dateTime } from '@manspick/web/format';
 import {
   bookingItemIds,
   directorAvailability,

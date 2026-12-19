@@ -1216,7 +1216,6 @@ __metadata:
   dependencies:
     "@manspick/contracts": "workspace:*"
     "@manspick/domain": "workspace:*"
-    "@manspick/web": "workspace:*"
     "@nestjs/common": "npm:12.4.2"
     "@nestjs/core": "npm:12.4.2"
     "@nestjs/platform-express": "npm:12.4.2"
@@ -1230,6 +1229,8 @@ __metadata:
 "@manspick/web@workspace:*, @manspick/web@workspace:packages/web":
   version: 0.0.0-use.local
   resolution: "@manspick/web@workspace:packages/web"
+  dependencies:
+    "@manspick/domain": "workspace:*"
   languageName: unknown
   linkType: soft
 

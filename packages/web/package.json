@@ -8,6 +8,9 @@
     "./format": "./src/format/index.ts",
     "./proxy": "./src/proxy/index.ts"
   },
+  "dependencies": {
+    "@manspick/domain": "workspace:*"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p ../../tsconfig.json"
   }

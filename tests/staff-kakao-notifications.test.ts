@@ -1,7 +1,7 @@
 // 가상 발송기를 사용해 직원 알림의 담당 범위와 재시도·과거 기록 보호를 확인합니다.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dateTime } from '@manspick/web/format';
+import { dateTime } from '@manspick/domain';
 import { retryStaffNotifications } from '../apps/server/src/notifications/staff-kakao.ts';
 import { health } from '../apps/server/src/runtime/health.ts';
 import { start } from '../apps/server/src/booking/start.ts';

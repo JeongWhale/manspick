@@ -102,13 +102,13 @@ Yarn Workspaces로 여러 앱과 공용 패키지를 한 저장소에서 관리�
 
 ### 공용 패키지
 
-| 공개 경로                                                      | 쓰임                                              |
-| -------------------------------------------------------------- | ------------------------------------------------- |
-| [@manspick/design-system](packages/design-system/README.md)    | 컴포넌트·패턴·토큰·아이콘·폰트·이미지 및 라이선스 |
-| [@manspick/domain](packages/domain/src/index.ts)               | 촬영 단계·전이, 슬롯, 상품·설문 검증              |
-| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱·서버 공통 요청·응답 타입                       |
-| [@manspick/web/client](packages/web/src/client/index.ts)       | API 호출·오류 처리·분석 이벤트                    |
-| [@manspick/web/format](packages/web/src/format/index.ts)       | 원화·서울 시간 포맷                               |
-| [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | 앱별 경계와 공통 API 연결                         |
+| 공개 경로                                                      | 쓰임                                                 |
+| -------------------------------------------------------------- | ---------------------------------------------------- |
+| [@manspick/design-system](packages/design-system/README.md)    | 컴포넌트·패턴·토큰·아이콘·폰트·이미지 및 라이선스    |
+| [@manspick/domain](packages/domain/src/index.ts)               | 촬영 단계·전이, 슬롯, 상품·설문 검증, 서울 시간 표기 |
+| [@manspick/contracts](packages/contracts/src/index.ts)         | 앱·서버 공통 요청·응답 타입                          |
+| [@manspick/web/client](packages/web/src/client/index.ts)       | API 호출·오류 처리·분석 이벤트                       |
+| [@manspick/web/format](packages/web/src/format/index.ts)       | 원화 포맷, domain의 서울 시간 표기 재수출            |
+| [@manspick/web/proxy](packages/web/src/proxy/proxy-request.ts) | 앱별 경계와 공통 API 연결                            |
 
 과거 납품·측정 시점의 참고 자료로 [SEO·GEO 개선 보고서](output/pdf/맨즈픽_SEO_GEO_개선_보고서.pdf)와 [랜딩 성능 비교](output/pdf/맨즈픽_랜딩_성능_비교.pdf)를 보관한다. 현재 검색 노출과 성능을 검수할 때는 인수 시점의 대표 도메인과 배포 버전으로 다시 측정한다.
