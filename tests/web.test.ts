@@ -116,6 +116,8 @@ test('web presentation uses Korean currency and Seoul time, including missing da
   assert.equal(dateTime(null, 'compact'), '일정 선택 전');
   assert.equal(dateTime('2026-11-06T00:30:00Z', 'compact'), '11/6 (금) 09:30');
   assert.equal(dateTime('2026-11-06T15:00:00Z', 'compact'), '11/7 (토) 00:00');
+  assert.equal(dateTime('2026-11-10T04:00:00Z', 'date'), '11월 10일');
+  assert.equal(dateTime('2026-11-06T15:00:00Z', 'date'), '11월 7일');
   assert.equal(
     dateTime('2026-11-06T00:30:00Z'),
     new Intl.DateTimeFormat('ko-KR', {

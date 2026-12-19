@@ -16,14 +16,21 @@ const compactSeoulTime = new Intl.DateTimeFormat('ko-KR', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
+const seoulDate = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'long',
+  day: 'numeric',
+});
 
 export function money(value: number) {
   return `${value.toLocaleString('ko-KR')}원`;
 }
 
-export function dateTime(value: string | null, variant: 'long' | 'compact' = 'long') {
+/** 'long'은 요일·시각까지, 'compact'는 숫자형 날짜·24시간 시각, 'date'는 서울 기준 날짜(예: 11월 10일)만 표시합니다. */
+export function dateTime(value: string | null, variant: 'long' | 'compact' | 'date' = 'long') {
   if (!value) return '일정 선택 전';
   const date = new Date(value);
+  if (variant === 'date') return seoulDate.format(date);
   if (variant !== 'compact') return seoulTime.format(date);
   const parts = Object.fromEntries(
     compactSeoulTime.formatToParts(date).map(({ type, value: part }) => [type, part]),
