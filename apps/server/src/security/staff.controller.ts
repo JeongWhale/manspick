@@ -1,11 +1,16 @@
-// 대표 전용 직원 계정 등록·변경과 세션 회수 경로를 연결합니다.
+// 대표 전용 직원 계정 등록·변경, 세션 회수와 로그인 잠금 해제 경로를 연결합니다.
 import { Controller, Get, Param, Post } from '@nestjs/common';
 import { RequireRole } from '../http/access.ts';
 import { ApiContext } from '../http/context.ts';
 import type { RequestContext } from '../http/context.ts';
 import { jsonBody, requiredText } from '../http/input.ts';
 import { success } from '../http/responses.ts';
-import { changeStaffAccount, listStaffAccounts, registerStaffAccount } from './staff-accounts.ts';
+import {
+  changeStaffAccount,
+  listStaffAccounts,
+  registerStaffAccount,
+  unlockStaffLogin,
+} from './staff-accounts.ts';
 
 @Controller('api/staff')
 @RequireRole('administrator')
@@ -52,5 +57,10 @@ export class StaffController {
         version: body.version,
       }),
     );
+  }
+
+  @Post(':id/unlock-login')
+  async unlockLogin(@ApiContext() context: RequestContext, @Param('id') id: string) {
+    return success(await unlockStaffLogin(context.env, context.actor, id));
   }
 }

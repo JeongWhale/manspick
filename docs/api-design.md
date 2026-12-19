@@ -130,6 +130,7 @@
 | `POST /staff`                     | 직원·관리 권한 | 직원 계정 등록             | name, email, role, username, password                          | 201 · StaffAccountDTO                   |
 | `POST /staff/:id`                 | 직원·관리 권한 | 직원 역할과 활성 상태 변경 | version, role, active                                          | StaffAccountDTO                         |
 | `POST /staff/:id/revoke-sessions` | 직원·관리 권한 | 직원 세션 회수             | version                                                        | StaffAccountDTO                         |
+| `POST /staff/:id/unlock-login`    | 대표           | 직원 로그인 잠금 해제      | —                                                              | unlocked                                |
 | `GET /staff/inbox`                | 직원 본인      | 개인 알림함                | cursor, unread=1                                               | StaffInboxDTO                           |
 | `GET /staff/inbox/unread-count`   | 직원 본인      | 읽지 않은 알림 수          | —                                                              | unreadCount                             |
 | `POST /staff/inbox/:id/read`      | 직원 본인      | 개인 알림 읽음 처리        | 알림 ID                                                        | readAt, unreadCount                     |

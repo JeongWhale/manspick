@@ -8,6 +8,11 @@ import { appOrigin, isAdminTestRequest, localDemo } from '../runtime/env.ts';
 import type { Env } from '../runtime/env.ts';
 import { logError } from '../runtime/log.ts';
 import { hash, hashStaffPassword, id, randomToken, verifyStaffPassword } from './crypto.ts';
+import {
+  chargeStaffLoginAttempt,
+  clearStaffLoginAttempts,
+  staffLoginIdentity,
+} from './login-attempts.ts';
 import { createSession, staffSessionGuard } from './sessions.ts';
 import {
   isPublicStaffCredential,
@@ -133,6 +138,9 @@ export async function passwordLogin(
     if (!fixture) throw invalidCredentials();
     return fixture;
   }
+  // 계정 존재와 관계없이 아이디별로 먼저 기록해 잠금 판정과 실패 기록이 병렬 요청에서도 함께 지켜집니다.
+  const identity = await staffLoginIdentity(login);
+  await chargeStaffLoginAttempt(env, identity, new Date());
   const staff = await first<Staff & { password_hash: string | null }>(
     env,
     `SELECT ${staffColumns},password_hash FROM staff WHERE active=1 AND username=?`,
@@ -142,6 +150,7 @@ export async function passwordLogin(
   if (!staff || !matches) throw invalidCredentials();
   const session = await staffSession(request, env, staff);
   if (!session) throw invalidCredentials();
+  await clearStaffLoginAttempts(env, identity);
   return session;
 }
 

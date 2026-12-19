@@ -5,6 +5,7 @@ import { auditStatement } from '../activity/audit.ts';
 import { batch, first, rows, statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { hashStaffPassword, id } from './crypto.ts';
+import { staffLoginIdentity } from './login-attempts.ts';
 import { administrator } from './permissions.ts';
 import { staffSessionGuard } from './sessions.ts';
 import { fixedDemoLogin } from './staff-fixtures.ts';
@@ -111,6 +112,33 @@ export async function changeStaffAccount(
     next.active = change.active;
   }
   return saveAccount(request, env, actor, next, previous, change.action);
+}
+
+// 로그인 실패로 잠긴 직원 아이디는 대표만 즉시 풀 수 있습니다.
+export async function unlockStaffLogin(env: Env, actor: Actor, staffId: string) {
+  administrator(actor);
+  if (actor.kind !== 'staff' || !actor.isCeo)
+    throw new DomainError('CEO_REQUIRED', '로그인 잠금은 대표만 해제할 수 있습니다.', 403);
+  const row = await first<{ username: string | null }>(
+    env,
+    'SELECT username FROM staff WHERE id=?',
+    staffId,
+  );
+  if (!row) throw new DomainError('NOT_FOUND', '직원 계정을 찾을 수 없습니다.', 404);
+  if (row.username)
+    await batch(env, [
+      statement(
+        env,
+        'DELETE FROM staff_login_locks WHERE identity_hash=?',
+        await staffLoginIdentity(row.username),
+      ),
+      auditStatement(env, actor, {
+        action: 'unlock_login',
+        targetType: 'staff',
+        targetId: staffId,
+      }),
+    ]);
+  return { unlocked: true };
 }
 
 async function saveAccount(
