@@ -1,14 +1,17 @@
 // 맨즈픽의 업무 규칙과 타입을 외부에 공개합니다.
 
-export {
-  BOARD_STAGE_LABELS,
-  STATUS_DEFINITIONS,
-  STATUSES,
-  STAGE_LABELS,
-  statusInfo,
-  statusInRange,
-} from './status.ts';
+export { STATUS_DEFINITIONS, STATUSES, statusInfo, statusInRange } from './status.ts';
 export type { ShootStatus } from './status.ts';
+export {
+  SHOOT_STAGES,
+  STAFF_STAGES,
+  STAFF_STAGE_LABELS,
+  BOARD_STAGE_LABELS,
+  CUSTOMER_STAGE_LABELS,
+  staffStageOf,
+  customerStageOf,
+} from './stages.ts';
+export type { ShootStageKey, StaffStage, CustomerStage } from './stages.ts';
 export { isStaffRole } from './staff.ts';
 export type { StaffRole } from './staff.ts';
 export { DomainError } from './errors.ts';

@@ -1,5 +1,5 @@
 // 직원의 배정과 고객 본인 여부에 맞춰 조회 가능한 촬영을 찾습니다.
-import { DomainError, STATUSES } from '@manspick/domain';
+import { DomainError, STATUSES, staffStageOf } from '@manspick/domain';
 import type { ShootStatus } from '@manspick/domain';
 import type { Actor } from '@manspick/contracts';
 import { first } from '../database/statements.ts';
@@ -58,14 +58,15 @@ export const basePaymentState =
 
 // 보드와 개별 주문은 같은 수납·확정 일정·촬영 상태로 단계를 계산합니다.
 export function boardStageSql(todaySql = '?') {
-  const milestones = STATUSES.filter(({ stage }) => stage !== null && stage >= 4)
+  // 촬영 완료 이후 단계는 날짜와 관계없이 상태의 단계 매핑을 따릅니다.
+  const milestones = STATUSES.filter(({ stage }) => stage >= staffStageOf('complete'))
     .map(({ id, stage }) => `WHEN status='${id}' THEN ${stage}`)
     .join(' ');
   return `CASE WHEN status='cancelled' THEN NULL
   ${milestones}
   WHEN payment_state!='confirmed' THEN NULL
-  WHEN scheduled_at IS NULL THEN 1
-  ELSE (SELECT CASE WHEN shoot_day < today THEN 4 WHEN shoot_day = today THEN 3 ELSE 2 END
+  WHEN scheduled_at IS NULL THEN ${staffStageOf('scheduling')}
+  ELSE (SELECT CASE WHEN shoot_day < today THEN ${staffStageOf('complete')} WHEN shoot_day = today THEN ${staffStageOf('shoot')} ELSE ${staffStageOf('details')} END
         FROM (SELECT date(scheduled_at,'+09:00') AS shoot_day, ${todaySql} AS today))
   END`;
 }

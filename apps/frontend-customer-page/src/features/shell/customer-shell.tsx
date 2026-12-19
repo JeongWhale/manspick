@@ -8,7 +8,7 @@ import { customerLogo } from '@manspick/design-system/assets';
 import { AppBar, Button, StepHeader } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { StickyActionBar } from '@manspick/design-system/patterns';
-import { customerStages } from '../customer/journey';
+import { CUSTOMER_STAGE_LABELS } from '@manspick/domain';
 import styles from './customer-shell.module.css';
 
 export const kakaoChannelUrl = 'https://pf.kakao.com/_kNxoMn';
@@ -21,7 +21,7 @@ export function CustomerShell({
   onBack,
   backLabel = '뒤로가기',
   step,
-  stepLabels = customerStages,
+  stepLabels = CUSTOMER_STAGE_LABELS,
   footer,
   onHome,
   progress,

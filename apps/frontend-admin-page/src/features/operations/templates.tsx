@@ -1,6 +1,6 @@
 // 단계별 안내 목록과 구조화된 노출 조건을 편집하고 해당 고객에게만 미리보기를 보여줍니다.
 import { useEffect, useState } from 'react';
-import { STAGE_LABELS, type StaffRole } from '@manspick/domain';
+import { BOARD_STAGE_LABELS, STAFF_STAGE_LABELS, type StaffRole } from '@manspick/domain';
 import {
   Button,
   EmptyState,
@@ -137,8 +137,8 @@ export function Templates({ role }: { role: StaffRole }) {
   const preview =
     applicable && draft && previewCustomer ? renderPreview(draft.body, previewCustomer) : '';
   const templateGroups = [
-    ...STAGE_LABELS.map((label, index) => ({
-      label: `${index + 1} · ${label.split(' (')[0]}`,
+    ...STAFF_STAGE_LABELS.map((label, index) => ({
+      label: `${index + 1} · ${label}`,
       items: items?.filter(
         (item) => item.rules?.stages.length === 1 && item.rules.stages[0] === index + 1,
       ),
@@ -284,7 +284,7 @@ export function Templates({ role }: { role: StaffRole }) {
                 </div>
                 <ConditionRow
                   label="단계 · 상태"
-                  options={STAGE_LABELS.map((label, index) => ({
+                  options={BOARD_STAGE_LABELS.map((label, index) => ({
                     value: String(index + 1),
                     label: `${index + 1} · ${label}`,
                   }))}

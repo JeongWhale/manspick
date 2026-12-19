@@ -1,5 +1,5 @@
 // 촬영을 여섯 단계로 나누고 고객별 설문 입력 여부를 표시합니다.
-import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
+import { STAFF_STAGES, koreaDate } from '@manspick/domain';
 import { KanbanCard } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
@@ -37,8 +37,9 @@ export function KanbanBoard({
       {boardStages.map((stage) => {
         const items = shoots.filter((shoot) => shoot.boardStage === stage);
         if (stage === null && !items.length) return null;
-        const label = stage === null ? '단계 외 촬영' : BOARD_STAGE_LABELS[stage - 1];
-        const [title, timing] = label.split(' (');
+        const { label: title, timing } =
+          stage === null ? { label: '단계 외 촬영', timing: null } : STAFF_STAGES[stage - 1]!;
+        const label = timing ? `${title} (${timing})` : title;
         const count = stage === null ? items.length : (matchesByStage[stage - 1] ?? items.length);
         return (
           <section
@@ -63,7 +64,7 @@ export function KanbanBoard({
                     </time>
                   </small>
                 ) : (
-                  timing && <small>{timing.slice(0, -1)}</small>
+                  timing && <small>{timing}</small>
                 )}
               </div>
               <span>{stage === null ? `이 페이지 ${count}건` : count}</span>

@@ -1,10 +1,8 @@
 // 주문 하나의 수납·일정 상태에 맞춰 진행보드의 여섯 단계를 표시합니다.
 import type { ShootSummary } from '@manspick/contracts';
 import { Steps } from '@manspick/design-system/components';
-import { BOARD_STAGE_LABELS } from '@manspick/domain';
+import { STAFF_STAGE_LABELS } from '@manspick/domain';
 import styles from './stage-progress.module.css';
-
-const stageNames = BOARD_STAGE_LABELS.map((label) => label.split(' (')[0]!);
 
 export function BookingProgress({
   boardStage,
@@ -23,7 +21,7 @@ export function BookingProgress({
           <span>{cancelled ? '취소된 예약입니다.' : '1단계 예정 · 결제 완료 후 시작'}</span>
         )}
       </p>
-      <Steps active={boardStage ?? 0} labels={stageNames} />
+      <Steps active={boardStage ?? 0} labels={STAFF_STAGE_LABELS} />
     </section>
   );
 }

@@ -3,7 +3,8 @@ import type { BookingOverviewDTO } from '@manspick/contracts';
 import { Button, Panel, Steps } from '@manspick/design-system/components';
 import { Icon } from '@manspick/design-system/icons';
 import { SectionHeader } from '@manspick/design-system/patterns';
-import { customerStages, resolveJourney, type CustomerScene } from './journey';
+import { CUSTOMER_STAGE_LABELS } from '@manspick/domain';
+import { resolveJourney, type CustomerScene } from './journey';
 import { packageSummary, prepaidPlatform, shootDate, shootSchedule } from './presentation';
 import { ReplaceTimeOptions } from './replace-time-options';
 import styles from './customer.module.css';
@@ -74,8 +75,8 @@ export function CustomerHome({
         <h2>{state === 'cancelled' || state === 'complete' ? action : '촬영 진행 상황'}</h2>
         {state !== 'cancelled' && (
           <Steps
-            active={state === 'complete' ? customerStages.length + 1 : stage}
-            labels={customerStages}
+            active={state === 'complete' ? CUSTOMER_STAGE_LABELS.length + 1 : stage}
+            labels={CUSTOMER_STAGE_LABELS}
           />
         )}
         {state === 'results' && <p>촬영을 마쳤어요. 사진은 네이버 클라우드로 전달해요.</p>}
