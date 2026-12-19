@@ -17,8 +17,8 @@
   "vars": {
     "STAFF_APP_ORIGIN": "https://admin.example.com",
     "CUSTOMER_APP_ORIGIN": "https://customer.example.com",
-    // PG 연동 전, 고객 주문에서 실제 청구 없이 테스트 결제를 승인합니다.
-    "BOOKING_TEST_CHECKOUT": "true",
+    // PG 연동 전 실제 청구 없는 테스트 결제입니다. 운영 기본값은 꺼짐이며 체험 기간에만 "true"로 켭니다.
+    "BOOKING_TEST_CHECKOUT": "false",
     // 가상 예약과 직원 시드를 적용한 뒤 필요한 체험 로그인을 켭니다.
     "CUSTOMER_FIXTURE_LOGIN": "false",
     "STAFF_FIXTURE_LOGIN": "false",

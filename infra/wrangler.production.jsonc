@@ -18,9 +18,9 @@
   "vars": {
     "STAFF_APP_ORIGIN": "https://manspick-admin.manspick.workers.dev",
     "CUSTOMER_APP_ORIGIN": "https://manspick-user.manspick.workers.dev",
-    "BOOKING_TEST_CHECKOUT": "true",
-    "CUSTOMER_FIXTURE_LOGIN": "true",
-    "STAFF_FIXTURE_LOGIN": "true",
+    "BOOKING_TEST_CHECKOUT": "false",
+    "CUSTOMER_FIXTURE_LOGIN": "false",
+    "STAFF_FIXTURE_LOGIN": "false",
   },
   "d1_databases": [
     {

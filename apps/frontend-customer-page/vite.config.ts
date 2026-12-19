@@ -12,8 +12,9 @@ export default defineConfig(({ command, mode }) => {
       'process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN': JSON.stringify(
         process.env.NEXT_PUBLIC_ADMIN_APP_ORIGIN || 'https://manspick-admin.manspick.workers.dev',
       ),
+      // 고객 체험 로그인은 운영 빌드에서 명시적으로 'true'를 준 경우에만 켭니다.
       'process.env.MANSPICK_PRODUCTION_DEMO_LOGIN': JSON.stringify(
-        mode === 'production' && process.env.MANSPICK_PRODUCTION_DEMO_LOGIN !== 'false'
+        mode === 'production' && process.env.MANSPICK_PRODUCTION_DEMO_LOGIN === 'true'
           ? 'true'
           : 'false',
       ),

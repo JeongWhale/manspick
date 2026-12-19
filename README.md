@@ -68,7 +68,7 @@ node --test tests/manual-registration.browser.test.mjs tests/admin-schedule.brow
 
 ### 운영 전 결정할 사항
 
-- 저장소의 [운영 설정](infra/wrangler.production.jsonc)에는 `BOOKING_TEST_CHECKOUT=true`(고객 주문 모의 승인), `CUSTOMER_FIXTURE_LOGIN=true`(지정된 가상 고객 로그인), `STAFF_FIXTURE_LOGIN=true`(공유 직원 체험)가 설정돼 있다. 인수자가 실제 배포값을 대조하고 체험 제공 기간과 종료 시점을 정한다. 고객 체험 UI를 끌 때는 `MANSPICK_PRODUCTION_DEMO_LOGIN=false`로 고객 앱을 다시 빌드한다. 운영용 PG 가맹점 연결과 고객 주문 모의 승인 플래그는 별도다.
+- 저장소의 [운영 설정](infra/wrangler.production.jsonc)은 `BOOKING_TEST_CHECKOUT`(고객 주문 모의 승인), `CUSTOMER_FIXTURE_LOGIN`(지정된 가상 고객 로그인), `STAFF_FIXTURE_LOGIN`(공유 직원 체험)을 모두 `false`로 둔다. 체험을 제공하려면 인수자가 기간과 종료 시점을 정하고 해당 값을 `true`로 바꿔 배포한다. 고객 앱의 체험 로그인 UI는 `MANSPICK_PRODUCTION_DEMO_LOGIN=true`로 다시 빌드할 때만 보인다. 운영용 PG 가맹점 연결과 고객 주문 모의 승인 플래그는 별도다.
 - 현재 세 직원 역할 모두 일반 직원·디렉터 계정의 등록과 역할·활성 상태 변경이 가능하다. 계약 요약의 ‘지정된 대표만 직원 추가·삭제’와 차이가 있다. 고객사는 실제 직원에게 계정을 배포하기 전에 권한표와 보완 여부를 승인한다. [권한 검사](apps/server/src/security/staff-accounts.ts)
 - 자사 고객 주문의 결제는 모의 승인 경로다. 랜딩에는 루시페이먼츠·코밴 결제창 및 통보 처리가 구현돼 있다. 랜딩 PG 승인 한 건만으로 고객 앱의 예약 생성·소셜 로그인까지 완료됐다고 판정할 수 없다. 검수할 두 경로와 실제 OAuth 주문 연결 범위는 [제품·검수 문서](docs/product-requirements.md)에 있다.
 
