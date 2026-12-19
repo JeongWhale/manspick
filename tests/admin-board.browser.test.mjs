@@ -150,7 +150,7 @@ test(
         }
         if (role === 'director') {
           await action.getByRole('button', { name: '배정 해제' }).waitFor();
-          await page.getByRole('link', { name: '내 스케줄 (개발중)', exact: true }).click();
+          await page.getByRole('link', { name: '내 스케줄', exact: true }).click();
           assert.equal(await action.getByRole('button', { name: '배정 해제' }).count(), 0);
           await action.getByRole('button', { name: '배정 확인' }).click();
           await action.getByText('디렉터 확인 완료').waitFor();
