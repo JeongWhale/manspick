@@ -4,6 +4,9 @@ import { statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { id } from '../security/crypto.ts';
 
+/** 트리거와 알림이 사유 문구 대신 판별하는 예약 이벤트 종류입니다. 값은 마이그레이션 0039와 맞춥니다. */
+export type BookingEventKind = 'director_schedule_confirmed';
+
 export function timelineStatement(
   env: Env,
   shootId: string,
@@ -12,10 +15,11 @@ export function timelineStatement(
   to: string | null,
   reason: string,
   eventId: string = id(),
+  eventKind: BookingEventKind | null = null,
 ) {
   return statement(
     env,
-    'INSERT INTO timeline(id,shoot_id,from_status,to_status,actor_id,actor_name,reason) VALUES(?,?,?,?,?,?,?)',
+    'INSERT INTO timeline(id,shoot_id,from_status,to_status,actor_id,actor_name,reason,event_kind) VALUES(?,?,?,?,?,?,?,?)',
     eventId,
     shootId,
     from,
@@ -23,6 +27,7 @@ export function timelineStatement(
     actor.id,
     actor.name,
     reason,
+    eventKind,
   );
 }
 

@@ -81,6 +81,7 @@ export async function prepareScheduleConfirmation(
     condition,
     to: previous ? shoot.status : 'preparing',
     reason: '담당 디렉터가 촬영 일시와 장소 확정',
+    eventKind: 'director_schedule_confirmed',
     statements: scheduleStatements(
       context,
       actor.id,

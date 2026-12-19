@@ -164,6 +164,8 @@ export async function prepareStaffSchedule(context: CommandContext): Promise<Pre
       actor.role === 'director'
         ? '담당 디렉터가 촬영 일시와 장소 확정'
         : '운영 직원이 촬영 일시와 장소 확정',
+    // 직원 확정 알림은 기존처럼 담당 디렉터가 직접 확정한 경우에만 만듭니다.
+    ...(actor.role === 'director' && { eventKind: 'director_schedule_confirmed' as const }),
     statements: [
       ...(existing
         ? []

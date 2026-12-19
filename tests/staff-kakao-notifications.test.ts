@@ -7,6 +7,7 @@ import { health } from '../apps/server/src/runtime/health.ts';
 import { start } from '../apps/server/src/booking/start.ts';
 import { bookingSchedule } from '../apps/server/src/booking/schedule-options.ts';
 import { act } from '../apps/server/src/shoots/actions.ts';
+import { timelineStatement } from '../apps/server/src/activity/records.ts';
 import { datePlusDays, koreaDate } from '@manspick/domain';
 import { setup } from './helpers/booking-db.ts';
 
@@ -105,6 +106,15 @@ test('actual booking and director confirmation enqueue one message each for the 
     optionId: option.id,
     location: '서울역',
   });
+  assert.deepEqual(
+    db
+      .prepare(
+        'SELECT DISTINCT event_kind FROM booking_events WHERE booking_id=? AND reason LIKE ?',
+      )
+      .all(bookingId, '%확정%')
+      .map(({ event_kind }) => event_kind),
+    ['director_schedule_confirmed'],
+  );
   await retryStaffNotifications(env);
   assert.deepEqual(
     sent
@@ -121,6 +131,41 @@ test('actual booking and director confirmation enqueue one message each for the 
       },
     ],
   );
+});
+
+test('schedule confirmation alerts follow the event kind, so rewording the reason keeps them', async (t) => {
+  const { db, env } = fixture();
+  t.after(() => db.close());
+  const director = { kind: 'staff', role: 'director', name: '담당', id: 'demo-director' } as const;
+  const alerts = (eventId: string) =>
+    db
+      .prepare(
+        "SELECT staff_id FROM staff_notifications WHERE event_id=? AND kind='schedule_confirmed'",
+      )
+      .all(eventId)
+      .map(({ staff_id }) => staff_id);
+  await timelineStatement(
+    env,
+    'demo-preparation',
+    director,
+    'preparing',
+    'preparing',
+    '문구를 바꾼 디렉터 일정 확정',
+    'reworded',
+    'director_schedule_confirmed',
+  ).run();
+  assert.deepEqual(alerts('reworded'), ['demo-director']);
+  // 운영 직원이 대신 정한 일정은 이벤트 종류가 없으므로 사유가 비슷해도 확정 알림을 만들지 않습니다.
+  await timelineStatement(
+    env,
+    'demo-preparation',
+    director,
+    'preparing',
+    'preparing',
+    '운영 직원이 촬영 일시와 장소 확정',
+    'staff-set',
+  ).run();
+  assert.deepEqual(alerts('staff-set'), []);
 });
 
 test('a temporary staff delivery failure reuses its key, a permanent failure stops, and removed assignees are skipped', async (t) => {

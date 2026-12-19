@@ -91,8 +91,10 @@ export async function writeShootAction(
       '담당 디렉터가 촬영 일정을 확정한 후 진행해주세요.',
       409,
     );
-  const { statements, to, reason, condition } = prepared;
+  const { statements, to, reason, eventKind, condition } = prepared;
   statements.push(statement(env, 'UPDATE shoots SET status=? WHERE id=?', to, shootId));
-  statements.push(timelineStatement(env, shootId, actor, shoot.status, to, reason, eventId));
+  statements.push(
+    timelineStatement(env, shootId, actor, shoot.status, to, reason, eventId, eventKind),
+  );
   await mutate(env, shoot, statements, condition);
 }
