@@ -48,13 +48,15 @@ yarn dev
 | 공통 API | [127.0.0.1:8787/api/health](http://127.0.0.1:8787/api/health)               | `yarn dev:server`                   | 비공개 Worker `manspick-api`                                                                                                    |
 | UI 개발  | [Storybook](http://127.0.0.1:6006/) · [공통 상단 바](http://localhost:3003) | `yarn storybook` · `yarn dev:empty` | 개발용                                                                                                                          |
 
+GitHub Actions [검사](.github/workflows/check-and-deploy.yml)는 PR과 `main`·`claude/**` 푸시마다 Node 24에서 `yarn install --immutable` 후 `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`와 `yarn storybook:test`를 실행한다. 어드민·고객·랜딩 브라우저 검사(`yarn test:admin`)는 `yarn dev`를 띄운 뒤 실행하는 별도 job이며, 현재 실패하는 항목이 있어 Actions 탭의 직접 실행(workflow_dispatch)으로만 돌린다. 워크플로는 저장소 읽기 권한만 쓰고 시크릿과 배포 단계가 없다.
+
 로컬 고객 로그인에서 가상 계정 `1001`(설문 대기) 또는 `1002`(촬영 준비)를 선택할 수 있다. 어드민 개발 로그인 화면에는 역할별 초기 체험 계정이 표시된다. 로컬 초기 자격증명 파일은 `.local/staff-credentials.json`이다. 체험 공간에는 다른 체험자에게 보여도 되는 가상 정보만 입력한다. [체험 설정](apps/server/README.md#통합-테스트-환경)
 
 ## 검수와 배포
 
 1. 사용한 Git 커밋과 빌드 환경을 기록한다. 저장소 루트에서 `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`를 실행한다. `yarn dev`를 별도 터미널에서 실행한 상태에서 `yarn test:local`로 화면·API·로컬 D1/R2를 함께 확인한다.
 2. 아래 대표 검사는 Playwright 브라우저가 준비된 로컬 환경에서 실행한다. 랜딩 검사의 폼 제출과 어드민의 수기 등록 브라우저 검사는 테스트 응답을 사용한다. SSG·검색 검사는 [빌드 프리뷰 검사](tests/landing-static.browser.test.mjs)에 맞춰 `LANDING_BUILD_ROOT`와 `LANDING_APP_URL`을 지정한다. 검색 허용 빌드 검수에는 `LANDING_INDEXABLE=true`를 사용한다.
-3. 운영 배포 전 고객사 계정의 대상 Worker, D1, R2와 미적용 마이그레이션을 대조한다. 서버 CLI는 `yarn wrangler login`, 화면 CLI는 `yarn cf:login`을 사용한다. API와 화면이 같은 스키마를 읽는지 확인한 뒤 `yarn deploy server`와 대상 화면의 `yarn deploy landing-page`, `yarn deploy customer-page`, `yarn deploy admin-page`를 실행한다. 화면 앱은 GitHub Actions [검사와 화면 배포](.github/workflows/check-and-deploy.yml)로도 배포할 수 있다. 저장소 Secrets에 `CLOUDFLARE_API_TOKEN`과 `CLOUDFLARE_ACCOUNT_ID`를 넣으면 main 푸시, 커밋 메시지의 `[deploy]`, Actions 탭의 직접 실행 때 검사 후 랜딩·고객 앱(또는 고른 앱)을 배포한다. API 서버는 마이그레이션 확인을 위해 이 방식으로 배포하지 않는다. 새 도메인에서는 DNS, 리디렉션, 인증 콜백과 PG 통보 주소도 함께 검수한다. 고객 로그인 쿠키는 주소(호스트)별로 저장되므로, 랜딩 상단바와 결제 화면이 로그인 상태를 알려면 랜딩과 고객 앱(`/user`)을 같은 도메인으로 묶고 랜딩 빌드의 `NEXT_PUBLIC_CUSTOMER_APP_ORIGIN`을 빈 값으로 둔다.
+3. 운영 배포 전 고객사 계정의 대상 Worker, D1, R2와 미적용 마이그레이션을 대조한다. 서버 CLI는 `yarn wrangler login`, 화면 CLI는 `yarn cf:login`을 사용한다. API와 화면이 같은 스키마를 읽는지 확인한 뒤 `yarn deploy server`와 대상 화면의 `yarn deploy landing-page`, `yarn deploy customer-page`, `yarn deploy admin-page`를 실행한다. GitHub Actions는 검사만 하고 배포하지 않는다. 새 도메인에서는 DNS, 리디렉션, 인증 콜백과 PG 통보 주소도 함께 검수한다. 고객 로그인 쿠키는 주소(호스트)별로 저장되므로, 랜딩 상단바와 결제 화면이 로그인 상태를 알려면 랜딩과 고객 앱(`/user`)을 같은 도메인으로 묶고 랜딩 빌드의 `NEXT_PUBLIC_CUSTOMER_APP_ORIGIN`을 빈 값으로 둔다.
 4. 배포 후 랜딩 페이지·모바일 상담, 고객 로그인·설문 저장, 어드민 로그인·보드, 승인된 테스트 고객의 비공개 사진 열람을 확인한다. 실제 결제·환불·카카오톡 도달은 고객사와 합의한 테스트 주문·수신번호로 별도 검수한다.
 
 ```powershell

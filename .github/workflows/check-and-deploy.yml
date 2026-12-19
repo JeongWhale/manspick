@@ -1,8 +1,7 @@
-# 푸시마다 타입·린트·포맷·단위 테스트를 검사하고, 조건이 맞으면 화면 앱을 Cloudflare Workers에 배포합니다.
-# 배포 조건: main 푸시, 커밋 메시지에 [deploy] 포함, 또는 Actions 탭에서 직접 실행(workflow_dispatch).
-# 필요한 저장소 Secrets: CLOUDFLARE_API_TOKEN(Workers 스크립트 편집 권한), CLOUDFLARE_ACCOUNT_ID.
-# API 서버(manspick-api)는 D1 마이그레이션 확인이 필요하므로 여기서 배포하지 않습니다.
-name: 검사와 화면 배포
+# PR과 main 푸시마다 설치·타입·린트·포맷·단위 테스트·빌드와 Storybook 검사를 실행하는 검사 전용 워크플로입니다.
+# 배포 단계와 시크릿은 쓰지 않습니다. 배포는 README의 운영 배포 절차대로 사람이 실행합니다.
+# 어드민·고객·랜딩 브라우저 검사(yarn test:admin)는 현재 main에서 실패하는 항목이 있어 Actions 탭의 직접 실행으로만 돌립니다.
+name: 검사
 
 on:
   push:
@@ -10,32 +9,33 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      app:
-        description: 배포할 화면 앱
-        type: choice
-        default: landing-and-customer
-        options:
-          - landing-and-customer
-          - landing-page
-          - customer-page
-          - admin-page
+      browser:
+        description: 브라우저 검사(yarn test:admin)도 실행
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
+
+env:
+  # package.json engines(^24.22.0 || ^26.12.0) 중 Corepack이 함께 들어 있는 Node 24 범위를 씁니다.
+  NODE_VERSION: '^24.22.0'
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
+  WRANGLER_SEND_METRICS: 'false'
 
 jobs:
   check:
-    name: 검사
+    name: 타입·린트·포맷·테스트·빌드
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
       - run: corepack enable
       - run: yarn install --immutable
@@ -43,56 +43,54 @@ jobs:
       - run: yarn lint
       - run: yarn format:check
       - run: yarn test
+      - run: yarn build
 
-  plan:
-    name: 배포 대상 정하기
-    needs: check
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' &&
-        (github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[deploy]')))
+  storybook:
+    name: Storybook 검사
     runs-on: ubuntu-latest
-    outputs:
-      apps: ${{ steps.pick.outputs.apps }}
-    steps:
-      - id: pick
-        env:
-          CHOICE: ${{ github.event.inputs.app || 'landing-and-customer' }}
-        run: |
-          if [ "$CHOICE" = "landing-and-customer" ]; then
-            echo 'apps=["landing-page","customer-page"]' >> "$GITHUB_OUTPUT"
-          else
-            echo "apps=[\"$CHOICE\"]" >> "$GITHUB_OUTPUT"
-          fi
-
-  deploy:
-    name: 배포 · ${{ matrix.app }}
-    needs: plan
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.plan.outputs.apps) }}
-    concurrency:
-      group: deploy-${{ matrix.app }}
-      cancel-in-progress: false
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: 'false'
-      CI: '1'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
       - run: corepack enable
       - run: yarn install --immutable
-      - name: Cloudflare 키 확인
+      - name: Playwright Chromium 설치
+        run: node node_modules/playwright/cli.js install --with-deps chromium
+      - run: yarn storybook:test
+
+  browser:
+    name: 브라우저 검사
+    if: github.event_name == 'workflow_dispatch' && inputs.browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LANDING_APP_URL: http://127.0.0.1:3000
+      CUSTOMER_APP_URL: http://127.0.0.1:3001
+      ADMIN_APP_URL: http://127.0.0.1:3002
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - run: corepack enable
+      - run: yarn install --immutable
+      - name: Playwright Chromium 설치
+        run: node node_modules/playwright/cli.js install --with-deps chromium
+      - name: 로컬 API와 화면 앱 실행
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::저장소 Settings > Secrets and variables > Actions에 CLOUDFLARE_API_TOKEN과 CLOUDFLARE_ACCOUNT_ID를 넣어주세요."
-            exit 1
-          fi
-      - run: yarn deploy:${{ matrix.app }}
+          mkdir -p .local/logs
+          nohup yarn dev > .local/logs/dev.log 2>&1 &
+          for port in 3000 3001 3002 8787; do
+            for attempt in $(seq 1 120); do
+              curl -s -o /dev/null -m 5 "http://127.0.0.1:$port/" && break
+              sleep 2
+            done
+            curl -s -o /dev/null -m 5 "http://127.0.0.1:$port/" || { cat .local/logs/dev.log; exit 1; }
+          done
+      - run: yarn test:admin
+      - name: 개발 서버 로그
+        if: always()
+        run: tail -n 200 .local/logs/dev.log || true
