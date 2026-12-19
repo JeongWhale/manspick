@@ -333,8 +333,6 @@ export interface OperationsSettingsDTO {
   preparationGuides: PreparationDTO['guides'];
   directorSkills: { directorId: string; addonId: string }[];
   directorPackageSkills: { directorId: string; packageId: string }[];
-  mode: 'local';
-  externalMessages: false;
 }
 
 export interface SettingsSectionsDTO {

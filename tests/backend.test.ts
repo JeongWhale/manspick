@@ -1728,12 +1728,13 @@ test('notification and settings routes enforce their distinct staff role gates',
     if (role !== 'customer') {
       assert.equal(settings.status, 200);
       const data = (await settings.json()) as {
-        data: { staff: unknown[]; packages: unknown[]; mode: string; externalMessages: boolean };
+        data: { staff: unknown[]; packages: unknown[] } & Record<string, unknown>;
       };
       assert.ok(data.data.staff.length > 0);
       assert.ok(data.data.packages.length > 0);
-      assert.equal(data.data.mode, 'local');
-      assert.equal(data.data.externalMessages, false);
+      // 실행 모드와 외부 발송 여부는 /api/health가 실제 환경 값으로 알려주므로 설정 응답에 고정값을 두지 않습니다.
+      assert.equal(Object.hasOwn(data.data, 'mode'), false);
+      assert.equal(Object.hasOwn(data.data, 'externalMessages'), false);
     } else {
       await expectError(settings, 403, 'FORBIDDEN');
     }

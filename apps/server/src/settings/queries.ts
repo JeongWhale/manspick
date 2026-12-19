@@ -86,7 +86,5 @@ export async function settings(env: Env, actor: Actor): Promise<OperationsSettin
     ...(await workforceSettings(env)),
     daysOff: await directorDaysOff(env),
     campaigns: await campaignRows(env),
-    mode: 'local',
-    externalMessages: false,
   };
 }
