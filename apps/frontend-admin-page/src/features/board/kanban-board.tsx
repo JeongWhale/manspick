@@ -1,6 +1,6 @@
 // 촬영을 여섯 단계로 나누고 고객별 설문 입력 여부를 표시합니다.
 import { BOARD_STAGE_LABELS, koreaDate } from '@manspick/domain';
-import { KanbanCard } from '@manspick/design-system/components';
+import { Badge, KanbanCard } from '@manspick/design-system/components';
 import type { ShootBoardDTO, ShootBoardRowDTO } from '@manspick/contracts';
 import { dateTime } from '@manspick/web/format';
 import { FixtureAssignment } from '../workspace/fixture-assignment';
@@ -82,7 +82,12 @@ export function KanbanBoard({
                       packageLabel={shoot.packageName}
                       status={
                         <>
-                          {stage === null && shoot.statusLabel}
+                          {stage === null &&
+                            (shoot.paymentState === 'pending' ? (
+                              <Badge tone="amber">결제 확인 대기</Badge>
+                            ) : (
+                              shoot.statusLabel
+                            ))}
                           {showPendingNotifications && shoot.pendingNotifications > 0 && (
                             <span className={styles.pendingNotice}>
                               고객 안내 발송 미확인 {shoot.pendingNotifications}건

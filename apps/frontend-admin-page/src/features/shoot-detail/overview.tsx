@@ -128,6 +128,47 @@ function ArchivedBooking({ id, onRead }: { id: string; onRead: (shoot: ShootDeta
   );
 }
 
+const platformNames: Record<string, string> = {
+  kmong: '크몽',
+  frip: '프립',
+  soomgo: '숨고',
+  smartstore: '스마트스토어',
+};
+
+// 공개 경로로 접수된 플랫폼 주문을 직원이 확인한 뒤 결제를 확정합니다.
+function PaymentConfirmation({ shoot, busy, perform }: ActionProps) {
+  const [open, setOpen] = useState(false);
+  const base = shoot.payments.find((payment) => payment.kind === 'base');
+  const platform = platformNames[base?.channel ?? ''] ?? '플랫폼';
+  async function confirm() {
+    if (await perform({ type: 'confirm_platform_payment' })) setOpen(false);
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-haspopup="dialog"
+        disabled={busy}
+        onClick={() => setOpen(true)}
+      >
+        결제 확인
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`${platform} 주문의 결제를 확인하셨나요?`}
+        description={`${platform}에서 ${shoot.customerName}님의 주문과 결제 금액 ${money(base?.amount ?? shoot.totalAmount)}을 확인한 뒤 확정해주세요. 확정하면 담당자 알림과 고객 안내가 시작됩니다.`}
+        actions={
+          <Button loading={busy} onClick={() => void confirm()}>
+            결제 확정
+          </Button>
+        }
+      />
+    </>
+  );
+}
+
 function BookingOrderDetails({ shoot, busy, perform, onOpenPhotos }: Props) {
   const [planOpen, setPlanOpen] = useState(false);
   const can = (capability: string) => shoot.capabilities.includes(capability);
@@ -150,7 +191,11 @@ function BookingOrderDetails({ shoot, busy, perform, onOpenPhotos }: Props) {
           {shoot.paymentState === 'confirmed' && (
             <Badge tone="green">{externalPayment ? '외부 플랫폼 결제' : '결제 완료'}</Badge>
           )}
+          {shoot.paymentState === 'pending' && <Badge tone="amber">결제 확인 대기</Badge>}
           <strong>{money(shoot.totalAmount)}</strong>
+          {can('confirm_platform_payment') && (
+            <PaymentConfirmation shoot={shoot} busy={busy} perform={perform} />
+          )}
         </div>
       </div>
       <BookingProgress boardStage={shoot.boardStage} status={shoot.status} />
