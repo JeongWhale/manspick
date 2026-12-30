@@ -11,6 +11,7 @@ const staffActions: Readonly<Record<string, string>> = {
   create: '직원 등록',
   update: '직원 권한·상태 변경',
   revoke_sessions: '직원 세션 종료',
+  update_phone: '직원 알림 번호 변경',
 };
 
 export function SettingsHistory() {

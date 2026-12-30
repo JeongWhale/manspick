@@ -5,7 +5,12 @@ import { ApiContext } from '../http/context.ts';
 import type { RequestContext } from '../http/context.ts';
 import { jsonBody, requiredText } from '../http/input.ts';
 import { success } from '../http/responses.ts';
-import { changeStaffAccount, listStaffAccounts, registerStaffAccount } from './staff-accounts.ts';
+import {
+  changeStaffAccount,
+  changeStaffPhone,
+  listStaffAccounts,
+  registerStaffAccount,
+} from './staff-accounts.ts';
 
 @Controller('api/staff')
 @RequireRole('administrator')
@@ -25,6 +30,7 @@ export class StaffController {
         role: body.role,
         username: body.username,
         password: body.password,
+        phone: body.phone,
       }),
       201,
     );
@@ -39,6 +45,17 @@ export class StaffController {
         version: body.version,
         role: body.role,
         active: body.active,
+      }),
+    );
+  }
+
+  @Post(':id/phone')
+  async changePhone(@ApiContext() context: RequestContext, @Param('id') id: string) {
+    const body = await jsonBody(context.request);
+    return success(
+      await changeStaffPhone(context.request, context.env, context.actor, id, {
+        version: body.version,
+        phone: body.phone,
       }),
     );
   }

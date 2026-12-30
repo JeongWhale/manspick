@@ -1,4 +1,4 @@
-// 관리자 설정에서 직원 계정을 등록하고 역할·활성 상태·로그인 세션을 관리합니다.
+// 관리자 설정에서 직원 계정을 등록하고 역할·활성 상태·알림 번호·로그인 세션을 관리합니다.
 import { useEffect, useId, useState } from 'react';
 import type { StaffAccountDTO } from '@manspick/contracts';
 import type { StaffRole } from '@manspick/domain';
@@ -16,9 +16,11 @@ type Draft =
       email: string;
       username: string;
       password: string;
+      phone: string;
       role: StaffRole;
     }
   | { kind: 'edit'; account: StaffAccountDTO; role: StaffRole; active: boolean }
+  | { kind: 'phone'; account: StaffAccountDTO; phone: string }
   | { kind: 'revoke'; account: StaffAccountDTO };
 
 const roleOptions = roles
@@ -84,12 +86,19 @@ export function StaffAccounts({
               username: draft.username.trim(),
               password: draft.password,
               role: draft.role,
+              ...(draft.phone.trim() && { phone: draft.phone.trim() }),
             }
           : draft.kind === 'edit'
             ? { role: draft.role, active: draft.active, version: draft.account.version }
-            : { version: draft.account.version };
+            : draft.kind === 'phone'
+              ? { phone: draft.phone.trim(), version: draft.account.version }
+              : { version: draft.account.version };
       const saved = await api<StaffAccountDTO>(
-        draft.kind === 'revoke' ? `${path}/revoke-sessions` : path,
+        draft.kind === 'revoke'
+          ? `${path}/revoke-sessions`
+          : draft.kind === 'phone'
+            ? `${path}/phone`
+            : path,
         { method: 'POST', body: JSON.stringify(body) },
       );
       setAccounts((current = []) =>
@@ -100,7 +109,9 @@ export function StaffAccounts({
       setFeedback(
         draft.kind === 'revoke'
           ? '이 계정의 모든 로그인 세션을 종료했습니다.'
-          : '직원 계정을 저장했습니다.',
+          : draft.kind === 'phone'
+            ? '알림 수신 번호를 저장했습니다.'
+            : '직원 계정을 저장했습니다.',
       );
       setDraft(undefined);
     } catch (cause) {
@@ -115,7 +126,9 @@ export function StaffAccounts({
       ? '직원 계정 등록'
       : draft?.kind === 'revoke'
         ? '모든 세션 종료'
-        : '직원 계정 편집';
+        : draft?.kind === 'phone'
+          ? '알림 수신 번호'
+          : '직원 계정 편집';
   const conflict =
     draft?.kind !== 'create' && saveError instanceof ApiError && saveError.status === 409;
   const addAccount = !readOnly && (
@@ -123,7 +136,15 @@ export function StaffAccounts({
       size="sm"
       disabled={!accounts || busy}
       onClick={() =>
-        open({ kind: 'create', name: '', email: '', username: '', password: '', role: 'staff' })
+        open({
+          kind: 'create',
+          name: '',
+          email: '',
+          username: '',
+          password: '',
+          phone: '',
+          role: 'staff',
+        })
       }
     >
       직원 추가
@@ -157,13 +178,27 @@ export function StaffAccounts({
               role="listitem"
               key={account.id}
               label={account.name}
-              description={[account.username, account.email].filter(Boolean).join(' · ')}
+              description={[
+                account.username,
+                account.email,
+                account.phoneMasked ? `알림 ${account.phoneMasked}` : '알림 번호 없음',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               value={`${account.isCeo ? '대표' : roleOptions.find(({ value }) => value === account.role)?.label} · ${account.active ? '활성' : '비활성'}`}
               actions={
-                account.id === actorId ? (
-                  '내 계정'
-                ) : readOnly || account.isCeo ? undefined : (
+                readOnly ? (
+                  account.id === actorId ? (
+                    '내 계정'
+                  ) : undefined
+                ) : account.id === actorId ? (
                   <div className={styles.inlineActions}>
+                    <span>내 계정</span>
+                    <PhoneButton account={account} busy={busy} onOpen={open} />
+                  </div>
+                ) : account.isCeo ? undefined : (
+                  <div className={styles.inlineActions}>
+                    <PhoneButton account={account} busy={busy} onOpen={open} />
                     {!account.fixedDemoLogin && (
                       <Button
                         size="sm"
@@ -224,7 +259,11 @@ export function StaffAccounts({
               variant={draft?.kind === 'revoke' ? 'danger' : 'primary'}
               loading={busy}
             >
-              {draft?.kind === 'revoke' ? '모든 세션 종료' : '계정 저장'}
+              {draft?.kind === 'revoke'
+                ? '모든 세션 종료'
+                : draft?.kind === 'phone'
+                  ? '번호 저장'
+                  : '계정 저장'}
             </Button>
           )
         }
@@ -286,9 +325,36 @@ export function StaffAccounts({
                   disabled={busy}
                   onValueChange={(password) => setDraft({ ...draft, password })}
                 />
+                <TextField
+                  label="알림톡 수신 휴대전화 (선택)"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="off"
+                  hint="배정·일정 확정 알림톡을 받을 010 번호입니다. 나중에 등록할 수도 있습니다."
+                  maxLength={20}
+                  value={draft.phone}
+                  disabled={busy}
+                  onValueChange={(phone) => setDraft({ ...draft, phone })}
+                />
               </>
             )}
-            {draft.kind !== 'revoke' && (
+            {draft.kind === 'phone' && (
+              <>
+                <TextField
+                  label="휴대전화 번호"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="off"
+                  hint={`현재 ${draft.account.phoneMasked ?? '등록된 번호 없음'} · 비워서 저장하면 번호를 지웁니다.`}
+                  maxLength={20}
+                  value={draft.phone}
+                  disabled={busy}
+                  onValueChange={(phone) => setDraft({ ...draft, phone })}
+                />
+                <Notice>번호만 바꾸며 로그인 세션은 유지됩니다.</Notice>
+              </>
+            )}
+            {(draft.kind === 'create' || draft.kind === 'edit') && (
               <SelectField
                 label="역할"
                 value={draft.role}
@@ -324,5 +390,27 @@ export function StaffAccounts({
         )}
       </Dialog>
     </div>
+  );
+}
+
+function PhoneButton({
+  account,
+  busy,
+  onOpen,
+}: {
+  account: StaffAccountDTO;
+  busy: boolean;
+  onOpen: (draft: Draft) => void;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-label={`${account.name} 알림 번호`}
+      disabled={busy}
+      onClick={() => onOpen({ kind: 'phone', account, phone: '' })}
+    >
+      알림 번호
+    </Button>
   );
 }

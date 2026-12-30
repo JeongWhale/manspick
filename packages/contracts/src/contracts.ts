@@ -49,6 +49,8 @@ export interface StaffAccountDTO {
   role: StaffRole;
   active: boolean;
   version: number;
+  /** 알림톡 수신 휴대전화. 목록에는 가운데를 가린 번호만 보냅니다. */
+  phoneMasked: string | null;
 }
 
 export interface PackageDTO extends Partial<PackageRules> {

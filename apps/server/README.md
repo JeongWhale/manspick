@@ -62,7 +62,7 @@ API Worker가 솔라피로 정보성 카카오 알림톡(`ATA`)을 보냅니다.
 | 이전 주문의 예약 링크 | `SOLAPI_TEMPLATE_BOOKING_RECEIVED`   | `#{url}`(전체 URL)                                      |
 | 고객 가입 인증번호    | `SOLAPI_TEMPLATE_SIGNUP_CODE`        | `#{인증번호}`(6자리, 5분 유효)                          |
 
-직원용은 `SOLAPI_STAFF_RECIPIENTS` secret에 직원 ID와 휴대전화의 JSON 객체(예시 `{"staff-123":"01000000001"}`)를 넣고 `STAFF_KAKAO_START_AT`을 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정합니다. 5분 주기 작업은 이 시각 이후의 알림에서 현재 배정을 확인한 뒤 등록된 직원 번호로 보냅니다. 과거 주문의 링크를 처리하려면 기존 암호문을 열 수 있는 `BOOKING_LINK_ENCRYPTION_KEY`도 필요합니다.
+직원용 수신 번호는 어드민 직원 관리의 "알림 번호"로 직원 계정(`staff.phone`)에 등록하며, 발송할 때마다 계정에서 읽으므로 새 직원도 재배포 없이 받습니다. 계정에 번호가 없는 직원은 이전 기간 동안 `SOLAPI_STAFF_RECIPIENTS` secret(직원 ID와 휴대전화의 JSON 객체, 예시 `{"staff-123":"01000000001"}`)의 번호로 받고, 둘 다 없으면 해당 알림은 실패로 남습니다. `STAFF_KAKAO_START_AT`은 UTC 초 단위(`YYYY-MM-DDTHH:MM:SSZ`)로 지정합니다. 5분 주기 작업은 이 시각 이후의 알림에서 현재 배정을 확인한 뒤 직원 번호로 보냅니다. 과거 주문의 링크를 처리하려면 기존 암호문을 열 수 있는 `BOOKING_LINK_ENCRYPTION_KEY`도 필요합니다.
 
 기존 서비스 바인딩(`STAFF_KAKAO`, `KAKAO_ALIMTALK`)을 사용하는 환경에서는 해당 바인딩이 신규 건에 우선합니다. 전환 시 기존 어댑터의 대기 건을 먼저 마친 후 바인딩을 제거합니다. 이미 한 번 시도한 건은 최초 발송사에 고정됩니다.
 

@@ -15,6 +15,7 @@ import { operationsMetrics } from '../apps/server/src/analytics/analytics.ts';
 import { publicTestWorker } from '../apps/server/src/runtime/public-test.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
 import { hash, hashStaffPassword } from '../apps/server/src/security/crypto.ts';
+import { retryStaffNotifications } from '../apps/server/src/notifications/staff-kakao.ts';
 import type {
   BookingResultDTO,
   OperationsSettingsDTO,
@@ -71,6 +72,7 @@ test('staff roles manage accounts, revoke credentials and write audit history', 
     role: 'staff',
     active: true,
     version: 0,
+    phoneMasked: null,
   });
   assert.equal(
     (await write('', { name: '중복', email: 'NEW@example.test', role: 'staff', ...credentials }))
@@ -755,6 +757,129 @@ function setup(local = 'true') {
   }
   return { env, db, api, objects };
 }
+
+test('a staff account created in admin receives alimtalk at its own phone without a redeploy', async (t) => {
+  const { api, db, env } = setup();
+  t.after(() => db.database.close());
+  const admin = await ceoLogin(api, db);
+  const write = (path: string, body: unknown) =>
+    api(`/api/staff${path}`, { method: 'POST', body, cookie: admin });
+  await expectError(
+    await write('', {
+      name: '번호 오류',
+      email: 'bad-phone@example.test',
+      role: 'staff',
+      username: 'badphone',
+      password: 'new-password',
+      phone: '02-123-4567',
+    }),
+    400,
+    'INVALID_PHONE',
+  );
+  const created = await write('', {
+    name: '신규 직원',
+    email: 'fresh@example.test',
+    role: 'staff',
+    username: 'fresh',
+    password: 'new-password',
+    phone: '010-2222-3333',
+  });
+  assert.equal(created.status, 201);
+  const { data: account } = (await created.json()) as { data: StaffAccountDTO };
+  assert.equal(account.phoneMasked, '010-****-3333');
+  const listed = (await (await api('/api/staff', { cookie: admin })).json()) as {
+    data: StaffAccountDTO[];
+  };
+  assert.doesNotMatch(JSON.stringify(listed.data), /01022223333/);
+
+  // 배포 설정은 그대로 두고 새 직원을 배정하면 계정 번호로 발송됩니다. secret의 옛 번호보다 계정 번호가 우선합니다.
+  db.database
+    .prepare(
+      "INSERT INTO booking_staff(booking_id,staff_id,role,assigned_at) VALUES('demo-preparation',?,'cs',?)",
+    )
+    .run(account.id, new Date().toISOString());
+  Object.assign(env, {
+    LOCAL_DEMO: 'false',
+    STAFF_KAKAO_START_AT: '2025-01-01T00:00:00Z',
+    SOLAPI_API_KEY: 'test-key',
+    SOLAPI_API_SECRET: 'test-secret',
+    SOLAPI_PF_ID: 'KA01PF-test',
+    SOLAPI_TEMPLATE_ASSIGNMENT: 'KA01TP-assignment',
+    SOLAPI_TEMPLATE_SCHEDULE_CONFIRMED: 'KA01TP-schedule',
+    SOLAPI_STAFF_RECIPIENTS: JSON.stringify({ [account.id]: '01099990000' }),
+  });
+  db.database.exec(
+    "UPDATE staff_notifications SET delivery_due_at=NULL WHERE staff_id!='" + account.id + "'",
+  );
+  const sent: { to: string }[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    sent.push(...(await new Request(input, init).json<{ messages: { to: string }[] }>()).messages);
+    return Response.json({
+      failedMessageList: [],
+      groupInfo: { groupId: 'G4V-test', count: { registeredSuccess: 1, registeredFailed: 0 } },
+      messageList: [{ messageId: 'M4V-test', statusCode: '2000' }],
+    });
+  });
+  await retryStaffNotifications(env);
+  assert.deepEqual(
+    sent.map(({ to }) => to),
+    ['01022223333'],
+  );
+  assert.equal(
+    db.database
+      .prepare("SELECT status FROM staff_notifications WHERE staff_id=? AND kind='assignment'")
+      .get(account.id)?.status,
+    'sent',
+  );
+});
+
+test('changing a staff phone keeps sessions, checks the version and audits only the masked number', async (t) => {
+  const { api, db } = setup();
+  t.after(() => db.database.close());
+  const admin = await ceoLogin(api, db);
+  const staff = await login(api, 'staff');
+  const change = (body: unknown, cookie = admin) =>
+    api('/api/staff/demo-staff/phone', { method: 'POST', body, cookie });
+  const version = () =>
+    Number(
+      db.database.prepare("SELECT auth_version AS v FROM staff WHERE id='demo-staff'").get()!.v,
+    );
+  await expectError(await change({ version: version(), phone: '1234' }), 400, 'INVALID_PHONE');
+  await expectError(
+    await change({ version: version() + 1, phone: '01012340000' }),
+    409,
+    'CONFLICT',
+  );
+  const saved = await change({ version: version(), phone: '010-1234-0000' });
+  assert.equal(saved.status, 200);
+  assert.equal(
+    ((await saved.json()) as { data: StaffAccountDTO }).data.phoneMasked,
+    '010-****-0000',
+  );
+  assert.equal(
+    db.database.prepare("SELECT phone FROM staff WHERE id='demo-staff'").get()!.phone,
+    '01012340000',
+  );
+  assert.equal((await api('/api/session', { cookie: staff })).status, 200);
+  const cleared = await change({ version: version(), phone: '' });
+  assert.equal(((await cleared.json()) as { data: StaffAccountDTO }).data.phoneMasked, null);
+  const audits = JSON.stringify(
+    db.database
+      .prepare("SELECT previous_json,next_json FROM audit_events WHERE action='update_phone'")
+      .all(),
+  );
+  assert.match(audits, /010-\*\*\*\*-0000/);
+  assert.doesNotMatch(audits, /01012340000/);
+  await expectError(
+    await api('/api/staff/demo-admin/phone', {
+      method: 'POST',
+      body: { version: 0, phone: '01012340000' },
+      cookie: staff,
+    }),
+    409,
+    'CEO_ACCOUNT_PROTECTED',
+  );
+});
 
 test('alimtalk delivery history is served read-only to staff sessions and refused without one', async () => {
   const { api } = setup();

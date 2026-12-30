@@ -187,5 +187,6 @@ export async function listFixtureAccounts(env: Env, actor: Actor): Promise<Staff
     isCeo: account.username === 'ceo',
     active: true,
     version: 1,
+    phoneMasked: null,
   }));
 }

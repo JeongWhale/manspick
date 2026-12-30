@@ -128,8 +128,9 @@
 | 메서드·경로                       | 권한           | 동작                       | 주요 입력                                                      | 성공 응답                               |
 | --------------------------------- | -------------- | -------------------------- | -------------------------------------------------------------- | --------------------------------------- |
 | `GET /staff`                      | 직원·관리 권한 | 직원 계정 목록             | —                                                              | StaffAccountDTO 배열                    |
-| `POST /staff`                     | 직원·관리 권한 | 직원 계정 등록             | name, email, role, username, password                          | 201 · StaffAccountDTO                   |
+| `POST /staff`                     | 직원·관리 권한 | 직원 계정 등록             | name, email, role, username, password, 선택 phone              | 201 · StaffAccountDTO                   |
 | `POST /staff/:id`                 | 직원·관리 권한 | 직원 역할과 활성 상태 변경 | version, role, active                                          | StaffAccountDTO                         |
+| `POST /staff/:id/phone`           | 직원·관리 권한 | 직원 알림 수신 번호 변경   | version, phone(빈 값이면 삭제, 세션 유지)                      | StaffAccountDTO                         |
 | `POST /staff/:id/revoke-sessions` | 직원·관리 권한 | 직원 세션 회수             | version                                                        | StaffAccountDTO                         |
 | `GET /staff/inbox`                | 직원 본인      | 개인 알림함                | cursor, unread=1                                               | StaffInboxDTO                           |
 | `GET /staff/inbox/unread-count`   | 직원 본인      | 읽지 않은 알림 수          | —                                                              | unreadCount                             |
