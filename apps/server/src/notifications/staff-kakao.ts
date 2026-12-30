@@ -2,6 +2,7 @@
 import { first, rows, statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { customerFixtureSnapshot } from '../security/customer-fixture.ts';
+import { awaitingPaymentConfirmation } from '../shoots/payment-confirmation.ts';
 import {
   sendGatewayNotification,
   sendStaffSolapi,
@@ -12,6 +13,8 @@ import {
 // 마이그레이션 직후 이전 Worker가 시도한 건도 당시의 어댑터에서만 재시도합니다.
 const providerAvailable =
   "((delivery_provider IS NULL AND delivery_attempts=0) OR COALESCE(delivery_provider,'gateway') IN (?,?))";
+// 결제 확인을 기다리는 예약의 알림은 대기 상태로 두었다가 직원이 결제를 확인하면 보냅니다.
+const paymentSettled = `NOT ${awaitingPaymentConfirmation('staff_notifications.booking_id')}`;
 
 export function staffKakaoActivationTime(env: Env, providers = staffDeliveryProviders(env)) {
   if (!providers) return null;
@@ -47,7 +50,7 @@ async function deliver(
       delivery_provider=COALESCE(delivery_provider,CASE WHEN delivery_attempts>0 THEN 'gateway' END,?,?),
       delivery_attempts=delivery_attempts+1,delivery_due_at=?
       WHERE id=? AND status='pending' AND delivery_due_at<=? AND unixepoch(created_at)>=?
-        AND ${providerAvailable}
+        AND ${providerAvailable} AND ${paymentSettled}
       RETURNING status,delivery_payload,delivery_attempts,delivery_provider`,
     ...providers,
     now + 60_000,
@@ -93,7 +96,7 @@ export async function retryStaffNotifications(env: Env) {
   const due = await rows<{ id: string }>(
     env,
     `SELECT id FROM staff_notifications WHERE status='pending'
-    AND delivery_due_at<=? AND unixepoch(created_at)>=? AND ${providerAvailable}
+    AND delivery_due_at<=? AND unixepoch(created_at)>=? AND ${providerAvailable} AND ${paymentSettled}
     ORDER BY delivery_due_at,id LIMIT 20`,
     Date.now(),
     start,

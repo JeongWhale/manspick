@@ -7,6 +7,7 @@ import { health } from '../apps/server/src/runtime/health.ts';
 import { start } from '../apps/server/src/booking/start.ts';
 import { bookingSchedule } from '../apps/server/src/booking/schedule-options.ts';
 import { act } from '../apps/server/src/shoots/actions.ts';
+import { staffInbox } from '../apps/server/src/activity/staff-inbox.ts';
 import { datePlusDays, koreaDate } from '@manspick/domain';
 import { setup } from './helpers/booking-db.ts';
 
@@ -70,7 +71,7 @@ test('staff delivery skips historical and test data, and claims each active assi
   assert.equal(get('old').delivery_attempts, 0);
 });
 
-test('actual booking and director confirmation enqueue one message each for the assigned employee', async (t) => {
+test('actual booking and director confirmation enqueue one message each, sent once staff confirm the platform payment', async (t) => {
   const { db, env, sent } = fixture();
   t.after(() => db.close());
   const date = datePlusDays(koreaDate(new Date()), 16);
@@ -105,6 +106,19 @@ test('actual booking and director confirmation enqueue one message each for the 
     optionId: option.id,
     location: '서울역',
   });
+  const director = { kind: 'staff', role: 'director', name: '담당', id: staffId } as const;
+  await retryStaffNotifications(env);
+  assert.equal(sent.length, 0, 'unconfirmed platform orders must not notify staff');
+  const hidden = await staffInbox(env, director, null);
+  assert.equal(
+    hidden.items.some((item) => item.bookingId === bookingId),
+    false,
+  );
+  await act(env, { kind: 'staff', role: 'admin', name: '운영', id: 'demo-admin' }, bookingId, {
+    type: 'confirm_platform_payment',
+  });
+  const visible = await staffInbox(env, director, null);
+  assert.equal(visible.items.filter((item) => item.bookingId === bookingId).length, 2);
   await retryStaffNotifications(env);
   assert.deepEqual(
     sent

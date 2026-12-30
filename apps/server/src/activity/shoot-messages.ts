@@ -83,6 +83,8 @@ async function messageWorkspace(
     unavailable = '체험 예약에서는 실제 카카오톡을 발송할 수 없습니다.';
   else if (shoot.status === 'cancelled')
     unavailable = '취소된 예약은 카카오톡을 발송할 수 없습니다.';
+  else if (shoot.payments.some((p) => p.kind === 'base' && p.state === 'pending'))
+    unavailable = '플랫폼 결제를 확인한 뒤 카카오톡을 발송할 수 있습니다.';
   else if (!hasSolapiCredentials(env))
     unavailable = '이 환경에는 카카오톡 발송이 연결되어 있지 않습니다.';
   else if (!phone) unavailable = '고객의 휴대전화 번호를 확인해주세요.';

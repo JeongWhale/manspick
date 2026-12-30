@@ -13,9 +13,12 @@ import type { Env } from '../runtime/env.ts';
 import { operator } from '../security/permissions.ts';
 import { parseJSON } from '../shared/json.ts';
 import { bookingCustomerName, scheduledStart } from '../shoots/access.ts';
+import { awaitingPaymentConfirmation } from '../shoots/payment-confirmation.ts';
 
 const pageSize = 100;
 const receivedAt = "strftime('%Y-%m-%dT%H:%M:%fZ',n.created_at)";
+// 결제 확인을 기다리는 예약의 알림은 직원이 결제를 확인한 뒤 수신함에 나타납니다.
+const paymentSettled = `NOT ${awaitingPaymentConfirmation('n.booking_id')}`;
 
 function inboxPageStart(cursor: string | null, staffId: string) {
   if (cursor === null) return { clause: '', values: [], legacy: false };
@@ -52,8 +55,8 @@ export async function staffInboxUnreadCount(
   operator(actor);
   const row = await first<StaffInboxUnreadCountDTO>(
     env,
-    `SELECT count(*) AS unreadCount FROM staff_notifications
-     WHERE staff_id=? AND status!='cancelled' AND read_at IS NULL`,
+    `SELECT count(*) AS unreadCount FROM staff_notifications n
+     WHERE n.staff_id=? AND n.status!='cancelled' AND n.read_at IS NULL AND ${paymentSettled}`,
     actor.id,
   );
   return { unreadCount: row!.unreadCount };
@@ -76,7 +79,7 @@ export async function staffInbox(
          n.read_at AS readAt,${bookingCustomerName} AS customerName,${scheduledStart} AS startsAt,
          CASE WHEN n.delivery_due_at IS NOT NULL AND unixepoch(n.created_at)>=? THEN 1 ELSE 0 END AS deliveryQueued
        FROM staff_notifications n JOIN shoots s ON s.id=n.booking_id JOIN customers c ON c.id=s.customer_id
-       WHERE n.staff_id=? AND n.status!='cancelled'
+       WHERE n.staff_id=? AND n.status!='cancelled' AND ${paymentSettled}
          ${unreadOnly ? 'AND n.read_at IS NULL' : ''}
          ${after.clause}
        ORDER BY ${after.legacy ? 'n.created_at DESC' : '(n.read_at IS NULL) DESC,createdAt DESC'},n.id DESC LIMIT ?`,

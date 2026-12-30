@@ -2,12 +2,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { start } from '../apps/server/src/booking/start.ts';
+import { act } from '../apps/server/src/shoots/actions.ts';
 import {
   retryBookingLinkNotifications,
   sendBookingLinkNotification,
 } from '../apps/server/src/notifications/booking-link.ts';
 import { datePlusDays, koreaDate } from '../packages/domain/src/index.ts';
 import { bookedShootId, setup } from './helpers/booking-db.ts';
+
+const admin = { kind: 'staff', role: 'admin', id: 'demo-admin', name: '관리자' } as const;
 
 function booking(gatewayCodes: number[]) {
   const { db, env } = setup();
@@ -56,9 +59,13 @@ test('new and repeated orders never issue or enqueue a personal link even with a
   assert.equal(messages.length, 0);
 });
 
-async function enqueueLegacyLink({ db, env, submit, phone }: ReturnType<typeof booking>) {
+async function enqueueLegacyLink(
+  { db, env, submit, phone }: ReturnType<typeof booking>,
+  confirmPayment = true,
+) {
   await submit();
   const shootId = bookedShootId(db, phone);
+  if (confirmPayment) await act(env, admin, shootId, { type: 'confirm_platform_payment' });
   const message = {
     template: 'booking_received',
     to: phone,
@@ -84,6 +91,19 @@ async function enqueueLegacyLink({ db, env, submit, phone }: ReturnType<typeof b
   ).run(shootId, payload);
   return { shootId, message };
 }
+
+test('a queued booking link waits until staff confirm the platform payment', async (t) => {
+  const fixture = booking([]);
+  const { db, env, messages } = fixture;
+  t.after(() => db.close());
+  const { shootId, message } = await enqueueLegacyLink(fixture, false);
+  await retryBookingLinkNotifications(env);
+  assert.equal(await sendBookingLinkNotification(env, shootId), 'pending');
+  assert.equal(messages.length, 0);
+  await act(env, admin, shootId, { type: 'confirm_platform_payment' });
+  await retryBookingLinkNotifications(env);
+  assert.deepEqual(messages, [{ id: shootId, body: message }]);
+});
 
 test('an encrypted notification queued by a previous release can finish its retry', async (t) => {
   const fixture = booking([503, 202]);

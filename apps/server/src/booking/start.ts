@@ -22,6 +22,10 @@ import {
 } from './schedule-options.ts';
 import { operationsPolicy } from '../settings/operations-policy.ts';
 import { validVisit } from '../analytics/analytics.ts';
+import {
+  BOOKING_RECEIVED_NOTICE,
+  EXTERNAL_PAYMENT_CHANNELS,
+} from '../shoots/payment-confirmation.ts';
 
 // 이전에 잠금이 해제된 예약은 새 예약으로 대체할 수 있습니다.
 const rebookableShoot = `(s.status='calendar_pending' AND s.starts_at IS NULL
@@ -30,6 +34,7 @@ const rebookableShoot = `(s.status='calendar_pending' AND s.starts_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.shoot_id=s.id AND p.kind='base' AND p.state!='released'))`;
 
 const REBOOK_REASON = '예약 대기 만료 후 새 예약 접수';
+const DUPLICATE_REASON = '같은 연락처로 새 예약 접수 시도 · 진행 중인 예약이 있어 저장하지 않음';
 
 async function activeBooking(env: Env, phone: string) {
   return first<{ id: string; version: number; rebookable: number }>(
@@ -39,6 +44,22 @@ async function activeBooking(env: Env, phone: string) {
      ('cancelled','shoot_complete','delivered','review_requested','review_pending','review_confirmed','originals_pending','originals_delivered','follow_up')`,
     phone,
   );
+}
+
+// 응답은 일반 접수와 같게 두고, 버려진 재접수를 직원이 볼 수 있도록 진행 중인 예약에 한 시간에 한 번 남깁니다.
+async function recordDuplicate(env: Env, shootId: string, channel: string) {
+  const reason = `${DUPLICATE_REASON} · 결제 경로 ${channel}`;
+  await statement(
+    env,
+    `INSERT INTO timeline(id,shoot_id,actor_id,actor_name,reason)
+     SELECT ?,?,'system','시스템',? WHERE NOT EXISTS(
+       SELECT 1 FROM timeline WHERE shoot_id=? AND reason=? AND created_at>datetime('now','-1 hour'))`,
+    id(),
+    shootId,
+    reason,
+    shootId,
+    reason,
+  ).run();
 }
 
 export async function start(
@@ -54,7 +75,9 @@ export async function start(
   const policy = await operationsPolicy(env);
   const times = requestedTimes(body, now, policy);
   const channel = typeof body.paymentChannel === 'string' ? body.paymentChannel : 'pg';
-  const external = ['kmong', 'frip', 'soomgo', 'smartstore'].includes(channel);
+  const external = EXTERNAL_PAYMENT_CHANNELS.includes(channel);
+  // 공개 경로의 플랫폼 결제는 주문을 확인할 수 없으므로 직원이 확인할 때까지 대기합니다.
+  const awaitingConfirmation = external && !registeredBy;
   const testPg = channel === 'pg';
   if (!external && !testPg && !(registeredBy && channel === 'bank'))
     throw new DomainError('INVALID_CHANNEL', '결제 경로를 확인해주세요.');
@@ -101,7 +124,10 @@ export async function start(
   };
   const existing = await activeBooking(env, phone);
   const duplicate = existing && !existing.rebookable;
-  if (demo && duplicate) return accepted;
+  if (demo && duplicate) {
+    await recordDuplicate(env, existing.id, channel);
+    return accepted;
+  }
   const replacement = existing?.rebookable ? existing : null;
   const available = await catalog(env);
   const pack = resolveCatalogPackage(available.packages, packageId);
@@ -181,7 +207,10 @@ export async function start(
       const rule = directorAvailability(director.id, option, addonIds);
       const { sql: availability, values: availabilityValues } = rule;
       if (!(await first(env, `SELECT 1 WHERE ${availability}`, ...availabilityValues))) continue;
-      if (duplicate) return accepted;
+      if (duplicate) {
+        await recordDuplicate(env, existing.id, channel);
+        return accepted;
+      }
       const guard = id();
       const customerId = id();
       const statements = [
@@ -278,14 +307,15 @@ export async function start(
         statement(
           env,
           `INSERT INTO payments(id,shoot_id,kind,channel,amount,state,provider,provider_transaction_id,confirmed_at)
-           VALUES(?,?,'base',?,?,'confirmed',?,?,?)`,
+           VALUES(?,?,'base',?,?,?,?,?,?)`,
           id(),
           shootId,
           channel,
           external && typeof reportedAmount === 'number' ? reportedAmount : amount,
+          awaitingConfirmation ? 'pending' : 'confirmed',
           testPg ? 'test_checkout' : external ? null : 'prepaid_registration',
           testPg ? id() : external ? null : shootId,
-          now.toISOString(),
+          awaitingConfirmation ? null : now.toISOString(),
         ),
         statement(env, 'INSERT INTO surveys(shoot_id) VALUES(?)', shootId),
         statement(
@@ -302,16 +332,25 @@ export async function start(
           'survey_pending',
           registeredBy?.id ?? 'customer',
           registeredBy?.name ?? '고객',
-          testPg ? '테스트 결제 승인 및 예약 접수 완료' : '선결제 예약 접수 완료',
+          testPg
+            ? '테스트 결제 승인 및 예약 접수 완료'
+            : awaitingConfirmation
+              ? '플랫폼 결제 확인 대기 · 예약 접수'
+              : '선결제 예약 접수 완료',
         ),
-        statement(
-          env,
-          "INSERT INTO notifications(id,shoot_id,kind,body,send_at) VALUES(?,?,'booking',?,?)",
-          id(),
-          shootId,
-          '예약 접수 완료',
-          now.toISOString(),
-        ),
+        // 결제 확인 전에는 고객 접수 안내 확인 항목을 만들지 않고, 직원이 결제를 확인할 때 만듭니다.
+        ...(awaitingConfirmation
+          ? []
+          : [
+              statement(
+                env,
+                "INSERT INTO notifications(id,shoot_id,kind,body,send_at) VALUES(?,?,'booking',?,?)",
+                id(),
+                shootId,
+                BOOKING_RECEIVED_NOTICE,
+                now.toISOString(),
+              ),
+            ]),
         statement(env, 'DELETE FROM mutation_guards WHERE id=?', guard),
       ];
       try {

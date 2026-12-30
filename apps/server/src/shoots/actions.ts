@@ -16,6 +16,7 @@ import { prepareAssignment } from './assignment.ts';
 import { prepareStaffSchedule } from './staff-schedule.ts';
 import { prepareScheduleConfirmation } from './commands/schedule-confirmation.ts';
 import { prepareOperations } from './commands/operations.ts';
+import { preparePaymentConfirmation } from './payment-confirmation.ts';
 import { scheduledWork } from './scheduled-work.ts';
 
 export async function act(
@@ -76,6 +77,9 @@ export async function writeShootAction(
       break;
     case 'assign_staff':
       prepared = await prepareAssignment(context);
+      break;
+    case 'confirm_platform_payment':
+      prepared = await preparePaymentConfirmation(context);
       break;
     default:
       throw new DomainError('UNKNOWN_ACTION', '지원하지 않는 동작입니다.');

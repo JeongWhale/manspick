@@ -2,6 +2,7 @@
 import { first, rows, statement } from '../database/statements.ts';
 import type { Env } from '../runtime/env.ts';
 import { customerFixtureSnapshot } from '../security/customer-fixture.ts';
+import { awaitingPaymentConfirmation } from '../shoots/payment-confirmation.ts';
 import {
   bookingLinkDeliveryProviders,
   sendBookingLinkSolapi,
@@ -12,7 +13,9 @@ import {
 const encoder = new TextEncoder();
 const providerAvailable =
   "((delivery_provider IS NULL AND attempts=0) OR COALESCE(delivery_provider,'gateway') IN (?,?))";
-const productionBooking = `NOT EXISTS (SELECT 1 FROM shoots s WHERE s.id=booking_link_notifications.shoot_id AND ${customerFixtureSnapshot})`;
+// 체험 예약과 결제 확인을 기다리는 예약에는 고객 알림톡을 보내지 않습니다.
+const productionBooking = `NOT EXISTS (SELECT 1 FROM shoots s WHERE s.id=booking_link_notifications.shoot_id AND ${customerFixtureSnapshot})
+  AND NOT ${awaitingPaymentConfirmation('booking_link_notifications.shoot_id')}`;
 
 async function encryptionKey(env: Env) {
   const bytes = Uint8Array.from(atob(env.BOOKING_LINK_ENCRYPTION_KEY ?? ''), (c) =>

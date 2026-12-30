@@ -95,7 +95,7 @@ test('direct test checkout requires explicit approval at the displayed price and
   );
 });
 
-test('external prepaid reservations bypass checkout without increasing first-party receipts', async (t) => {
+test('public external reservations bypass checkout and wait for staff payment confirmation', async (t) => {
   const { env, db } = setup();
   t.after(() => db.close());
   const before = (await metrics(env)).confirmedPayments;
@@ -110,7 +110,7 @@ test('external prepaid reservations bypass checkout without increasing first-par
     assert.equal(data.bookingStatus, 'complete');
     const info = db
       .prepare(
-        `SELECT s.status, s.starts_at, o.platform_nickname, o.sales_channel, o.total_amount_krw, p.amount, p.state, p.provider_transaction_id, p.confirmed_by
+        `SELECT s.status, s.starts_at, o.platform_nickname, o.sales_channel, o.total_amount_krw, p.amount, p.state, p.provider_transaction_id, p.confirmed_at, p.confirmed_by
        FROM shoots s JOIN orders o ON o.id=s.id JOIN payments p ON p.order_id=o.id
        JOIN customers c ON c.id=s.customer_id WHERE c.phone=?`,
       )
@@ -122,7 +122,8 @@ test('external prepaid reservations bypass checkout without increasing first-par
     assert.equal(info.platform_nickname, '민수');
     assert.equal(info.total_amount_krw, 185000);
     assert.equal(info.amount, 170000);
-    assert.equal(info.state, 'confirmed');
+    assert.equal(info.state, 'pending');
+    assert.equal(info.confirmed_at, null);
     assert.equal(info.provider_transaction_id, null);
     assert.equal(info.confirmed_by, null);
   }

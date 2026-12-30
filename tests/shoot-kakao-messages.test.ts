@@ -161,6 +161,32 @@ test('a staff preview fixes the recipient, approved copy and private fields; onl
   );
 });
 
+test('customer messages stay blocked while a platform payment awaits staff confirmation', async (t) => {
+  const { db, env } = fixture();
+  t.after(() => db.close());
+  const post = t.mock.method(globalThis, 'fetch', async () => accepted());
+  db.exec(`INSERT INTO payments(id,shoot_id,kind,channel,amount,state)
+    VALUES('kakao-payment','kakao-booking','base','kmong',95000,'pending')`);
+  const preview = await previewShootMessage(env, staff, booking, key, input);
+  assert.equal(
+    preview.sendUnavailableReason,
+    '플랫폼 결제를 확인한 뒤 카카오톡을 발송할 수 있습니다.',
+  );
+  await assert.rejects(
+    sendShootMessage(env, staff, booking, key, {
+      variables: input,
+      previewToken: preview.previewToken,
+    }),
+    { code: 'SEND_UNAVAILABLE' },
+  );
+  assert.equal(post.mock.callCount(), 0);
+  db.exec("UPDATE payments SET state='confirmed' WHERE id='kakao-payment'");
+  assert.equal(
+    (await previewShootMessage(env, staff, booking, key, input)).sendUnavailableReason,
+    null,
+  );
+});
+
 test('missing or unapproved values, non-HTTPS links, customers, fixtures and marketing templates cannot submit', async (t) => {
   const { env, db } = fixture();
   t.after(() => db.close());

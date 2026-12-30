@@ -41,6 +41,7 @@ import type { ShootRow } from './access.ts';
 import { workspaceDetail } from './workspace.ts';
 import { assignmentCandidates } from './assignment.ts';
 import { isBeforeShoot } from './before-shoot.ts';
+import { EXTERNAL_PAYMENT_CHANNELS } from './payment-confirmation.ts';
 import { staffFixtureActor } from '../security/staff-fixtures.ts';
 import { bookingCreatedAt, shootTimelinePage } from './history.ts';
 import {
@@ -260,7 +261,9 @@ export async function listBoardShoots(
   const tomorrowStart = `${datePlusDays(today, 1)}T00:00:00+09:00`;
   const dateFilter =
     'julianday(scheduled_at)>=julianday(?) AND julianday(scheduled_at)<julianday(?)';
-  if (kanban) terms.push('board_stage IS NOT NULL');
+  // 결제 확인을 기다리는 예약도 직원이 처리할 수 있게 단계 밖 열에 보여 줍니다.
+  if (kanban)
+    terms.push("(board_stage IS NOT NULL OR (status!='cancelled' AND payment_state='pending'))");
 
   for (const [field, column] of [
     ['packageId', 'package_id'],
@@ -545,6 +548,14 @@ export async function shootDetail(
         'cancel',
         ...(booking && isBeforeShoot(shoot.status, booking.startsAt) ? ['assign_staff'] : []),
         'enter_campaign',
+        ...(payments.some(
+          (p) =>
+            p.kind === 'base' &&
+            p.state === 'pending' &&
+            EXTERNAL_PAYMENT_CHANNELS.includes(p.channel),
+        )
+          ? ['confirm_platform_payment']
+          : []),
       ];
   return {
     ...summary(

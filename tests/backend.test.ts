@@ -12,6 +12,7 @@ import {
 } from '../packages/domain/src/index.ts';
 import { handleRequest, testWorker } from './helpers/server.ts';
 import { operationsMetrics } from '../apps/server/src/analytics/analytics.ts';
+import { act } from '../apps/server/src/shoots/actions.ts';
 import { publicTestWorker } from '../apps/server/src/runtime/public-test.ts';
 import type { Env } from '../apps/server/src/runtime/env.ts';
 import { hash, hashStaffPassword } from '../apps/server/src/security/crypto.ts';
@@ -1974,12 +1975,18 @@ test('shared test API connects customer bookings and admin-issued links while is
     const shoot = data.shoots.find((item) => item.customerName === booking.name);
     assert.ok(shoot, 'customer booking must appear in the admin API using the same storage');
     assert.equal(shoot.id, initialShootId);
-    assert.equal(
+    const paymentState = () =>
       db.database
         .prepare("SELECT state FROM payments WHERE shoot_id=? AND kind='base'")
-        .get(shoot.id)?.state,
-      'confirmed',
-    );
+        .get(shoot.id)?.state;
+    assert.equal(paymentState(), 'pending');
+    const confirmed = await request('admin', `/shoots/${shoot.id}/actions`, {
+      method: 'POST',
+      cookie: staff,
+      body: { type: 'confirm_platform_payment' },
+    });
+    assert.equal(confirmed.status, 200, await confirmed.clone().text());
+    assert.equal(paymentState(), 'confirmed');
     const issued = await request('admin', `/auth/customer-link/${shoot.id}`, {
       method: 'POST',
       cookie: staff,
@@ -2402,6 +2409,12 @@ test('historically released bookings can be replaced without sharing access', as
   const firstId = bookedShootId(db.database, body.phone);
   await confirmEarliestOption(env, db.database, firstId);
   const staff = await login(api, 'staff');
+  const paid = await api(`/api/shoots/${firstId}/actions`, {
+    method: 'POST',
+    cookie: staff,
+    body: { type: 'confirm_platform_payment' },
+  });
+  assert.equal(paid.status, 200, await paid.clone().text());
   const issued = await api('/api/auth/customer-link/' + firstId, { method: 'POST', cookie: staff });
   assert.equal(issued.status, 200);
   const token = new URL(((await issued.json()) as { data: { url: string } }).data.url).pathname
@@ -2477,13 +2490,16 @@ test('production booking does not reveal active numbers through capacity checks 
   const second = await create('13:00', newPhone);
   assert.equal(second.status, 201);
   assert.deepEqual(await second.json(), accepted);
-  const notification = db.database
-    .prepare(
-      `SELECT n.body FROM notifications n JOIN shoots s ON s.id=n.shoot_id
-    JOIN customers c ON c.id=s.customer_id WHERE c.phone=? AND n.kind='booking'`,
-    )
-    .get(activePhone);
-  assert.equal(notification?.body, '예약 접수 완료');
+  const activeId = bookedShootId(db.database, activePhone);
+  const notification = () =>
+    db.database
+      .prepare("SELECT body FROM notifications WHERE shoot_id=? AND kind='booking'")
+      .get(activeId);
+  assert.equal(notification(), undefined);
+  await act(env, { kind: 'staff', role: 'admin', id: 'demo-admin', name: '관리자' }, activeId, {
+    type: 'confirm_platform_payment',
+  });
+  assert.equal(notification()?.body, '예약 접수 완료');
 });
 
 test('operations staff can record external delivery once shooting is complete', async () => {
